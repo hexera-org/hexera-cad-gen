@@ -1,0 +1,149 @@
+"""Campaign driver: write planned alternatives, then execute and score them."""
+
+import argparse
+import json
+import math
+import os
+import subprocess
+import sys
+from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
+from functools import partial
+from pathlib import Path
+
+from .cases import variants
+
+
+def write(path, data):
+    path.write_text(json.dumps(data, indent=2, allow_nan=False, sort_keys=True) + "\n")
+
+
+def attempt(case, root, timeout, mesh_size=None):
+    work = root / case["id"]
+    work.mkdir()
+    # The kernel never receives the mutation label, intended failed check or brief.
+    payload = {k: case[k] for k in ("steps", "spec", "values")}
+    write(work / "input.json", {"case": payload, "mesh_size": mesh_size})
+    env = {**os.environ, "OPENBLAS_NUM_THREADS": "1", "OMP_NUM_THREADS": "1"}
+    row = {
+        k: case[k]
+        for k in ("id", "family", "kind", "target", "parent", "child", "contract")
+    }
+    try:
+        with (work / "kernel.log").open("w") as log:
+            subprocess.run(
+                [sys.executable, "-m", "forge.worker", str(work.resolve())],
+                cwd=Path(__file__).resolve().parents[1],
+                timeout=timeout,
+                check=True,
+                stdout=log,
+                stderr=subprocess.STDOUT,
+                env=env,
+            )
+        row.update(json.loads((work / "result.json").read_text()))
+    except (subprocess.SubprocessError, OSError, json.JSONDecodeError) as exc:
+        row.update(status="unverified", error={"stage": "worker", "reason": str(exc)})
+    return row
+
+
+def summarize(rows):
+    summary = {}
+    for family in sorted({r["family"] for r in rows}):
+        group = [r for r in rows if r["family"] == family]
+        positives = [r for r in group if r["kind"] != "mutant"]
+        negatives = [r for r in group if r["kind"] == "mutant"]
+        detected = [
+            r
+            for r in negatives
+            if r.get("checks", {}).get(r["target"], {}).get("status") == "fail"
+        ]
+        errors = [r["id"] for r in group if r.get("error")]
+        summary[family] = {
+            "positive_cases": len(positives),
+            "positive_pass": sum(r["status"] == "pass" for r in positives),
+            "mutants": len(negatives),
+            "mutants_passing_structure": sum(
+                r.get("structure") == "pass" for r in negatives
+            ),
+            "target_detected": len(detected),
+            "missed_targets": [r["id"] for r in negatives if r not in detected],
+            "false_accepts": [r["id"] for r in negatives if r["status"] == "pass"],
+            "rejected_positives": [r["id"] for r in positives if r["status"] != "pass"],
+            "unverified": sum(r["status"] == "unverified" for r in group),
+            "meshed": sum(bool(r.get("mesh")) for r in group),
+            "errors": errors,
+            "qualified": bool(
+                negatives
+                and any(r["kind"] == "control" for r in positives)
+                and any(r["kind"] == "probe" for r in positives)
+                and len(detected) == len(negatives)
+                and not errors
+                and all(r["status"] == "pass" for r in positives)
+            ),
+        }
+    return {
+        "count": len(rows),
+        "outcomes": dict(Counter(r["status"] for r in rows)),
+        "families": summary,
+    }
+
+
+def campaign(documents, root, workers=1, timeout=30.0, mesh_size=None):
+    if not 1 <= workers <= 16 or not 0 < timeout <= 600:
+        raise ValueError("expected 1..16 workers and a timeout in (0,600] seconds")
+    if mesh_size is not None and not 0.1 <= mesh_size <= 100:
+        raise ValueError("mesh size must be in [0.1,100] mm")
+    cases = [c for d in documents for c in variants(d)]
+    if not cases or len({c["id"] for c in cases}) != len(cases):
+        raise ValueError("empty campaign or duplicate family")
+    if mesh_size is not None:
+        for case in cases:
+            b = case["spec"]["bounds"]
+            if (
+                math.prod(max(1, (b[i + 3] - b[i]) / mesh_size) for i in range(3))
+                > 100000
+            ):
+                raise ValueError("requested mesh exceeds pilot envelope budget")
+    root.mkdir(parents=True, exist_ok=False)
+    write(
+        root / "manifest.json",
+        {
+            "version": 1,
+            "documents": documents,
+            "cases": cases,
+            "mesh_size": mesh_size,
+            "timeout_s": timeout,
+        },
+    )
+    results = []
+    run = partial(attempt, root=root, timeout=timeout, mesh_size=mesh_size)
+    with (root / "rows.jsonl").open("x") as file, ThreadPoolExecutor(workers) as pool:
+        for row in pool.map(run, cases):
+            print(json.dumps(row, allow_nan=False), file=file, flush=True)
+            results.append(row)
+    summary = summarize(results)
+    write(root / "summary.json", summary)
+    return summary
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("output", type=Path)
+    parser.add_argument("designs", nargs="+", type=Path)
+    parser.add_argument("--workers", type=int, default=1)
+    parser.add_argument("--timeout", type=float, default=30.0)
+    parser.add_argument("--mesh-mm", type=float)
+    args = parser.parse_args()
+    result = campaign(
+        [json.loads(f.read_text()) for f in args.designs],
+        args.output,
+        args.workers,
+        args.timeout,
+        args.mesh_mm,
+    )
+    print(json.dumps(result, indent=2))
+    return int(not all(r["qualified"] for r in result["families"].values()))
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -1,0 +1,31 @@
+{
+  "family":"manifold", "source":"Original AI design, OpenAI assistant, forge 1",
+  "brief":"T manifold: a straight 8 mm horizontal passage feeds a 6 mm outlet through a raised boss. The bottom stays sealed. A shallow rectangular relief on one outer face is optional. Millimetres.",
+  "parameters":{"relief_length":[10,8,12,14],"relief_depth":[2,1,2.5,3]},
+  "spec":{"bounds":[0,0,0,48,24,30],"regions":[
+    {"id":"main","expect":"void","shape":["x",-1,12,10,50,3.98]},
+    {"id":"branch","expect":"void","shape":["z",24,12,10,21,2.98]},
+    {"id":"outlet","expect":"material","shape":["ring_z",24,12,14.2,15.75,3.02,6.95]},
+    {"id":"inlet","expect":"material","shape":["ring_x",0.05,12,10,15,4.02,7]},
+    {"id":"exit","expect":"material","shape":["ring_x",33,12,10,14.95,4.02,7]},
+    {"id":"floor","expect":"material","shape":["box",0.05,5,0.05,47.9,14,5.9]},
+    {"id":"skin","expect":"material","shape":["box",0.05,3.05,5,47.9,2,10]}
+  ]},
+  "program":[
+    {"id":"block","op":"add","shape":["box",0,0,0,48,24,20]},
+    {"id":"boss","op":"add","shape":["z",24,12,19,11,7]},
+    {"id":"main","op":"cut","shape":["x",-1,12,10,50,4]},
+    {"id":"branch","op":"cut","shape":["z",24,12,10,21,3]},
+    {"id":"relief","op":"cut","shape":["box",6,0,5,"$relief_length","$relief_depth",10]}
+  ],
+  "edits":[
+    {"id":"plain","kind":"control","step":"relief","replace":null,"target":null},
+    {"id":"deep_enough","kind":"control","step":"branch","replace":["z",24,12,9,23,3],"target":null},
+    {"id":"blind_outlet","kind":"mutant","step":"branch","replace":["z",24,12,15,16,3],"target":"region:branch"},
+    {"id":"breakthrough","kind":"mutant","step":"branch","replace":["z",24,12,-1,32,3],"target":"region:floor"},
+    {"id":"off_center","kind":"mutant","step":"main","replace":["x",-1,13,10,50,4],"target":"region:main"},
+    {"id":"thin_skin","kind":"mutant","step":"relief","replace":["box",6,0,5,10,4,10],"target":"region:skin"},
+    {"id":"short_boss","kind":"mutant","step":"boss","replace":["z",24,12,19,10,7],"target":"envelope"},
+    {"id":"weak_seat","kind":"mutant","step":"boss","replace":["z",24,12,19,11,6],"target":"region:outlet"}
+  ]
+}

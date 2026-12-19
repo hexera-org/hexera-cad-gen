@@ -1,0 +1,37 @@
+{
+  "family":"flange", "source":"Original AI design, OpenAI assistant, forge 1",
+  "brief":"Circular indexing flange. Four required 5 mm bolt bores on a 36 mm pitch circle, 12 mm open axial bore with a continuous raised annular hub. The shallow top indexing dimple is optional. Millimetres.",
+  "parameters":{"dimple_r":[1.2,0.8,1.6,2],"dimple_x":[9,8,10,11]},
+  "spec":{"bounds":[-24,-24,0,24,24,14],"regions":[
+    {"id":"axle","expect":"void","shape":["z",0,0,-1,16,5.98]},
+    {"id":"hub","expect":"material","shape":["ring_z",0,0,0.05,13.9,6.02,9.9]},
+    {"id":"east","expect":"void","shape":["z",18,0,-1,8,2.48]},
+    {"id":"east_seat","expect":"material","shape":["ring_z",18,0,0.05,5.9,2.52,4.5]},
+    {"id":"west","expect":"void","shape":["z",-18,0,-1,8,2.48]},
+    {"id":"west_seat","expect":"material","shape":["ring_z",-18,0,0.05,5.9,2.52,4.5]},
+    {"id":"north","expect":"void","shape":["z",0,18,-1,8,2.48]},
+    {"id":"north_seat","expect":"material","shape":["ring_z",0,18,0.05,5.9,2.52,4.5]},
+    {"id":"south","expect":"void","shape":["z",0,-18,-1,8,2.48]},
+    {"id":"south_seat","expect":"material","shape":["ring_z",0,-18,0.05,5.9,2.52,4.5]}
+  ]},
+  "program":[
+    {"id":"disk","op":"add","shape":["z",0,0,0,6,24]},
+    {"id":"hub","op":"add","shape":["z",0,0,5,9,10]},
+    {"id":"axle","op":"cut","shape":["z",0,0,-1,16,6]},
+    {"id":"east","op":"cut","shape":["z",18,0,-1,8,2.5]},
+    {"id":"west","op":"cut","shape":["z",-18,0,-1,8,2.5]},
+    {"id":"north","op":"cut","shape":["z",0,18,-1,8,2.5]},
+    {"id":"south","op":"cut","shape":["z",0,-18,-1,8,2.5]},
+    {"id":"dimple","op":"cut","shape":["z","$dimple_x",11,5,2,"$dimple_r"]}
+  ],
+  "edits":[
+    {"id":"plain","kind":"control","step":"dimple","replace":null,"target":null},
+    {"id":"short_tool","kind":"control","step":"east","replace":["z",18,0,-0.1,6.2,2.5],"target":null},
+    {"id":"blind","kind":"mutant","step":"axle","replace":["z",0,0,0.4,15,6],"target":"region:axle"},
+    {"id":"oversize","kind":"mutant","step":"north","replace":["z",0,18,-1,8,3],"target":"region:north_seat"},
+    {"id":"pitch","kind":"mutant","step":"east","replace":["z",18.35,0,-1,8,2.5],"target":"region:east"},
+    {"id":"missing","kind":"mutant","step":"south","replace":null,"target":"region:south"},
+    {"id":"thin_hub","kind":"mutant","step":"hub","replace":["z",0,0,5,9,9.5],"target":"region:hub"},
+    {"id":"thin_base","kind":"mutant","step":"disk","replace":["z",0,0,0,5.5,24],"target":"region:west_seat"}
+  ]
+}

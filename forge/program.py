@@ -1,0 +1,108 @@
+"""A small, bounded JSON construction language. No eval, paths or Python callbacks."""
+
+import math
+import re
+
+import gmsh
+
+
+def identifier(name):
+    if not isinstance(name, str) or not re.fullmatch(r"[a-z][a-z0-9_]{0,47}", name):
+        raise ValueError(f"invalid identifier: {name!r}")
+    return name
+
+
+def number(value):
+    if type(value) not in (int, float) or not -10000 <= value <= 10000:
+        raise ValueError(f"expected a finite number in [-10000,10000], got {value!r}")
+    return value
+
+
+def resolve(shape, parameters):
+    """Return a literal primitive, resolving only exact parameter names."""
+    if not isinstance(shape, list) or not shape:
+        raise ValueError("expected a primitive array")
+    kind = shape[0]
+    arity = {"box": 6, "x": 5, "y": 5, "z": 5, "ring_x": 6, "ring_y": 6, "ring_z": 6}
+    if kind not in arity or len(shape) - 1 != arity[kind]:
+        raise ValueError(f"unknown primitive or wrong arity: {shape}")
+    coords = []
+    for v in shape[1:]:
+        if isinstance(v, str) and v.startswith("$"):
+            if v[1:] not in parameters:
+                raise ValueError(f"undeclared parameter {v}")
+            v = parameters[v[1:]]
+        coords.append(number(v))
+    if min(coords[3:]) < 0.001:
+        raise ValueError("dimensions must be at least 0.001 mm")
+    if kind.startswith("ring_") and coords[-2] >= coords[-1]:
+        raise ValueError("ring needs inner radius < outer radius")
+    return [kind, *coords]
+
+
+def primitive(shape):
+    """Create one independent OCC tool or fixture from a resolved shape."""
+    occ = gmsh.model.occ
+    kind, x, y, z, *dims = shape
+    if kind == "box":
+        return [(3, occ.addBox(x, y, z, *dims))]
+    direction = [0, 0, 0]
+    direction["xyz".index(kind[-1])] = dims[0]
+    outer = [(3, occ.addCylinder(x, y, z, *direction, dims[-1]))]
+    if kind.startswith("ring_"):
+        inner = [(3, occ.addCylinder(x, y, z, *direction, dims[1]))]
+        outer, _ = occ.cut(outer, inner)
+    return outer
+
+
+def compile_steps(program, parameters):
+    if not isinstance(program, list) or not 1 <= len(program) <= 64:
+        raise ValueError("expected 1..64 operations")
+    seen = set()
+    steps = []
+    for step in program:
+        if not isinstance(step, dict) or set(step) != {"id", "op", "shape"}:
+            raise ValueError("each step needs only id, op and shape")
+        name = identifier(step["id"])
+        if name in seen:
+            raise ValueError(f"duplicate step {name}")
+        if step["op"] not in (("add", "cut") if seen else ("add",)):
+            raise ValueError("start with add; later operations must add or cut")
+        seen.add(name)
+        steps.append({**step, "shape": resolve(step["shape"], parameters)})
+    return steps
+
+
+def volume(entities):
+    return math.fsum(gmsh.model.occ.getMass(d, t) for d, t in entities if d == 3)
+
+
+def build(steps, history):
+    """Record every prefix, including redundant or destructive booleans."""
+    occ = gmsh.model.occ
+    bodies = []
+    previous = 0.0
+    for step in steps:
+        tool = primitive(step["shape"])
+        if not bodies:
+            bodies = tool
+        else:
+            operation = occ.fuse if step["op"] == "add" else occ.cut
+            bodies, _ = operation(bodies, tool)
+        current = volume(bodies)
+        if not math.isfinite(current):
+            raise ValueError("non-finite operation volume")
+        delta = current - previous
+        history.append(
+            {
+                **step,
+                "solids": len(bodies),
+                "volume_mm3": current,
+                "delta_mm3": delta,
+                "effective": (delta if step["op"] == "add" else -delta) > 1e-8,
+            }
+        )
+        if not bodies or current <= 0:
+            raise ValueError(f"{step['id']} removed the entire solid")
+        previous = current
+    occ.synchronize()

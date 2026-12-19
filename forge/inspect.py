@@ -1,0 +1,146 @@
+"""Measure the artifact, never the recipe, action name, or expected verdict."""
+
+import math
+from collections import Counter
+
+import gmsh
+
+from .program import identifier, number, primitive, resolve, volume
+
+
+def shape_facts():
+    m = gmsh.model
+    bodies = m.getEntities(3)
+    faces = m.getEntities(2)
+    if not bodies:
+        raise ValueError("no solid volume")
+    # Count face uses rather than unique adjacent faces: a cylindrical seam
+    # has two uses in the same face. Also reject loose faces/edges/vertices.
+    boundary = m.getBoundary(bodies, combined=False)
+    uses = Counter(m.getBoundary(faces, combined=False))
+    edges = m.getEntities(1)
+    points = set(m.getBoundary(edges, combined=False))
+    area = math.fsum(m.occ.getMass(*face) for face in faces)
+    mass = volume(bodies)
+    bounds = list(m.getBoundingBox(-1, -1))
+    if not all(map(math.isfinite, [area, mass, *bounds])):
+        raise ValueError("non-finite geometry")
+    return {
+        "solids": len(bodies),
+        "volume_mm3": mass,
+        "area_mm2": area,
+        "bounds": bounds,
+        "faces": len(faces),
+        "edge_incidence_errors": sum(uses[e] != 2 for e in edges),
+        "loose_entities": len(set(faces) - set(boundary))
+        + len(set(edges) - set(uses))
+        + len(set(m.getEntities(0)) - points),
+    }
+
+
+def import_step(path):
+    gmsh.clear()
+    gmsh.model.add("inspection")
+    gmsh.model.occ.importShapes(str(path), highestDimOnly=False, format="step")
+    gmsh.model.occ.synchronize()
+    return shape_facts()
+
+
+def requirements(spec, params):
+    if not isinstance(spec, dict) or set(spec) != {"bounds", "regions"}:
+        raise ValueError("spec requires bounds and regions")
+    bounds = spec["bounds"]
+    if (
+        not isinstance(bounds, list)
+        or len(bounds) != 6
+        or any(number(a) >= number(b) for a, b in zip(bounds[:3], bounds[3:]))
+    ):
+        raise ValueError("invalid bounds")
+    if not isinstance(spec["regions"], list) or not 1 <= len(spec["regions"]) <= 64:
+        raise ValueError("expected 1..64 regions")
+    probes = {}
+    for r in spec["regions"]:
+        if not isinstance(r, dict) or set(r) != {"id", "expect", "shape"}:
+            raise ValueError("region needs only id, expect and shape")
+        name = identifier(r["id"])
+        if name in probes or r["expect"] not in ("material", "void"):
+            raise ValueError(f"invalid or duplicate region {name}")
+        probes[name] = (r["expect"], resolve(r["shape"], params))
+    return bounds, probes
+
+
+def occupancy(body, shape):
+    """Measure 3-D overlap; contact at a boundary has no volume."""
+    occ = gmsh.model.occ
+    fixture = primitive(shape)
+    capacity = volume(fixture)
+    if not capacity > 1e-9:
+        raise ValueError("empty fixture")
+    common, _ = occ.intersect(occ.copy([body]), fixture)
+    try:
+        ratio = volume(common) / capacity
+        if not -1e-6 <= ratio <= 1 + 1e-6:
+            raise ValueError("inconsistent overlap")
+        return ratio
+    finally:
+        if common:
+            occ.remove(common, recursive=True)
+
+
+def verdict(checks):
+    states = {item["status"] for item in checks.values()}
+    if "fail" in states:
+        return "fail"
+    return "pass" if states == {"pass"} else "unverified"
+
+
+def inspect_step(path, spec, params, before=None):
+    bounds, probes = requirements(spec, params)
+    facts = import_step(path)
+    checks = {}
+
+    def check(name, ok):
+        checks[name] = {"status": "pass" if ok else "fail"}
+
+    check(
+        "single_solid",
+        facts["solids"] == 1 and facts["volume_mm3"] > 0 and facts["area_mm2"] > 0,
+    )
+    check(
+        "closed_incidence",
+        facts["edge_incidence_errors"] == 0 and facts["loose_entities"] == 0,
+    )
+    if before is not None:
+        check(
+            "roundtrip",
+            before["solids"] == facts["solids"]
+            and all(
+                math.isclose(before[k], facts[k], rel_tol=1e-7, abs_tol=1e-6)
+                for k in ("volume_mm3", "area_mm2")
+            )
+            and bounds_close(before["bounds"], facts["bounds"]),
+        )
+    structure = verdict(checks)
+    check("envelope", bounds_close(bounds, facts["bounds"]))
+    for name, (want, shape) in probes.items():
+        key = "region:" + name
+        if structure != "pass":
+            checks[key] = {"status": "unverified", "reason": "structural prerequisite"}
+            continue
+        try:
+            ratio = occupancy(gmsh.model.getEntities(3)[0], shape)
+        except Exception as exc:  # noqa: BLE001 - an OCC failure is not an empty region
+            checks[key] = {"status": "unverified", "reason": str(exc)}
+            continue
+        check(key, ratio >= 1 - 1e-6 if want == "material" else ratio <= 1e-6)
+        checks[key].update(occupied_fraction=ratio, expected=want)
+    return {
+        "facts": facts,
+        "structure": structure,
+        "checks": checks,
+        "status": verdict(checks),
+    }
+
+
+def bounds_close(a, b):
+    return all(abs(x - y) <= 1e-4 for x, y in zip(a, b, strict=True))

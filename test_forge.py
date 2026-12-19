@@ -1,0 +1,138 @@
+import json
+import tempfile
+import unittest
+from copy import deepcopy
+from pathlib import Path
+from unittest.mock import patch
+
+import gmsh
+
+from forge.cases import variants
+from forge.inspect import inspect_step
+from forge.program import compile_steps
+from forge.run import attempt, campaign, summarize
+from forge.worker import measure
+
+BRIEFS = Path(__file__).parent / "briefs"
+
+
+def brief(name):
+    return json.loads((BRIEFS / (name + ".json")).read_text())
+
+
+class Contracts(unittest.TestCase):
+    def test_lineage(self):
+        for path in BRIEFS.glob("*.json"):
+            cases = list(variants(brief(path.stem)))
+            self.assertEqual(len(cases), 24)
+            self.assertEqual(len({c["parent"] for c in cases}), 1)
+            self.assertEqual(len({c["contract"] for c in cases}), 1)
+            self.assertEqual(len({c["child"] for c in cases}), 24)
+            self.assertEqual(cases[0]["parent"], cases[0]["child"])
+
+    def test_refuse_code_and_bad_dimensions(self):
+        for value in (
+            True,
+            -2,
+            0,
+            float("nan"),
+            float("inf"),
+            "$none",
+            "1+1",
+            {"eval": "1"},
+        ):
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                compile_steps(
+                    [{"id": "x", "op": "add", "shape": ["box", 0, 0, 0, 1, 1, value]}],
+                    {},
+                )
+        d = brief("flange")
+        d["edits"][0]["spec"] = {}
+        with self.assertRaises(ValueError):
+            list(variants(d))
+
+    def test_reject_overbudget_before_writing(self):
+        d = brief("manifold")
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "new"
+            with self.assertRaises(ValueError):
+                campaign([d], root, mesh_size=0.1)
+            self.assertFalse(root.exists())
+
+    def test_worker_timeout_not_a_mutation_kill(self):
+        c = list(variants(brief("clevis")))[-1]
+        with tempfile.TemporaryDirectory() as tmp:
+            row = attempt(c, Path(tmp), timeout=0.00001)
+            payload = json.loads((Path(tmp) / c["id"] / "input.json").read_text())
+            self.assertEqual(set(payload["case"]), {"values", "steps", "spec"})
+            self.assertEqual(row["status"], "unverified")
+            self.assertEqual(
+                summarize([row])["families"]["clevis"]["target_detected"], 0
+            )
+
+
+class RealGeometry(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        gmsh.initialize([], readConfigFiles=False)
+        gmsh.option.setNumber("General.Terminal", 0)
+
+    @classmethod
+    def tearDownClass(cls):
+        gmsh.finalize()
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+
+    def test_missing_and_oversize_and_blind_faults(self):
+        for name in ("flange", "clevis", "manifold"):
+            for c in variants(brief(name)):
+                if c["kind"] == "probe":
+                    continue
+                with self.subTest(case=c["id"]):
+                    result = measure(c, self.root)
+                    self.assertNotIn("error", result)
+                    if c["target"]:
+                        self.assertEqual(
+                            result["checks"][c["target"]]["status"], "fail"
+                        )
+                    else:
+                        self.assertEqual(result["status"], "pass")
+
+    def test_identical_global_properties_not_enough(self):
+        cases = list(variants(brief("flange")))
+        control = measure(cases[0], self.root)
+        shifted = measure(
+            next(c for c in cases if c["id"] == "flange-pitch"), self.root
+        )
+        for k in ("volume_mm3", "area_mm2", "faces"):
+            self.assertAlmostEqual(control["facts"][k], shifted["facts"][k])
+        self.assertEqual(shifted["structure"], "pass")
+        self.assertEqual(shifted["status"], "fail")
+
+    def test_failed_probe_never_approves_and_tampering_fails(self):
+        c = next(variants(brief("manifold")))
+        result = measure(c, self.root, 3.0)
+        self.assertGreater(result["mesh"]["elements"], 0)
+        path = self.root / "part.step"
+        with patch("forge.inspect.occupancy", side_effect=RuntimeError("failed")):
+            self.assertEqual(
+                inspect_step(path, c["spec"], c["values"])["status"], "unverified"
+            )
+        before = deepcopy(result["before"])
+        before["volume_mm3"] *= 2
+        self.assertEqual(
+            inspect_step(path, c["spec"], c["values"], before)["structure"], "fail"
+        )
+
+    def test_silent_operation_rejected(self):
+        c = next(variants(brief("manifold")))
+        c["steps"].append(
+            {"id": "miss", "shape": ["box", 100, 100, 100, 1, 1, 1], "op": "cut"}
+        )
+        result = measure(c, self.root, 3.0)
+        self.assertEqual(result["status"], "fail")
+        self.assertIsNone(result["mesh"])
+        self.assertEqual(result["checks"]["effective_steps"]["ineffective"], ["miss"])

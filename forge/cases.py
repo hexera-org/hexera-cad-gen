@@ -1,0 +1,106 @@
+"""Freeze the brief, probes and sibling interventions before measuring anything."""
+
+from copy import deepcopy
+from itertools import product
+
+from designs import key
+
+from .inspect import requirements
+from .program import compile_steps, identifier, number
+
+
+def variants(document):
+    """Nominal, robust parameter tests, positive controls, then faulty edits."""
+    if set(document) != {
+        "family",
+        "brief",
+        "source",
+        "parameters",
+        "spec",
+        "program",
+        "edits",
+    }:
+        raise ValueError("unexpected or missing design fields")
+    family = identifier(document["family"])
+    if any(
+        not isinstance(document[k], str) or not document[k].strip()
+        for k in ("brief", "source")
+    ):
+        raise ValueError("missing brief or provenance")
+    params = document["parameters"]
+    if not isinstance(params, dict) or len(params) > 6:
+        raise ValueError("maximum six parameter axes")
+    for name, values in params.items():
+        identifier(name)
+        if (
+            not isinstance(values, list)
+            or not 1 <= len(values) <= 8
+            or len(set(map(number, values))) != len(values)
+        ):
+            raise ValueError("each axis needs 1..8 unique values")
+    names = sorted(params)
+    grid = product(*(params[name] for name in names))
+    nominal = dict(zip(names, next(grid), strict=True))
+    steps = document["program"]
+    spec = document["spec"]
+    requirements(spec, nominal)
+    compile_steps(steps, nominal)
+    used = {v[1:] for s in steps for v in s["shape"][1:] if isinstance(v, str)}
+    if used != set(params):
+        raise ValueError("every declared axis must occur in the program")
+    base = key([family, steps, nominal])
+    sibling_ids = set()
+
+    def case(name, kind, values, program, target=None):
+        if name in sibling_ids:
+            raise ValueError(f"duplicate case {name}")
+        sibling_ids.add(name)
+        compiled = compile_steps(program, values)
+        requirements(spec, values)
+        return {
+            "id": family + "-" + name,
+            "family": family,
+            "kind": kind,
+            "target": target,
+            "contract": key([family, document["brief"], params, spec]),
+            "parent": base,
+            "child": key([family, program, values]),
+            "steps": compiled,
+            "values": values,
+            "spec": spec,
+            "source": document["source"],
+            "brief": document["brief"],
+        }
+
+    yield case("nominal", "nominal", nominal, steps)
+    for i, point in enumerate(grid, 1):
+        if i >= 64:
+            raise ValueError("parameter product exceeds 64")
+        yield case(f"probe_{i}", "probe", dict(zip(names, point, strict=True)), steps)
+    edits = document["edits"]
+    if not isinstance(edits, list) or len(edits) > 64:
+        raise ValueError("expected at most 64 edits")
+    for edit in edits:
+        if set(edit) != {"id", "kind", "step", "replace", "target"} or edit[
+            "kind"
+        ] not in ("control", "mutant"):
+            raise ValueError("expected control or mutant with a named step and target")
+        target = edit["target"]
+        if edit["kind"] == "control":
+            if target is not None:
+                raise ValueError("positive control cannot target a violation")
+        elif target not in {
+            "single_solid",
+            "envelope",
+            *("region:" + r["id"] for r in spec["regions"]),
+        }:
+            raise ValueError("unknown target")
+        altered = deepcopy(steps)
+        idx = [step["id"] for step in steps].index(edit["step"])
+        if edit["replace"] is None:
+            del altered[idx]
+        else:
+            altered[idx]["shape"] = edit["replace"]
+        if altered == steps:
+            raise ValueError("empty intervention")
+        yield case(identifier(edit["id"]), edit["kind"], nominal, altered, target)
