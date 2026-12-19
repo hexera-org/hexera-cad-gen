@@ -2,7 +2,7 @@
   "family":"flange", "source":"Original AI design, OpenAI assistant, forge 1",
   "brief":"Circular indexing flange. Four required 5 mm bolt bores on a 36 mm pitch circle, 12 mm open axial bore with a continuous raised annular hub. The shallow top indexing dimple is optional. Millimetres.",
   "parameters":{"dimple_r":[1.2,0.8,1.6,2],"dimple_x":[9,8,10,11]},
-  "spec":{"bounds":[-24,-24,0,24,24,14],"openings":{"zmin":5},"regions":[
+  "spec":{"bounds":[-24,-24,0,24,24,14],"topology":{"cavities":0,"handles":5},"openings":{"zmin":5},"regions":[
     {"id":"axle","expect":"void","shape":["z",0,0,-1,16,5.98]},
     {"id":"hub","expect":"material","shape":["ring_z",0,0,0.05,13.9,6.02,9.9]},
     {"id":"east","expect":"void","shape":["z",18,0,-1,8,2.48]},

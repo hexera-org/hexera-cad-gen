@@ -11,7 +11,7 @@ from .program import compile_steps, identifier, number
 
 def variants(document):
     """Nominal, robust parameter tests, positive controls, then faulty edits."""
-    if set(document) != {
+    if not isinstance(document, dict) or set(document) != {
         "family",
         "brief",
         "source",
@@ -50,12 +50,17 @@ def variants(document):
         raise ValueError("every declared axis must occur in the program")
     base = key([family, steps, nominal])
     sibling_ids = set()
+    resolved_programs = set()
 
     def case(name, kind, values, program, target=None):
         if name in sibling_ids:
             raise ValueError(f"duplicate case {name}")
         sibling_ids.add(name)
         compiled = compile_steps(program, values)
+        signature = tuple((s["op"], tuple(s["shape"])) for s in compiled)
+        if signature in resolved_programs:
+            raise ValueError(f"duplicate resolved program {name}")
+        resolved_programs.add(signature)
         requirements(spec, values)
         return {
             "id": family + "-" + name,
@@ -81,17 +86,20 @@ def variants(document):
     if not isinstance(edits, list) or len(edits) > 64:
         raise ValueError("expected at most 64 edits")
     for edit in edits:
-        if set(edit) != {"id", "kind", "step", "replace", "target"} or edit[
-            "kind"
-        ] not in ("control", "mutant"):
+        if (
+            not isinstance(edit, dict)
+            or set(edit) != {"id", "kind", "step", "replace", "target"}
+            or edit["kind"] not in ("control", "mutant")
+        ):
             raise ValueError("expected control or mutant with a named step and target")
         target = edit["target"]
         if edit["kind"] == "control":
             if target is not None:
                 raise ValueError("positive control cannot target a violation")
-        elif target not in {
+        elif not isinstance(target, str) or target not in {
             "single_solid",
             "envelope",
+            *({"topology"} if "topology" in spec else set()),
             *("openings:" + side for side in spec.get("openings", {})),
             *("region:" + r["id"] for r in spec["regions"]),
         }:

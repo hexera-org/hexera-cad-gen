@@ -20,6 +20,14 @@ def shape_facts():
     uses = Counter(m.getBoundary(faces, combined=False))
     edges = m.getEntities(1)
     points = set(m.getBoundary(edges, combined=False))
+    # A face with k inner wires contributes 1-k, not 1. This is a boundary
+    # invariant for the trimmed analytic solids supported by the DSL. Check
+    # shell count separately: a cavity and a new tunnel can cancel in Euler.
+    wires = [len(m.occ.getCurveLoops(tag)[0]) for _, tag in faces]
+    if not wires or not all(wires):
+        raise ValueError("cannot classify a face without boundary wires")
+    shells = sum(len(m.occ.getSurfaceLoops(t)[0]) for _, t in bodies)
+    euler = len(points) - len(edges) + sum(2 - n for n in wires)
     area = math.fsum(m.occ.getMass(*face) for face in faces)
     mass = volume(bodies)
     bounds = list(m.getBoundingBox(-1, -1))
@@ -31,6 +39,8 @@ def shape_facts():
         "area_mm2": area,
         "bounds": bounds,
         "faces": len(faces),
+        "shells": shells,
+        "boundary_euler": euler,
         "edge_incidence_errors": sum(uses[e] != 2 for e in edges),
         "loose_entities": len(set(faces) - set(boundary))
         + len(set(edges) - set(uses))
@@ -47,8 +57,21 @@ def import_step(path):
 
 
 def requirements(spec, params):
-    if not isinstance(spec, dict) or set(spec) - {"openings"} != {"bounds", "regions"}:
+    if not isinstance(spec, dict) or set(spec) - {"openings", "topology"} != {
+        "bounds",
+        "regions",
+    }:
         raise ValueError("spec requires bounds and regions")
+    if "topology" in spec:
+        topology = spec["topology"]
+        if (
+            not isinstance(topology, dict)
+            or set(topology) != {"cavities", "handles"}
+            or any(type(v) is not int or v < 0 for v in topology.values())
+        ):
+            raise ValueError(
+                "topology requires nonnegative integer cavities and handles"
+            )
     openings = spec.get("openings", {})
     if not isinstance(openings, dict) or any(
         side not in ("xmin", "xmax", "ymin", "ymax", "zmin", "zmax")
@@ -142,6 +165,8 @@ def inspect_step(path, spec, params, before=None):
         check(
             "roundtrip",
             before["solids"] == facts["solids"]
+            and before["shells"] == facts["shells"]
+            and before["boundary_euler"] == facts["boundary_euler"]
             and all(
                 math.isclose(before[k], facts[k], rel_tol=1e-7, abs_tol=1e-6)
                 for k in ("volume_mm3", "area_mm2")
@@ -150,6 +175,19 @@ def inspect_step(path, spec, params, before=None):
         )
     structure = verdict(checks)
     check("envelope", bounds_close(bounds, facts["bounds"]))
+    if "topology" in spec:
+        euler = facts["boundary_euler"]
+        shells = facts["shells"]
+        handles = shells - euler // 2
+        if structure != "pass" or shells < 1 or euler % 2 or handles < 0:
+            checks["topology"] = {
+                "status": "unverified",
+                "reason": "unsupported boundary topology",
+            }
+        else:
+            actual = {"cavities": shells - 1, "handles": handles}
+            check("topology", actual == spec["topology"])
+            checks["topology"].update(expected=spec["topology"], actual=actual)
     for side, count in spec.get("openings", {}).items():
         name = "openings:" + side
         try:

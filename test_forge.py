@@ -126,10 +126,28 @@ class RealGeometry(unittest.TestCase):
             all(
                 c["status"] == "pass"
                 for k, c in row["checks"].items()
-                if k != "openings:zmin"
+                if k not in ("openings:zmin", "topology")
             )
         )
         self.assertEqual(row["status"], "fail")
+
+    def test_off_fixture_tunnels_and_sealed_cavities(self):
+        for name, shape in [
+            ("manifold", ["y", 24, 12, 10, 14, 1.25]),
+            ("clevis", ["z", 39, 3, -1, 22, 0.8]),
+            ("flange", ["x", -25, -12, 3, 50, 0.8]),
+            ("flange", ["z", -13, 10, 1, 2, 1]),
+        ]:
+            with self.subTest(name=name, shape=shape):
+                case = next(variants(brief(name)))
+                case["steps"].append({"op": "cut", "id": "leak", "shape": shape})
+                result = measure(case, self.root)
+                self.assertEqual(result["structure"], "pass")
+                self.assertEqual(
+                    [k for k, v in result["checks"].items() if v["status"] != "pass"],
+                    ["topology"],
+                )
+                self.assertEqual(result["status"], "fail")
 
     def test_failed_probe_never_approves_and_tampering_fails(self):
         c = next(variants(brief("manifold")))

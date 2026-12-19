@@ -24,7 +24,7 @@ def resolve(shape, parameters):
         raise ValueError("expected a primitive array")
     kind = shape[0]
     arity = {"box": 6, "x": 5, "y": 5, "z": 5, "ring_x": 6, "ring_y": 6, "ring_z": 6}
-    if kind not in arity or len(shape) - 1 != arity[kind]:
+    if not isinstance(kind, str) or kind not in arity or len(shape) - 1 != arity[kind]:
         raise ValueError(f"unknown primitive or wrong arity: {shape}")
     coords = []
     for v in shape[1:]:
