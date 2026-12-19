@@ -15,7 +15,7 @@ from elasticity import solve
 def grid(setup, *, include_tags=False):
     size = setup["size"]
     for name, value in {
-        "Mesh.MeshSizeMin": size,
+        "Mesh.MeshSizeMin": setup.get("minimum_size", size),
         "Mesh.MeshSizeMax": size,
         "Mesh.Algorithm3D": setup["algorithm3d"],
         "Mesh.ElementOrder": setup["order"],

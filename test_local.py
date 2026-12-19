@@ -3,7 +3,7 @@ from copy import deepcopy
 
 import numpy as np
 
-from forge.local import margin, screen, validate_screen
+from forge.local import closest_to_axis, margin, screen, validate_screen
 
 
 class LocalWitness(unittest.TestCase):
@@ -58,3 +58,21 @@ class LocalWitness(unittest.TestCase):
                 margin(points, ["ring_" + axis, 0, 0, 0, 1, 0.5, 1]),
                 [-0.5, 0.25, 0, -1],
             )
+
+    def test_full_projection_beats_sparse_samples(self):
+        self.case["spec"]["regions"] = self.case["spec"]["regions"][:1]
+        self.case["spec"]["regions"][0]["shape"][-1] = 0.708
+        r = self.run_screen()["regions"]["shaft"]
+        self.assertAlmostEqual(r["minimum_radius_mm"], 2**-0.5)
+        self.assertGreater(r["radial_intrusion_mm"], 0.0)
+        self.assertIsNotNone(r["witness"])
+
+    def test_axis_crosses_face_interior(self):
+        p = np.array([[[-1, -1, 0], [1, -1, 0], [0, 2, 0], [1, 1, 2]]], dtype=float)
+        for axis in range(3):
+            radius, index, xyz = closest_to_axis(
+                np.roll(p, axis - 2, axis=2), axis, [0, 0, 0]
+            )
+            self.assertEqual(index, 0)
+            self.assertEqual(radius, 0)
+            np.testing.assert_allclose(np.delete(xyz, axis), [0, 0], atol=1e-12)
