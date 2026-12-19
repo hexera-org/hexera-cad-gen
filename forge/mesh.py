@@ -69,8 +69,8 @@ def _vertex_links(surface):
             raise ValueError("non-manifold vertex link")
 
 
-def audit_arrays(points, cells, surface, cad):
-    """Require one face-connected body and exactly its oriented external skin."""
+def tetra_boundary(points, cells, surface):
+    """Validate indexed tetrahedra, returning the induced skin and cell volumes."""
     points = np.asarray(points, dtype=np.float64)
     if points.ndim != 2 or points.shape[1] != 3 or not np.isfinite(points).all():
         raise ValueError("invalid coordinates")
@@ -102,6 +102,13 @@ def audit_arrays(points, cells, surface, cad):
     )
     if bodies != 1:
         raise ValueError("disconnected tetrahedral regions")
+    return skin, volumes
+
+
+def audit_arrays(points, cells, surface, cad):
+    """Require one face-connected body and exactly its oriented external skin."""
+    points = np.asarray(points, dtype=np.float64)
+    skin, volumes = tetra_boundary(points, cells, surface)
     if not np.array_equal(_oriented(skin), _oriented(surface)):
         raise ValueError("surface differs from oriented tetrahedral boundary")
     open_edges, shells, edges = _incidence(surface, np.array([[0, 1], [1, 2], [2, 0]]))
@@ -110,7 +117,7 @@ def audit_arrays(points, cells, surface, cad):
     if len(open_edges) or shells != cad["shells"] or euler != cad["boundary_euler"]:
         raise ValueError("mesh boundary topology differs from CAD")
     measured = float(volumes.sum())
-    center = np.average((a + b + c + d) / 4, axis=0, weights=volumes)
+    center = np.average(points[cells].mean(axis=1), axis=0, weights=volumes)
     lo, hi = np.array(cad["bounds"]).reshape(2, 3)
     if np.any(points.min(axis=0) < lo - 1e-4) or np.any(points.max(axis=0) > hi + 1e-4):
         raise ValueError("mesh outside CAD bounds")

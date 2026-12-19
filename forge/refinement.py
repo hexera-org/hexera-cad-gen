@@ -9,9 +9,11 @@ import gmsh
 from designs import ACTIONS, DESIGNS, plan
 from generate import execute
 
+from .mechanics import check_solution
 from .run import write
 
 LEVELS = (3.0, 2.0, 1.5)
+EXTENDED = (*LEVELS, 1.2, 1.0, 0.85)
 
 
 def classify(reference, edited):
@@ -42,11 +44,12 @@ def classify(reference, edited):
     }
 
 
-def assess(rows):
+def assess(rows, *, extended=False):
+    levels = EXTENDED if extended else LEVELS
     expected = {
         (d.family, h, a): plan(d, a, h)
         for d in DESIGNS
-        for h in LEVELS
+        for h in levels
         for a in ACTIONS
     }
     results = {}
@@ -56,20 +59,12 @@ def assess(rows):
         if not spec or any(row.get(field) != value for field, value in spec.items()):
             raise ValueError("unpaired, duplicate or changed setup")
         if row["status"] == "ok":
-            p = row["physics"]
-            if not (
-                row["error"] is None
-                and row["mesh"]["elements"] > 0
-                and 0 <= p["relative_residual"] < 1e-7
-                and 0 <= p["relative_imbalance"] < 1e-7
-                and math.isclose(p["integrated_volume_mm3"], row["mesh"]["volume_mm3"])
-                and math.isclose(p["compliance_nmm"], 2 * p["energy_nmm"], rel_tol=1e-6)
-            ):
-                raise ValueError("invalid physics evidence")
-            results[k] = p["compliance_nmm"]
+            check_solution(row, require_moment=extended)
+            results[k] = row["physics"]["compliance_nmm"]
         elif (
             row["status"] in ("geometry_error", "mesh_error", "physics_error")
             and row["error"]
+            and row.get("physics") is None
         ):
             results[k] = None
         else:
@@ -78,7 +73,7 @@ def assess(rows):
         raise ValueError("incomplete attempt ledger")
     comparisons = []
     for d in DESIGNS:
-        series = {a: [results[d.family, h, a] for h in LEVELS] for a in ACTIONS}
+        series = {a: [results[d.family, h, a] for h in levels] for a in ACTIONS}
         for a in ACTIONS:
             if a != "keep":
                 comparisons.append(
@@ -88,11 +83,19 @@ def assess(rows):
                         **classify(series["keep"], series[a]),
                     }
                 )
-    return {"levels_mm": list(LEVELS), "comparisons": comparisons}
+                if extended:
+                    comparisons[-1]["coarse"] = classify(
+                        series["keep"][:3], series[a][:3]
+                    )
+                    comparisons[-1]["fine"] = classify(
+                        series["keep"][-3:], series[a][-3:]
+                    )
+    return {"levels_mm": list(levels), "comparisons": comparisons}
 
 
-def run(root):
-    jobs = [(d, a, h) for d in DESIGNS for h in LEVELS for a in ACTIONS]
+def run(root, *, extended=False):
+    levels = EXTENDED if extended else LEVELS
+    jobs = [(d, a, h) for d in DESIGNS for h in levels for a in ACTIONS]
     root.mkdir(parents=True, exist_ok=False)
     write(root / "plan.json", [plan(*j) for j in jobs])
     rows = []
@@ -105,7 +108,7 @@ def run(root):
             write(root / f"attempt-{len(rows):03d}.json", row)
     finally:
         gmsh.finalize()
-    report = assess(rows)
+    report = assess(rows, extended=extended)
     write(root / "report.json", report)
     return report
 
@@ -113,7 +116,11 @@ def run(root):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path)
-    report = run(parser.parse_args().output)
+    parser.add_argument(
+        "--extended", action="store_true", help="add a separate finer three-level study"
+    )
+    args = parser.parse_args()
+    report = run(args.output, extended=args.extended)
     for item in report["comparisons"]:
         print(item["family"], item["edit"], item["status"], item["delta"])
     raise SystemExit(

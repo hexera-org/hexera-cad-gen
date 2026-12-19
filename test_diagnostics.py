@@ -11,6 +11,28 @@ from test_forge import brief
 
 
 class DiagnosticTests(unittest.TestCase):
+    def test_extended_mechanical_screen_requires_moment_and_complete_pairs(self):
+        data = Path(__file__).parent / "data"
+        rows = [
+            json.loads(line)
+            for line in (data / "physics-v7.jsonl").read_text().splitlines()
+        ]
+        self.assertEqual(len(rows), 108)
+        report = assess(rows, extended=True)
+        self.assertEqual(report, json.loads((data / "refinement-v7.json").read_text()))
+        coarse = json.loads((data / "refinement-v4.json").read_text())
+        for item, old in zip(report["comparisons"], coarse["comparisons"], strict=True):
+            self.assertEqual(
+                {**item["coarse"], "family": item["family"], "edit": item["edit"]}, old
+            )
+            self.assertEqual(item["delta"][:3], item["coarse"]["delta"])
+            self.assertEqual(item["delta"][3:], item["fine"]["delta"])
+        with self.assertRaisesRegex(ValueError, "incomplete"):
+            assess(rows[:-1], extended=True)
+        rows[0]["physics"].pop("relative_moment_imbalance")
+        with self.assertRaisesRegex(ValueError, "physics evidence"):
+            assess(rows, extended=True)
+
     def test_reproduce_published_evidence(self):
         data = Path(__file__).parent / "data"
         runs = [

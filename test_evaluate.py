@@ -41,6 +41,19 @@ class Evaluation(unittest.TestCase):
         with self.assertRaises(ValueError):
             audit(self.rows)
 
+    def test_impossible_physics_and_moment_imbalance(self):
+        for name, value in [
+            ("relative_residual", -1),
+            ("relative_imbalance", False),
+            ("relative_moment_imbalance", 1e-3),
+            ("max_displacement_mm", 0),
+        ]:
+            original = self.rows[1]["physics"]
+            self.rows[1]["physics"] = {**original, name: value}
+            with self.subTest(name=name), self.assertRaises(ValueError):
+                audit(self.rows)
+            self.rows[1]["physics"] = original
+
     def test_failure_is_missing_evidence_not_zero_cost(self):
         self.rows[0].update(
             status="mesh_error", error="unit test", mesh=None, physics=None

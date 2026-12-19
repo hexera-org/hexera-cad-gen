@@ -10,6 +10,7 @@ from statistics import mean
 import numpy as np
 
 from designs import ACTIONS, DESIGNS, SIZES, plan
+from forge.mechanics import check_solution
 
 
 def audit(rows):
@@ -27,8 +28,7 @@ def audit(rows):
         stages = ("geometry", "mesh", "physics")
         status = row["status"]
         if status == "ok":
-            if row["error"] is not None:
-                raise ValueError("unexpected error on successful row")
+            check_solution(row)
         elif status not in [s + "_error" for s in stages] or not row["error"]:
             raise ValueError("invalid failure record")
         else:
@@ -37,19 +37,6 @@ def audit(rows):
                 row[s] is not None for s in stages[i + 1 :]
             ):
                 raise ValueError("invalid failure stage")
-        if status == "ok":
-            m, p = row["mesh"], row["physics"]
-            if not (
-                row["geometry"]["volume_mm3"] > 0
-                and m["elements"] > 0
-                and m["min_sicn"] > 0
-                and math.isclose(p["integrated_volume_mm3"], m["volume_mm3"])
-                and p["relative_imbalance"] < 1e-7
-                and p["relative_residual"] < 1e-7
-                and p["compliance_nmm"] > 0
-                and math.isclose(p["compliance_nmm"], 2 * p["energy_nmm"], rel_tol=1e-6)
-            ):
-                raise ValueError("invalid measured evidence")
         groups[family, h][a] = row
     if expected:
         raise ValueError(
