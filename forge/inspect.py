@@ -93,7 +93,11 @@ def import_step(path):
 
 
 def requirements(spec, params):
-    if not isinstance(spec, dict) or set(spec) - {"openings", "topology"} != {
+    if not isinstance(spec, dict) or set(spec) - {
+        "openings",
+        "topology",
+        "cad_only",
+    } != {
         "bounds",
         "regions",
     }:
@@ -140,6 +144,13 @@ def requirements(spec, params):
             resolve(r["shape"], params),
             [resolve(s, params) for s in exclusions],
         )
+    exact = spec.get("cad_only", [])
+    if (
+        not isinstance(exact, list)
+        or not set(exact) < set(probes)
+        or len(set(exact)) != len(exact)
+    ):
+        raise ValueError("invalid CAD-only scope")
     return bounds, probes
 
 

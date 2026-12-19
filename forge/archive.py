@@ -14,6 +14,7 @@ from .crosscheck import validate_comparison
 from .inspect import geometry_checks, region_passes, verdict
 from .local import validate_screen
 from .mesh import CENTROID_LIMIT, VOLUME_LIMIT
+from .overlap import LIMIT
 from .policy import eligibility, experiment, selection
 from .run import summarize
 from .strict import loads
@@ -224,6 +225,18 @@ def _check_evidence(case, row, mesh_size, version, research):
             check_mesh_audit(m, row["facts"])
         if version >= 4:
             validate_screen(m["audit"].get("local", {}), case, m)
+        if version >= 5:
+            check = m["audit"]["overlap"]
+            if (
+                check["method"] != "tet-sat-v1"
+                or type(check["pairs"]) is not int
+                or not 0
+                <= check["pairs"]
+                <= min(LIMIT, m["elements"] * (m["elements"] - 1) // 2)
+                or not _numeric(check["tolerance_mm"])
+                or check["tolerance_mm"] <= 0
+            ):
+                raise ValueError("invalid overlap evidence")
 
 
 def check_mesh_audit(mesh, cad):

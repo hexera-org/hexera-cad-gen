@@ -74,6 +74,17 @@ def variants(document):
     parameter_regions = spec.pop("parameter_regions", [])
     if not isinstance(parameter_regions, list):
         raise TypeError("parameter_regions must be an array")
+    if "cad_only" in spec:
+        raise ValueError("cad_only must be declared on parameter fixtures only")
+    exact = []
+    for region in parameter_regions:
+        if not isinstance(region, dict):
+            raise TypeError("expected a parameter fixture")
+        scope = region.pop("cad_only", False)
+        if type(scope) is not bool:
+            raise ValueError("cad_only must be Boolean")
+        if scope:
+            exact.append(region["id"])
     requirements(spec, nominal)
     compile_steps(steps, nominal)
     used = {v[1:] for s in steps for v in s["shape"][1:] if isinstance(v, str)}
@@ -95,6 +106,8 @@ def variants(document):
         resolved_spec = spec
         if parameter_regions and kind in ("nominal", "probe"):
             resolved_spec = {**spec, "regions": spec["regions"] + parameter_regions}
+            if exact:
+                resolved_spec["cad_only"] = exact
         requirements(resolved_spec, values)
         return {
             "id": family + "-" + name,

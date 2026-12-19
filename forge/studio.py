@@ -4,6 +4,7 @@ import argparse
 from copy import deepcopy
 from functools import partial
 from itertools import product
+from math import prod
 from pathlib import Path
 
 from designs import key
@@ -37,8 +38,6 @@ def freeze(brief, propose):
         ):
             raise ValueError("invalid parameter axis")
     settings = product(*params.values())
-    from math import prod
-
     size = prod(map(len, params.values()))
     if not 2 <= size <= 64:
         raise ValueError("need 2..64 parameter settings")
@@ -72,7 +71,10 @@ def freeze(brief, propose):
     for point in settings:
         values = dict(zip(params, point, strict=True))
         requirements(spec, values)
-        requirements({**spec, "regions": spec["regions"] + extra}, values)
+        simple = [{k: v for k, v in r.items() if k != "cad_only"} for r in extra]
+        if any(type(r.get("cad_only", False)) is not bool for r in extra):
+            raise ValueError("invalid fixture scope")
+        requirements({**spec, "regions": spec["regions"] + simple}, values)
     if {r["expect"] for r in spec["regions"]} != {"void", "material"}:
         raise ValueError("need both material and void fixtures")
     referenced = {

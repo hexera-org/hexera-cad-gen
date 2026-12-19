@@ -185,9 +185,16 @@ def _witness_samples(vertices, void):
         yield 0.999 * vertex + 0.001 * center if void else vertex
 
 
+def mesh_fixtures(spec, values):
+    bounds, probes = requirements(spec, values)
+    for name in spec.get("cad_only", []):
+        del probes[name]
+    return bounds, probes
+
+
 def screen(points, cells, surface, spec, values):
     """Report sampled lower bounds, not an all-clear proof for unsampled space."""
-    bounds, probes = requirements(spec, values)
+    bounds, probes = mesh_fixtures(spec, values)
     envelope = ["box", *bounds[:3], *(np.subtract(bounds[3:], bounds[:3]).tolist())]
     results = {}
     for void, table in ((True, cells), (False, surface)):
@@ -245,7 +252,7 @@ def screen(points, cells, surface, spec, values):
 
 
 def validate_screen(report, case, mesh):
-    bounds, probes = requirements(case["spec"], case["values"])
+    bounds, probes = mesh_fixtures(case["spec"], case["values"])
     envelope = ["box", *bounds[:3], *np.subtract(bounds[3:], bounds[:3]).tolist()]
     if report.get("method") != METHOD or set(report.get("regions", {})) != set(probes):
         raise ValueError("missing local evidence")

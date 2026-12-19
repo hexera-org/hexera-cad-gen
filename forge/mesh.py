@@ -8,6 +8,7 @@ from scipy.sparse import coo_matrix
 from scipy.sparse.csgraph import connected_components
 
 from .local import screen
+from .overlap import check_overlap
 
 # A local pilot screening policy, not a standard or a physical error bound.
 VOLUME_LIMIT = 0.01
@@ -187,6 +188,7 @@ def audit_file(path, mesh, cad, original, *, case=None):
     ):
         raise ValueError("quality changed after reload")
     report = audit_arrays(points, cells, surface, cad)
+    report["overlap"] = check_overlap(points, cells)
     if not math.isclose(report["signed_volume_mm3"], mesh["volume_mm3"], rel_tol=1e-8):
         raise ValueError("integrated volume changed after reload")
     if case is not None:
