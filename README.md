@@ -10,11 +10,14 @@ Read [the research plan](docs/research.md) and [the experience contract](docs/ex
 
 [Protocol and results](docs/forge.md) · [Example designs](briefs) · [Measured comparison](data/forge-v1-summary.json) · [STEP, meshes and evidence](data/forge-v1.zip)
 
+**Audit revision:** [v2 campaign](data/forge-v2-summary.json) · [seeded stress report](data/forge-stress.json). The v1 ZIP is a historical snapshot, not the output of the revised briefs. Rebuild the new evidence locally with the commands below.
+
 After installing the dependencies below, run from the repository root:
 
 ```sh
 python -m forge.run artifacts/check briefs/*.json --workers 4 --mesh-mm 3
 python -m forge.archive artifacts/check artifacts/check.zip
+python -m forge.stress artifacts/stress --seed 85119 --workers 6 --clean 12 --limit 15
 ```
 
 This track checks reimported solids against engineering requirements and challenges the checks themselves. It does not use the structural pilot's boundary conditions on arbitrary new parts. The [author loop](docs/forge.md#author-loop) also accepts new programs through a JSON adapter.
