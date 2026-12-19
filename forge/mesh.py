@@ -145,7 +145,7 @@ def audit_arrays(points, cells, surface, cad):
     }
 
 
-def audit_file(path, mesh, cad, original, *, case=None, pocket=None):
+def read_linear(path, expected_nodes):
     """Read what was actually written; node tags need not be contiguous."""
     gmsh.clear()
     gmsh.open(str(path))
@@ -154,7 +154,7 @@ def audit_file(path, mesh, cad, original, *, case=None, pocket=None):
     if set(m.getElementTypes(3)) != {4} or set(m.getElementTypes(2)) != {2}:
         raise ValueError("unexpected element types after reload")
     if (
-        len(tags) != mesh["nodes"]
+        len(tags) != expected_nodes
         or len(np.unique(tags)) != len(tags)
         or len(m.getDuplicateNodes())
     ):
@@ -172,6 +172,12 @@ def audit_file(path, mesh, cad, original, *, case=None, pocket=None):
     ids, cells = read(4, 4)
     _, surface = read(2, 3)
     points = xyz.reshape(-1, 3)[order]
+    return ordered, points, ids, cells, surface
+
+
+def audit_file(path, mesh, cad, original, *, case=None, pocket=None):
+    ordered, points, ids, cells, surface = read_linear(path, mesh["nodes"])
+    m = gmsh.model.mesh
     old_tags, old_points, old_cells, old_surface = original
     # Compare in tag order, not the order of nodes returned by the API.
     old_order = np.argsort(old_tags)

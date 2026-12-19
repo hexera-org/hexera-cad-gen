@@ -254,11 +254,24 @@ def population():
 
 
 def run(root, workers):
-    cases = list(population())
+    return run_cases(root, workers, list(population()), SIZES)
+
+
+def run_cases(root, workers, cases, sizes):
+    """Run a predeclared grid without making it eligible for the pinned export."""
+    if (
+        not cases
+        or len({c["id"] for c in cases}) != len(cases)
+        or not sizes
+        or len(set(sizes)) != len(sizes)
+    ):
+        raise ValueError("empty or duplicate placement grid")
+    if any(type(h) not in (int, float) or not 0.1 <= h <= 100 for h in sizes):
+        raise ValueError("invalid placement mesh size")
     root.mkdir(parents=True, exist_ok=False)
     plan = {
         "arms": list(ARMS.items()),
-        "sizes_mm": SIZES,
+        "sizes_mm": sizes,
         "population": key(cases),
         "gmsh": gmsh.__version__,
         "source": {
@@ -267,7 +280,7 @@ def run(root, workers):
         },
     }
     write(root / "plan.json", plan)
-    jobs = [(case, h, arm) for h in SIZES for case in cases for arm in ARMS]
+    jobs = [(case, h, arm) for h in sizes for case in cases for arm in ARMS]
 
     def trial(job):
         case, h, arm = job

@@ -11,18 +11,21 @@ from .strict import key, loads
 
 
 def verify(root):
+    return verify_cases(root, list(population()), SIZES)
+
+
+def verify_cases(root, cases, sizes):
     plan = loads((root / "plan.json").read_bytes())
     panels = list(map(loads, (root / "panels.jsonl").read_bytes().splitlines()))
     report = loads((root / "report.json").read_bytes())
-    cases = list(population())
     if (
         key(cases) != plan["population"]
         or key(plan["arms"]) != key(list(ARMS.items()))
-        or plan["sizes_mm"] != list(SIZES)
+        or plan["sizes_mm"] != list(sizes)
         or report != {**summarize(panels), "plan": key(plan), "evidence": key(panels)}
     ):
         raise ValueError("replication evidence mismatch")
-    jobs = [(case, size) for size in SIZES for case in cases]
+    jobs = [(case, size) for size in sizes for case in cases]
     for (case, size), panel in zip(jobs, panels, strict=True):
         if (
             panel["case"] != case["id"]
