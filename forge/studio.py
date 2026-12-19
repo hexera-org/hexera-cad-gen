@@ -4,6 +4,7 @@ import argparse
 import json
 from copy import deepcopy
 from functools import partial
+from hashlib import sha256
 from math import prod
 from pathlib import Path
 
@@ -12,6 +13,8 @@ from designs import key
 from .author import PRIMITIVES, adapter, iterate
 from .cases import variants
 from .invariants import contract, verify
+from .isolation import ROOT
+from .ledger import Halt, durable, session
 from .program import identifier, number
 from .run import campaign, write
 from .strict import loads
@@ -100,6 +103,10 @@ def studio(brief, root, agents, identities, *, rounds=3, workers=1):
         required_ids=frozen["interfaces"],
     )
     if not passed:
+        if "worker_error" in loads((root / "design" / "history.json").read_bytes())[-1]:
+            raise Halt(
+                "probe worker failed; resume without redispatching settled calls"
+            )
         return {"status": "no_candidate"}
     candidate = loads((root / "design" / "candidate.json").read_text())
     challenge = {
@@ -124,13 +131,15 @@ def studio(brief, root, agents, identities, *, rounds=3, workers=1):
     write(root / "challenged.json", candidate)
     report = campaign([candidate], root / "qualification", workers=workers)
     group = report["families"][brief["family"]]
+    if group["mesh_outcomes"].get("worker_error"):
+        raise Halt("qualification worker failed; resume from ledger")
     return {
         "status": "qualified" if group["qualified"] else "review",
         "evidence": group,
     }
 
 
-def configured(config):
+def configured(config, ledger):
     if set(config) != set(ROLES):
         raise ValueError("expected requirements, author and challenger adapters")
     agents = {}
@@ -144,9 +153,75 @@ def configured(config):
             or not Path(cmd[0]).is_absolute()
         ):
             raise ValueError("use absolute executable and argv list")
-        agents[role] = partial(adapter, cmd, timeout=120)
+        agents[role] = partial(ledger.dispatch, role, partial(send, cmd))
         names[role] = item["identity"]
     return agents, names
+
+
+def send(cmd, request, maximum):
+    return adapter(cmd, request, 120, maximum=maximum, metered=True)
+
+
+def pilot(
+    brief, root, config, *, rounds=3, workers=1, resume=False, retry_unknown=False
+):
+    if (
+        set(config) != {"roles", "limits"}
+        or type(rounds) is not int
+        or type(workers) is not int
+        or not 1 <= rounds <= 10
+        or not 1 <= workers <= 16
+    ):
+        raise ValueError("expected roles, limits, 1..10 rounds and 1..16 workers")
+    files = {
+        arg: sha256(Path(arg).read_bytes()).hexdigest()
+        for item in config["roles"].values()
+        for arg in item["command"]
+        if isinstance(arg, str) and Path(arg).is_absolute() and Path(arg).is_file()
+    }
+    plan = {
+        **config,
+        "code": {
+            p.name: sha256(p.read_bytes()).hexdigest()
+            for p in (ROOT / "forge").glob("*.py")
+        },
+        "brief": brief,
+        "invariants": contract(brief),
+        "files": files,
+        "rounds": rounds,
+        "workers": workers,
+    }
+    with session(root, plan, resume=resume, retry_unknown=retry_unknown) as ledger:
+        if ledger.state["result"] is None:
+            # Recompute deterministic kernel work in a new directory. Never
+            # reuse a partial STEP or overwrite evidence of an interrupted run.
+            index = len(list(root.glob("execution-*")))
+            path = root / f"execution-{index:04d}"
+            result = studio(
+                brief,
+                path,
+                *configured(config["roles"], ledger),
+                rounds=rounds,
+                workers=workers,
+            )
+            ledger.finish(
+                {**result, "execution": path.name, "evidence_hash": evidence_hash(path)}
+            )
+        result = ledger.state["result"]
+        if evidence_hash(root / result["execution"]) != result["evidence_hash"]:
+            raise Halt("completed execution evidence changed")
+        durable(root / "report.json", result)
+        return result
+
+
+def evidence_hash(folder):
+    return key(
+        {
+            str(p.relative_to(folder)): sha256(p.read_bytes()).hexdigest()
+            for p in folder.rglob("*")
+            if p.is_file() and p.suffix in (".json", ".jsonl", ".step")
+        }
+    )
 
 
 if __name__ == "__main__":
@@ -158,14 +233,21 @@ if __name__ == "__main__":
     )
     parser.add_argument("--workers", type=int, default=1)
     parser.add_argument("--rounds", type=int, default=3)
+    parser.add_argument("--resume", action="store_true")
+    parser.add_argument(
+        "--retry-unknown",
+        action="store_true",
+        help="reserve another call without refunding an interrupted dispatch",
+    )
     args = parser.parse_args()
-    result = studio(
+    result = pilot(
         loads(args.brief.read_text()),
         args.output,
-        *configured(loads(args.config.read_text())),
+        loads(args.config.read_text()),
+        resume=args.resume,
+        retry_unknown=args.retry_unknown,
         rounds=args.rounds,
         workers=args.workers,
     )
-    write(args.output / "report.json", result)
     print(result["status"])
     raise SystemExit(int(result["status"] != "qualified"))

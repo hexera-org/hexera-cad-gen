@@ -42,7 +42,17 @@ if __name__ == "__main__":
                     str(fixture),
                 ],
             }
-        (root / "config.json").write_text(json.dumps(config))
+        limits = {
+            "calls": 5,
+            "tokens": 60000,
+            "micro_usd": 120000,
+            "input_rate": 1,
+            "output_rate": 2,
+            "max_output": 8192,
+        }
+        (root / "config.json").write_text(
+            json.dumps({"roles": config, "limits": limits})
+        )
         (root / "brief.json").write_text(
             json.dumps({k: doc[k] for k in ("family", "parameters", "brief")})
         )

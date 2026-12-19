@@ -50,7 +50,7 @@ def request_for(doc):
     }
 
 
-def adapter(argv, request, timeout):
+def adapter(argv, request, timeout, *, maximum=65536, metered=False):
     # argv comes exclusively from the operator. The response is untrusted data.
     if not argv or not Path(argv[0]).is_absolute():
         raise ValueError("absolute adapter executable required")
@@ -60,7 +60,7 @@ def adapter(argv, request, timeout):
     with tempfile.TemporaryDirectory() as tmp, tempfile.TemporaryFile() as output:
         process = subprocess.run(
             [
-                *sandbox(Path(tmp), files=files, output_limit=65537),
+                *sandbox(Path(tmp), files=files, output_limit=maximum + 1),
                 "--",
                 os.path.normpath(argv[0]),
                 *argv[1:],
@@ -74,12 +74,13 @@ def adapter(argv, request, timeout):
             timeout=timeout,
         )
         output.seek(0)
-        raw = output.read(65537)
-    if len(raw) > 65536:
-        raise ValueError("response exceeds 64 KiB")
+        raw = output.read(maximum + 1)
+    if len(raw) > maximum:
+        raise ValueError("response exceeds 64 KiB or configured output cap")
     if process.returncode:
         raise subprocess.CalledProcessError(process.returncode, "isolated adapter")
-    return loads(raw.decode("utf-8"))
+    reply = loads(raw.decode("utf-8"))
+    return (reply, len(raw)) if metered else reply
 
 
 def iterate(doc, root, propose, *, author, rounds=3, timeout=30, required_ids=None):
