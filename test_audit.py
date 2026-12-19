@@ -24,6 +24,7 @@ class EvidenceAudit(unittest.TestCase):
 
     def test_overdrill_variations_are_not_new_designs(self):
         doc = brief("flange")
+        doc["spec"].pop("parameter_regions")
         doc["parameters"] = {"overrun": [9, 10]}
         doc["program"][-1]["shape"] = ["z", 9, 11, 5, 2, 1.2]
         doc["program"][3]["shape"] = ["z", 18, 0, -1, "$overrun", 2.5]

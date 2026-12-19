@@ -65,7 +65,14 @@ def variants(document):
     grid = product(*(params[name] for name in names))
     nominal = dict(zip(names, next(grid), strict=True))
     steps = document["program"]
-    spec = document["spec"]
+    # Only the parameter grid must realize the exact advertised features.
+    # An intentional alternative can replace them; functional regions always apply.
+    if not isinstance(document["spec"], dict):
+        raise TypeError("expected a spec object")
+    spec = deepcopy(document["spec"])
+    parameter_regions = spec.pop("parameter_regions", [])
+    if not isinstance(parameter_regions, list):
+        raise TypeError("parameter_regions must be an array")
     requirements(spec, nominal)
     compile_steps(steps, nominal)
     used = {v[1:] for s in steps for v in s["shape"][1:] if isinstance(v, str)}
@@ -84,18 +91,21 @@ def variants(document):
         if signature in resolved_programs:
             raise ValueError(f"duplicate resolved program {name}")
         resolved_programs.add(signature)
-        requirements(spec, values)
+        resolved_spec = spec
+        if parameter_regions and kind in ("nominal", "probe"):
+            resolved_spec = {**spec, "regions": spec["regions"] + parameter_regions}
+        requirements(resolved_spec, values)
         return {
             "id": family + "-" + name,
             "family": family,
             "kind": kind,
             "target": target,
-            "contract": key([family, document["brief"], params, spec]),
+            "contract": key([family, document["brief"], params, document["spec"]]),
             "parent": base,
             "child": key([family, program, values]),
             "steps": compiled,
             "values": values,
-            "spec": spec,
+            "spec": resolved_spec,
             "source": document["source"],
             "brief": document["brief"],
         }

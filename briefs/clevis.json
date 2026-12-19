@@ -14,6 +14,9 @@
     {"id":"bridge","expect":"material","shape":["box",5.1,0.1,0.1,6.8,23.8,19.8]},
     {"id":"root_left","expect":"material","shape":["box",11,0.1,3,12,5.8,14]},
     {"id":"root_right","expect":"material","shape":["box",11,18.1,3,12,5.8,14]}
+  ],"parameter_regions":[
+    {"id":"rib_core","expect":"material","shape":["box",0,9,6,5,"$rib_w","$rib_h"]},
+    {"id":"rib_surround","expect":"void","shape":["box",0,0,0,5,24,20],"except":[["box",0,9,6,5,"$rib_w","$rib_h"]]}
   ]},
   "program":[
     {"id":"web","op":"add","shape":["box",5,0,0,7,24,20]},

@@ -11,6 +11,9 @@
     {"id":"exit","expect":"material","shape":["ring_x",33,12,10,14.95,4.02,7]},
     {"id":"floor","expect":"material","shape":["box",0.05,5,0.05,47.9,14,5.9]},
     {"id":"skin","expect":"material","shape":["box",0.05,3.05,5,47.9,2,10]}
+  ],"parameter_regions":[
+    {"id":"relief_void","expect":"void","shape":["box",6,0,5,"$relief_length","$relief_depth",10]},
+    {"id":"relief_surround","expect":"material","shape":["box",0,0,0,48,3.05,20],"except":[["box",6,0,5,"$relief_length","$relief_depth",10]]}
   ]},
   "program":[
     {"id":"block","op":"add","shape":["box",0,0,0,48,24,20]},

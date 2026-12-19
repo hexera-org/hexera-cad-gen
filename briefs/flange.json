@@ -14,6 +14,9 @@
     {"id":"north_seat","expect":"material","shape":["ring_z",0,18,0.05,5.9,2.52,4.5]},
     {"id":"south","expect":"void","shape":["z",0,-18,-1,8,2.48]},
     {"id":"south_seat","expect":"material","shape":["ring_z",0,-18,0.05,5.9,2.52,4.5]}
+  ],"parameter_regions":[
+    {"id":"index_void","expect":"void","shape":["z","$dimple_x",11,5,1,"$dimple_r"]},
+    {"id":"index_surround","expect":"material","shape":["box",5.9,8.9,4.9,7.2,4.2,1.1],"except":[["z","$dimple_x",11,5,1,"$dimple_r"]]}
   ]},
   "program":[
     {"id":"disk","op":"add","shape":["z",0,0,0,6,24]},

@@ -141,7 +141,14 @@ def challenges(seed):
     parents = {}
     for name in ("manifold", "clevis", "flange"):
         doc = loads((BRIEFS / (name + ".json")).read_text())
-        parents[name] = [c for c in variants(doc) if c["kind"] in ("nominal", "probe")]
+        # Stress edits are alternative designs; score the functional contract.
+        variants_for_doc = list(variants(doc))
+        functional = next(c["spec"] for c in variants_for_doc if c["kind"] == "control")
+        parents[name] = [
+            {**c, "spec": functional}
+            for c in variants_for_doc
+            if c["kind"] in ("nominal", "probe")
+        ]
     for family, fault, target, step, shape in trials(rng):
         case = deepcopy(rng.choice(parents[family]))
         parent = case["child"]

@@ -146,6 +146,24 @@ class RealGeometry(unittest.TestCase):
                 self.assertEqual(result["checks"]["topology"]["status"], "fail")
                 self.assertEqual(result["status"], "fail")
 
+    def test_swapped_parameters_wrong_position_and_excess_removal(self):
+        for family, change, target in [
+            ("clevis", ["box", 0, 9, 6, 6, "$rib_h", "$rib_w"], "rib_core"),
+            ("flange", ["z", "$dimple_x", 12, 5, 2, "$dimple_r"], "index_void"),
+            (
+                "manifold",
+                ["box", 6, 0, 4, "$relief_length", "$relief_depth", 11],
+                "relief_surround",
+            ),
+        ]:
+            with self.subTest(family=family):
+                doc = brief(family)
+                doc["program"][-2 if family == "clevis" else -1]["shape"] = change
+                case = next(variants(doc))
+                result = measure(case, self.root)
+                self.assertEqual(result["status"], "fail")
+                self.assertEqual(result["checks"]["region:" + target]["status"], "fail")
+
     def test_failed_probe_never_approves_and_tampering_fails(self):
         c = next(variants(brief("manifold")))
         result = measure(c, self.root, 3.0)

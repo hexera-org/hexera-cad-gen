@@ -24,7 +24,7 @@ INSTRUCTIONS = (
     "required volumes. Topology specifies enclosed cavities and total boundary handles. "
     "Openings count interior loops on a single planar envelope face. Fixtures are "
     "required material or empty space minus any listed 'except' shapes, not construction tools. Meet all bounds, "
-    "regions and parameter combinations with one solid and no ineffective steps. "
+    "regions and parameter_regions for each parameter combination with one solid and no ineffective steps. "
     "Use the required step IDs for the described features. If feedback is supplied, "
     "return a complete replacement program, not a diff."
 )
