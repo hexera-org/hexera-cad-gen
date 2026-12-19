@@ -154,7 +154,7 @@ def requirements(spec, params):
     return bounds, probes
 
 
-def occupancy(body, shape, exclusions=(), *, void_bounds=None):
+def fixture_volume(shape, exclusions=(), *, void_bounds=None):
     """Only space inside the specified envelope can witness a void.
 
     Never clip material requirements: missing material outside the part counts.
@@ -173,6 +173,12 @@ def occupancy(body, shape, exclusions=(), *, void_bounds=None):
     capacity = volume(fixture)
     if not math.isfinite(capacity) or not capacity > 1e-9:
         raise ValueError("fixture has no measurable volume in the required domain")
+    return fixture, capacity
+
+
+def occupancy(body, shape, exclusions=(), *, void_bounds=None):
+    occ = gmsh.model.occ
+    fixture, capacity = fixture_volume(shape, exclusions, void_bounds=void_bounds)
     common, _ = occ.intersect(occ.copy([body]), fixture)
     try:
         ratio = volume(common) / capacity

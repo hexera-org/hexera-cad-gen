@@ -1,9 +1,9 @@
 """Run separate specification, CAD author and challenger adapters with frozen roles."""
 
 import argparse
+import json
 from copy import deepcopy
 from functools import partial
-from itertools import product
 from math import prod
 from pathlib import Path
 
@@ -11,7 +11,7 @@ from designs import key
 
 from .author import PRIMITIVES, adapter, iterate
 from .cases import variants
-from .inspect import requirements
+from .invariants import contract, verify
 from .program import identifier, number
 from .run import campaign, write
 from .strict import loads
@@ -37,10 +37,10 @@ def freeze(brief, propose):
             or len(set(map(number, values))) != len(values)
         ):
             raise ValueError("invalid parameter axis")
-    settings = product(*params.values())
     size = prod(map(len, params.values()))
     if not 2 <= size <= 64:
         raise ValueError("need 2..64 parameter settings")
+    policy = contract(brief)
     request = {
         "brief": brief["brief"],
         "parameters": params,
@@ -48,8 +48,11 @@ def freeze(brief, propose):
         + "Define numeric bounds [xmin,ymin,zmin,xmax,ymax,zmax], regions and parameter_regions "
         'in spec. Each region: {"id":name,"expect":"material" or "void","shape":primitive, '
         'optional "except":[primitives]}. Include both keep-in and keep-out requirements. '
-        "Use each $parameter in a parameter-specific fixture. Interfaces name required editable "
-        "features, not a recipe. Primitive syntax: " + PRIMITIVES,
+        "Use each $parameter in a parameter-specific fixture. Include topology with integer handles and cavities. Interfaces name required editable "
+        "features, not a recipe. Primitive syntax: "
+        + PRIMITIVES
+        + " Include these mandatory public fixtures unchanged (IDs may change): "
+        + json.dumps(policy, sort_keys=True),
     }
     answer = propose(deepcopy(request))
     if not isinstance(answer, dict) or set(answer) != {"spec", "interfaces"}:
@@ -62,32 +65,10 @@ def freeze(brief, propose):
         or len(set(map(identifier, names))) != len(names)
     ):
         raise ValueError("invalid interface list")
-    spec = deepcopy(frozen["spec"])
+    spec = frozen["spec"]
     if not isinstance(spec, dict):
         raise TypeError("expected specification object")
-    if "cad_only" in spec:
-        raise ValueError("functional constraints cannot be CAD-only")
-    extra = spec.pop("parameter_regions", None)
-    if not isinstance(extra, list) or not extra:
-        raise ValueError("no parameter witnesses")
-    for point in settings:
-        values = dict(zip(params, point, strict=True))
-        requirements(spec, values)
-        simple = [{k: v for k, v in r.items() if k != "cad_only"} for r in extra]
-        if any(type(r.get("cad_only", False)) is not bool for r in extra):
-            raise ValueError("invalid fixture scope")
-        requirements({**spec, "regions": spec["regions"] + simple}, values)
-    if {r["expect"] for r in spec["regions"]} != {"void", "material"}:
-        raise ValueError("need both material and void fixtures")
-    referenced = {
-        v
-        for r in extra
-        for s in [r["shape"], *r.get("except", [])]
-        for v in s
-        if isinstance(v, str)
-    }
-    if any("$" + k not in referenced for k in params):
-        raise ValueError("unverified parameter")
+    verify({**brief, "spec": spec}, policy)
     return frozen
 
 
@@ -103,7 +84,11 @@ def studio(brief, root, agents, identities, *, rounds=3, workers=1):
     write(root / "brief.json", brief)
     frozen = freeze(brief, agents["requirements"])
     write(root / "frozen.json", frozen)
-    provenance = {"agents": identities, "contract": key([brief, frozen])}
+    provenance = {
+        "agents": identities,
+        "contract": key([brief, frozen]),
+        "invariants": key(contract(brief)),
+    }
     write(root / "provenance.json", provenance)
     doc = {**brief, "spec": frozen["spec"], "edits": []}
     passed = iterate(

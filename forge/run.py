@@ -9,6 +9,7 @@ from functools import partial
 from pathlib import Path
 
 from .cases import batch_identity, measurement_key, variants
+from .invariants import qualify
 from .isolation import ENV, kernel
 from .policy import eligibility, experiment, over_budget
 from .strict import loads
@@ -180,6 +181,8 @@ def campaign(documents, root, workers=1, timeout=30.0, mesh_size=None, research=
     cases = [c for d in documents for c in variants(d)]
     if not cases or len({c["id"] for c in cases}) != len(cases):
         raise ValueError("empty campaign or duplicate family")
+    for doc in documents:
+        qualify(doc)
     if mesh_size is not None:
         for case in cases:
             b = case["spec"]["bounds"]

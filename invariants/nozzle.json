@@ -1,0 +1,12 @@
+{
+  "brief_sha256":"25d89f7a2176e8fcb53ac2267daa457b7dc9d1be481ca92d4a38c2ad5772af91",
+  "bounds":[-13,-13,0,13,13,24],"topology":{"handles":1,"cavities":0},
+  "regions":[
+    {"expect":"void","shape":["frustum",0,0,0,0,0,24,2.98,6.98]},
+    {"expect":"material","shape":["ring_z",0,0,0,24,10,13]}
+  ],
+  "parameter_regions":[
+    {"expect":"void","shape":["frustum",0,0,0,0,0,24,"$inlet","$outlet"]},
+    {"expect":"material","shape":["z",0,0,0,24,10],"except":[["frustum",0,0,0,0,0,24,"$inlet","$outlet"]]}
+  ]
+}

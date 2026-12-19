@@ -1,0 +1,15 @@
+{
+  "brief_sha256":"a9bf4f4958bbe37c7a920f0298ec794ba287f163e40626c18045af29378d71ef",
+  "bounds":[0,0,0,36,28,14],"topology":{"handles":1,"cavities":0},"openings":{"zmin":1},
+  "regions":[
+    {"expect":"void","shape":["z",18,14,-1,16,2]},
+    {"expect":"material","shape":["ring_z",18,14,0.1,13.8,4,5.5]},
+    {"expect":"material","shape":["box",0.1,0.1,0.1,35.8,27.8,9.8],"except":[["z",18,14,0,11,4]]}
+  ],
+  "parameter_regions":[
+    {"cad_only":true,"expect":"void","shape":["z",18,14,0,14,"$radius"]},
+    {"cad_only":true,"expect":"material","shape":["ring_z",18,14,0,14,"$radius",4]},
+    {"expect":"void","shape":["box",0,0,10.02,36,28,4],"except":[["rotbox",18,14,10,20,12,5,"$clock"]]},
+    {"expect":"material","shape":["rotbox",18,14,10,20,12,4,"$clock"],"except":[["z",18,14,9,6,4]]}
+  ]
+}
