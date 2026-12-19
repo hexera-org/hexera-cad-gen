@@ -80,6 +80,7 @@ def request_body(role, request, model, maximum, identity):
         instructions += " Use [] for absent exclusions, null for unspecified opening counts and false for non-CAD-only parameter fixtures."
     return {
         "model": model,
+        "service_tier": "default",
         "instructions": instructions,
         "input": json.dumps(
             data, sort_keys=True, allow_nan=False, separators=(",", ":")
@@ -155,6 +156,22 @@ def usage(response, *, identity, model, incoming, maximum):
         reasoning = counts["output_tokens_details"]["reasoning_tokens"]
         if (
             response["object"] == "response"
+            and response["service_tier"] == "default"
+            and response["tools"] == []
+            and set(counts)
+            == {
+                "input_tokens",
+                "input_tokens_details",
+                "output_tokens",
+                "output_tokens_details",
+                "total_tokens",
+            }
+            and set(counts["input_tokens_details"]) == {"cached_tokens"}
+            and set(counts["output_tokens_details"]) == {"reasoning_tokens"}
+            and isinstance(response["output"], list)
+            and all(
+                item["type"] in ("reasoning", "message") for item in response["output"]
+            )
             and response["status"] in ("completed", "incomplete", "failed")
             and isinstance(response["id"], str)
             and response["id"].startswith("resp_")

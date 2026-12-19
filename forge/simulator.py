@@ -85,6 +85,8 @@ def complete(envelope, credential, storage, fixture):
     if "body" in envelope:
         receipt.update(
             object="response",
+            service_tier=envelope["body"]["service_tier"],
+            tools=envelope["body"]["tools"],
             id="resp_" + identity,
             metadata=envelope["body"]["metadata"],
             error=None,

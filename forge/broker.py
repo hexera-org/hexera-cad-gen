@@ -1,32 +1,27 @@
 """Single-account offline broker. Only the fixed simulator is reachable."""
 
-import fcntl
 import os
 import secrets
 import sys
 from pathlib import Path
 
 from . import responses, simulator
-from .ledger import Halt, checkpoint, reserve, restore, totals, validate
+from .authority import binding, guard_for, location, locked_book, persist
+from .ledger import Halt, reserve, totals, validate
 from .strict import key, loads
 
 ROLES = ("requirements", "author", "challenger")
 RATES = ("input_rate", "output_rate", "max_output")
 
 
-def location(root):
-    # A copied directory must not silently replenish a local rehearsal quota.
-    # This is NOT distributed enforcement or protection from in-place rollback.
-    stat = root.stat()
-    return [stat.st_dev, stat.st_ino]
-
-
 def initialize(root, limits, wire=False):
     validate(limits)
     if type(wire) is not bool:
         raise ValueError("invalid rehearsal mode")
+    guard = guard_for(root)
+    if (guard / "state.json").exists():
+        raise Halt("authority already provisioned")
     root.mkdir(mode=0o700, parents=True, exist_ok=False)
-    (root / "lock").touch(mode=0o600, exist_ok=False)
     provider = root / "provider"
     provider.mkdir(mode=0o700)
     # Generated inside the worker. No credential option, environment read or
@@ -43,9 +38,10 @@ def initialize(root, limits, wire=False):
         "model": simulator.MODEL,
         "limits": limits,
         "location": location(root),
+        "authority": binding(guard),
         "wire": wire,
     }
-    checkpoint(root / "book.json", {"policy": policy, "calls": [], "paused": False})
+    persist(root, {"policy": policy, "calls": [], "paused": False, "revision": 0})
     return policy
 
 
@@ -118,12 +114,7 @@ def settlement(entry, receipt, limits):
 
 
 def transact(root, message, fixture_path=None):
-    # Keep the stable lock inode separate from the atomically replaced book.
-    # Serialize the complete simulated transaction, including receipt lookup.
-    with (root / "lock").open("r+") as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX)
-        path = root / "book.json"
-        book = restore(path)
+    with locked_book(root, message["op"]) as book:
         policy = book["policy"]
         if policy.get("location") != location(root):
             raise Halt("broker storage identity changed")
@@ -135,7 +126,7 @@ def transact(root, message, fixture_path=None):
         op = message["op"]
         if op == "pause":
             book["paused"] = True
-            checkpoint(path, book)
+            persist(root, book)
             return {"paused": True}
         expected = {c["id"] for c in calls}
         actual = {p.stem for p in storage.glob("*.json")}
@@ -162,24 +153,28 @@ def transact(root, message, fixture_path=None):
         if op == "status":
             return {"policy": policy, "usage": totals(calls), "paused": book["paused"]}
         if op == "reconcile":
-            checkpoint(path, book)
+            persist(root, book)
             return totals(calls)
         if op == "unpause":
             if totals(calls)["unknown"]:
                 raise Halt("reconcile before unpausing")
             book["paused"] = False
-            checkpoint(path, book)
+            persist(root, book)
             return {"paused": False}
         if message["account"] != policy["account"]:
             raise Halt("wrong account")
         run = message["run"]
+        if not all(
+            isinstance(message[k], str) and message[k].strip() for k in ("run", "plan")
+        ):
+            raise Halt("invalid run identity")
         local = [c for c in calls if c["run"] == run]
         if any(c["plan"] != message["plan"] for c in local):
             raise Halt("changed plan")
         if expected != actual or any(c["state"] != "settled" for c in calls):
             raise Halt("outstanding reservation; reconcile first")
         if op == "verify":
-            if len(local) != message["count"]:
+            if type(message["count"]) is not int or len(local) != message["count"]:
                 raise Halt("replay ended early")
             return {"usage": totals(local), "digest": key(local)}
         if op != "call" or message["role"] not in ROLES:
@@ -248,14 +243,14 @@ def transact(root, message, fixture_path=None):
                 "request_digest": key(envelope),
             }
             calls.append(entry)
-            checkpoint(path, book)
+            persist(root, book)
             receipt = simulator.complete(
                 envelope, (root / "simulator.key").read_text(), storage, fixture
             )
             if key(receipt) != key(simulator.lookup(identity, storage)):
                 raise Halt("acknowledgement does not match stored receipt")
             calls[-1] = settlement(entry, receipt, limits)
-            checkpoint(path, book)
+            persist(root, book)
         # A malformed model response with a valid bill is still billed.
         if policy["wire"]:
             return responses.answer(receipt, message["role"])

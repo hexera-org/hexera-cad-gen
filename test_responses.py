@@ -48,6 +48,7 @@ class ResponsesTests(unittest.TestCase):
             self.assertNotIn("data-only", body["instructions"])
             self.assertIn("data-only", body["input"])
             self.assertFalse(body["store"] or body["stream"] or body["tools"])
+            self.assertEqual(body["service_tier"], "default")
             self.assertTrue(body["text"]["format"]["strict"])
             for folder in ("studio", "pilot"):
                 for file in (ROOT / folder).glob("*.json"):
@@ -189,6 +190,19 @@ class ResponsesTests(unittest.TestCase):
         counts = receipt["usage"]
         for updates in (
             {"model": "other"},
+            {"service_tier": "priority"},
+            {"tools": [{"type": "web_search"}]},
+            {"output": [{"type": "web_search_call"}]},
+            {"usage": {**counts, "unknown_tokens": 1}},
+            {
+                "usage": {
+                    **counts,
+                    "input_tokens_details": {
+                        "cached_tokens": 0,
+                        "cache_write_tokens": 1,
+                    },
+                }
+            },
             {"metadata": {}},
             {"usage": None},
             {"usage": {**counts, "output_tokens": True}},

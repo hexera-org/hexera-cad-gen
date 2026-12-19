@@ -8,6 +8,7 @@ import sys
 from functools import partial
 from pathlib import Path
 
+from .authority import directory, provision_guard
 from .broker import ROLES
 from .invariants import contract
 from .isolation import ENV, ROOT, sandbox
@@ -26,12 +27,27 @@ def exchange(account, message, fixture=None):
     private_location(account)
     if account.is_symlink() or not account.is_dir() or account.stat().st_mode & 0o077:
         raise Halt("expected a private broker directory")
-    names = ("__init__", "broker", "strict", "ledger", "simulator", "responses")
+    guard = directory(account)
+    private_location(guard)
+    if guard.is_symlink() or not guard.is_dir() or guard.stat().st_mode & 0o077:
+        raise Halt("broker storage identity: missing or unsafe spending authority")
+    names = (
+        "__init__",
+        "broker",
+        "strict",
+        "ledger",
+        "simulator",
+        "responses",
+        "authority",
+    )
     files = [(ROOT / "forge" / f"{name}.py", f"/src/forge/{name}.py") for name in names]
     if fixture is not None:
         files.append((fixture, "/fixture.json"))
     argv = [
         *sandbox(account, files=files, cwd="/src", output_limit=4194304),
+        "--bind",
+        str(guard.resolve()),
+        "/authority",
         "--",
         os.path.normpath(sys.executable),
         "-B",
@@ -60,6 +76,7 @@ def provision(account, limits, *, wire=False):
     validate(limits)
     private_location(account)
     account.mkdir(mode=0o700, parents=True, exist_ok=False)
+    provision_guard(account)
     return exchange(account, {"op": "initialize", "limits": limits, "wire": wire})
 
 
@@ -71,7 +88,12 @@ def rehearse(account, fixtures, root, *, resume=False, workers=2, rounds=3):
         or not 1 <= rounds <= 10
     ):
         raise ValueError("invalid workers or rounds")
-    directories = (root.resolve(), account.resolve(), fixtures.resolve())
+    directories = (
+        root.resolve(),
+        account.resolve(),
+        fixtures.resolve(),
+        directory(account).resolve(),
+    )
     if any(
         a.is_relative_to(b)
         for i, a in enumerate(directories)
