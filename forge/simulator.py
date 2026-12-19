@@ -24,6 +24,22 @@ def input_tokens(envelope):
     return tokens(encode(envelope["body"]) if "body" in envelope else envelope["input"])
 
 
+def visible_tokens(receipt):
+    """Count only readable fixture messages, not reasoning summaries or metadata."""
+    visible = 0
+    for item in receipt.get("output") or []:
+        if not isinstance(item, dict) or item.get("type") != "message":
+            continue
+        for part in item.get("content") or []:
+            if isinstance(part, dict):
+                field = {"output_text": "text", "refusal": "refusal"}.get(
+                    part.get("type")
+                )
+                if field and isinstance(part.get(field), str):
+                    visible += tokens(part[field])
+    return visible
+
+
 def register(storage, credential):
     checkpoint(
         storage / "registration", {"verifier": sha256(credential.encode()).hexdigest()}

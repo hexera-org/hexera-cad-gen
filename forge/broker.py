@@ -62,6 +62,10 @@ def settlement(entry, receipt, limits):
         if bill["provider_id"] != "resp_" + entry["id"]:
             # Only the local simulator has this deterministic provider ID.
             raise Halt("simulated response identity mismatch")
+        # This lower bound uses the fixture tokenizer ONLY. A real provider
+        # can count non-visible formatting in addition to text and reasoning.
+        if simulator.visible_tokens(receipt) > bill["output"] - bill["reasoning"]:
+            raise Halt("simulated usage cannot cover visible output")
         # Cached tokens are a subset of input; reasoning a subset of output.
         # Reserve full input price even for caches in this synthetic tariff.
         return {
@@ -123,6 +127,8 @@ def transact(root, message, fixture_path=None):
         policy = book["policy"]
         if policy.get("location") != location(root):
             raise Halt("broker storage identity changed")
+        if policy["model"] != simulator.MODEL or type(policy["wire"]) is not bool:
+            raise Halt("invalid simulator policy")
         calls = book["calls"]
         storage = root / "provider"
         limits = policy["limits"]
@@ -139,6 +145,11 @@ def transact(root, message, fixture_path=None):
         # different run's. Status may expose unconfirmed reservations but
         # only explicit reconciliation can settle them.
         for i, entry in enumerate(calls):
+            if (
+                entry["state"] not in ("reserved", "settled")
+                or entry.get("wire") is not policy["wire"]
+            ):
+                raise Halt("invalid call state or wire mode")
             if entry["state"] == "reserved" and op != "reconcile":
                 continue
             if entry["id"] not in actual:

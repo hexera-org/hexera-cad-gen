@@ -97,6 +97,38 @@ class ResponsesTests(unittest.TestCase):
         with self.assertRaisesRegex(Halt, "storage identity"):
             exchange(other, self.msg, self.fixture)
 
+    def test_underreported_visible_tokens_freeze_dispatch(self):
+        original = simulator.complete
+
+        def underreport(envelope, credential, storage, fixture):
+            result = original(envelope, credential, storage, fixture)
+            usage = result["usage"]
+            usage.update(output_tokens=0, total_tokens=usage["input_tokens"])
+            checkpoint(storage / (envelope["id"] + ".json"), result)
+            return result
+
+        with (
+            patch.object(simulator, "complete", side_effect=underreport),
+            self.assertRaisesRegex(Halt, "visible output"),
+        ):
+            broker.transact(self.account / "account", self.msg, self.fixture)
+        with self.assertRaisesRegex(Halt, "visible output"):
+            exchange(self.account, {"op": "reconcile"})
+        with self.assertRaisesRegex(Halt, "reservation"):
+            exchange(self.account, {**self.msg, "run": "other"}, self.fixture)
+        status = exchange(self.account, {"op": "status"})["usage"]
+        self.assertEqual((status["calls"], status["unknown"]), (1, 1))
+        self.assertGreater(status["tokens"], self.limits["max_output"])
+
+    def test_invalid_state_cannot_be_silently_reconciled(self):
+        exchange(self.account, self.msg, self.fixture)
+        path = self.account / "account/book.json"
+        book = restore(path)
+        book["calls"][0]["state"] = "cancelled"
+        checkpoint(path, book)
+        with self.assertRaisesRegex(Halt, "invalid call state"):
+            exchange(self.account, {"op": "reconcile"})
+
     def test_unusable_completion_billed_once(self):
         original = simulator.complete
 
