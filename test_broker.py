@@ -126,6 +126,15 @@ class BrokerTests(unittest.TestCase):
             exchange(self.account, msg, self.fixture)
         self.assertEqual(self.status()["unknown"], 1)
 
+    def test_changed_canary_fails_without_exposing_credential(self):
+        msg = self.start()
+        (self.storage / "simulator.key").write_text("invalid-secret-canary")
+        with self.assertRaisesRegex(Halt, "broker unavailable") as error:
+            exchange(self.account, msg, self.fixture)
+        self.assertNotIn("invalid-secret-canary", str(error.exception))
+        self.assertEqual(self.status()["unknown"], 1)
+        self.assertEqual(list((self.storage / "provider").glob("*.json")), [])
+
     def test_invalid_and_mismatched_receipts(self):
         msg = self.start()
         exchange(self.account, msg, self.fixture)
@@ -185,7 +194,7 @@ class BrokerTests(unittest.TestCase):
         self.assertEqual(result, rehearse(self.account, folder, run, resume=True))
         self.assertEqual(result["simulated_billing"]["usage"], self.status())
         self.assertEqual(self.status()["calls"], 4)
-        secret = (self.storage / "provider/simulator.key").read_bytes()
+        secret = (self.storage / "simulator.key").read_bytes()
         for f in run.rglob("*"):
             if f.is_file():
                 self.assertNotIn(secret, f.read_bytes())

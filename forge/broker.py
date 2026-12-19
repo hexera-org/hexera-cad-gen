@@ -22,11 +22,13 @@ def initialize(root, limits):
     provider.mkdir(mode=0o700)
     # Generated inside the worker. No credential option, environment read or
     # network backend exists. Only the simulation account owns this canary.
-    with (provider / "simulator.key").open("x") as f:
+    credential = "SIMULATION_ONLY_" + secrets.token_hex(32)
+    with (root / "simulator.key").open("x") as f:
         os.fchmod(f.fileno(), 0o600)
-        f.write("SIMULATION_ONLY_" + secrets.token_hex(32))
+        f.write(credential)
         f.flush()
         os.fsync(f.fileno())
+    simulator.register(provider, credential)
     policy = {
         "account": secrets.token_hex(16),
         "model": simulator.MODEL,
@@ -181,7 +183,7 @@ def transact(root, message, fixture_path=None):
                 "max_output_tokens": limits["max_output"],
             }
             receipt = simulator.complete(
-                envelope, (storage / "simulator.key").read_text(), storage, fixture
+                envelope, (root / "simulator.key").read_text(), storage, fixture
             )
             if key(receipt) != key(simulator.lookup(identity, storage)):
                 raise Halt("acknowledgement does not match stored receipt")

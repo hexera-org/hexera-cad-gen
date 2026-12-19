@@ -3,6 +3,7 @@
 import json
 import re
 import secrets
+from hashlib import sha256
 
 from .ledger import checkpoint, restore
 
@@ -18,9 +19,16 @@ def encode(value):
     return json.dumps(value, allow_nan=False, sort_keys=True, separators=(",", ":"))
 
 
+def register(storage, credential):
+    checkpoint(
+        storage / "registration", {"verifier": sha256(credential.encode()).hexdigest()}
+    )
+
+
 def complete(envelope, credential, storage, fixture):
     """Persist an independent receipt before acknowledging the request."""
-    if not secrets.compare_digest(credential, (storage / "simulator.key").read_text()):
+    verifier = restore(storage / "registration")["verifier"]
+    if not secrets.compare_digest(sha256(credential.encode()).hexdigest(), verifier):
         raise PermissionError("simulator authentication failed")
     identity = envelope["id"]
     path = storage / (identity + ".json")
