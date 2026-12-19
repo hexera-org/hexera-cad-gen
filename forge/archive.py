@@ -10,10 +10,78 @@ from pathlib import Path
 from zipfile import ZIP_DEFLATED, ZipFile
 
 from .cases import batch_identity, variants
-from .inspect import verdict
+from .inspect import geometry_checks, region_passes, verdict
 from .mesh import CENTROID_LIMIT, VOLUME_LIMIT
 from .run import summarize
 from .strict import loads
+
+
+def _numeric(x):
+    return type(x) in (int, float) and math.isfinite(x)
+
+
+def _reconcile(case, row):
+    spec = case["spec"]
+    checks = row["checks"]
+    structure, recomputed = geometry_checks(
+        row["facts"], spec["bounds"], spec, row["before"]
+    )
+    if structure != row["structure"] or any(
+        checks[k] != v for k, v in recomputed.items()
+    ):
+        raise ValueError("CAD measurements do not support verdict")
+    previous = 0.0
+    unchanged = []
+    for step in row["trace"]:
+        current = step["volume_mm3"]
+        delta = current - previous
+        changed = (delta if step["op"] == "add" else -delta) > 1e-8
+        if not (
+            _numeric(current)
+            and current > 0
+            and _numeric(step["delta_mm3"])
+            and math.isclose(step["delta_mm3"], delta, abs_tol=1e-10, rel_tol=1e-12)
+            and step["effective"] is changed
+            and type(step["solids"]) is int
+            and step["solids"] > 0
+        ):
+            raise ValueError("inconsistent operation trace")
+        if not changed:
+            unchanged.append(step["id"])
+        previous = current
+    if checks["effective_steps"] != {
+        "ineffective": unchanged,
+        "status": "fail" if unchanged else "pass",
+    }:
+        raise ValueError("inconsistent operation verdict")
+    expected = {"region:" + r["id"]: r["expect"] for r in spec["regions"]}
+    expected.update({"openings:" + k: v for k, v in spec.get("openings", {}).items()})
+    for name, want in expected.items():
+        result = checks[name]
+        if result["status"] == "unverified":
+            if not result.get("reason"):
+                raise ValueError("unexplained unverified measurement")
+            continue
+        if structure != "pass" or result.get("expected") != want:
+            raise ValueError("unexpected fixture result")
+        if name.startswith("region:"):
+            ratio = result.get("occupied_fraction")
+            capacity = result.get("fixture_mm3")
+            if not (
+                _numeric(ratio)
+                and -1e-6 <= ratio <= 1 + 1e-6
+                and _numeric(capacity)
+                and capacity > 1e-9
+            ):
+                raise ValueError("invalid region measurement")
+            ok = region_passes(want, ratio)
+        else:
+            actual = result.get("actual")
+            if type(actual) is not int or actual < 0:
+                raise ValueError("invalid opening count")
+            ok = actual == want
+        if (result["status"] == "pass") != ok:
+            raise ValueError("measurement contradicts fixture verdict")
 
 
 def check_evidence(case, row, mesh_size, version=3):
@@ -62,6 +130,8 @@ def check_evidence(case, row, mesh_size, version=3):
         trace[-1]["volume_mm3"], row["before"]["volume_mm3"], rel_tol=1e-7
     ):
         raise ValueError("trace volume does not match solid")
+    if version >= 3:
+        _reconcile(case, row)
     expected_mesh = mesh_size is not None and row["status"] == "pass" and not error
     if expected_mesh != bool(row.get("mesh")) or expected_mesh != bool(
         row.get("mesh_sha256")
@@ -70,8 +140,11 @@ def check_evidence(case, row, mesh_size, version=3):
     if expected_mesh:
         m = row["mesh"]
         if not (
-            m["nodes"] > 0
+            type(m["nodes"]) is int
+            and m["nodes"] > 0
+            and type(m["elements"]) is int
             and m["elements"] > 0
+            and all(_numeric(m[k]) for k in ("volume_mm3", "min_sicn", "p01_sicn"))
             and m["volume_mm3"] > 0
             and 0 < m["min_sicn"] <= m["p01_sicn"] <= 1.000001
         ):

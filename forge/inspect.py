@@ -180,9 +180,8 @@ def openings_on_plane(side, bounds):
     return len(loops) - 1
 
 
-def inspect_step(path, spec, params, before=None):
-    bounds, probes = requirements(spec, params)
-    facts = import_step(path)
+def geometry_checks(facts, bounds, spec, before):
+    """Pure rules shared by live inspection and evidence replay."""
     checks = {}
 
     def check(name, ok):
@@ -230,6 +229,17 @@ def inspect_step(path, spec, params, before=None):
             actual = {"cavities": shells - 1, "handles": handles}
             check("topology", actual == spec["topology"])
             checks["topology"].update(expected=spec["topology"], actual=actual)
+    return structure, checks
+
+
+def region_passes(want, ratio):
+    return ratio >= 1 - 1e-6 if want == "material" else ratio <= 1e-6
+
+
+def inspect_step(path, spec, params, before=None):
+    bounds, probes = requirements(spec, params)
+    facts = import_step(path)
+    structure, checks = geometry_checks(facts, bounds, spec, before)
     for side, count in spec.get("openings", {}).items():
         name = "openings:" + side
         try:
@@ -239,8 +249,11 @@ def inspect_step(path, spec, params, before=None):
         except Exception as exc:  # noqa: BLE001 - unsupported or ambiguous face
             checks[name] = {"status": "unverified", "reason": str(exc)}
         else:
-            check(name, measured == count)
-            checks[name].update(expected=count, actual=measured)
+            checks[name] = {
+                "status": "pass" if measured == count else "fail",
+                "expected": count,
+                "actual": measured,
+            }
     for name, (want, shape, exclusions) in probes.items():
         key = "region:" + name
         if structure != "pass":
@@ -256,7 +269,7 @@ def inspect_step(path, spec, params, before=None):
         except Exception as exc:  # noqa: BLE001 - an OCC failure is not an empty region
             checks[key] = {"status": "unverified", "reason": str(exc)}
             continue
-        check(key, ratio >= 1 - 1e-6 if want == "material" else ratio <= 1e-6)
+        checks[key] = {"status": "pass" if region_passes(want, ratio) else "fail"}
         checks[key].update(occupied_fraction=ratio, expected=want, fixture_mm3=capacity)
     return {
         "facts": facts,

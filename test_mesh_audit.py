@@ -1,10 +1,11 @@
 import tempfile
 import unittest
+from copy import deepcopy
 from pathlib import Path
 
 import numpy as np
 
-from forge.archive import archive, check_mesh_audit
+from forge.archive import archive, check_evidence, check_mesh_audit
 from forge.mesh import audit_arrays
 from forge.run import campaign
 from forge.strict import loads
@@ -73,6 +74,22 @@ class MeshAudit(unittest.TestCase):
             self.assertEqual(row["status"], "pass")
             self.assertGreater(row["mesh"]["audit"]["relative_volume_error"], 0.01)
             archive(folder, Path(tmp) / "coarse.zip")
+            case = loads((folder / "manifest.json").read_text())["cases"][0]
+            for path, k, value in [
+                (("mesh",), "elements", True),
+                (("checks", "region:main"), "occupied_fraction", 1.0),
+                (("checks", "region:main"), "fixture_mm3", 0),
+                (("trace", 1), "delta_mm3", 0.0),
+                (("trace", 2), "effective", False),
+                (("facts",), "boundary_euler", 42),
+            ]:
+                forged = deepcopy(row)
+                change = forged
+                for field in path:
+                    change = change[field]
+                change[k] = value
+                with self.subTest(field=k), self.assertRaises(ValueError):
+                    check_evidence(case, forged, 15)
             row["mesh"]["audit"]["status"] = "pass"
             with self.assertRaisesRegex(ValueError, "inconsistent mesh audit"):
                 check_mesh_audit(row["mesh"], row["facts"])
