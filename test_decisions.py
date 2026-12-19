@@ -47,6 +47,12 @@ class Decisions(unittest.TestCase):
                     (DATA.parent / folder / (doc["family"] + ".json")).read_bytes()
                 )
                 qualify(current)
+                if doc["family"] == "carrier":
+                    sleeve = doc["spec"]["regions"][1]["shape"]
+                    self.assertEqual(sleeve[3:5], [0.1, 13.8])
+                    with self.assertRaisesRegex(ValueError, "mandatory"):
+                        qualify(doc)
+                    sleeve[3:5] = [0, 14]
                 if doc["family"] == "shoe":
                     # V6 is frozen evidence from the old, undersized floor gauge.
                     self.assertEqual(doc["spec"]["regions"][0]["shape"][-1], 2.99)

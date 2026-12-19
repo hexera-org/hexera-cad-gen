@@ -13,6 +13,44 @@ from test_studio import studio
 
 
 class EngineeringTruth(unittest.TestCase):
+    def test_tapered_control_must_not_exceed_maximum_at_web_mouth(self):
+        for r0, r1 in [(4.012, 2.1), (2.1, 4.012)]:
+            doc = studio("carrier")
+            doc["edits"][0]["replace"] = ["frustum", 18, 14, 0, 0, 0, 14, r0, r1]
+            with tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                if r0 > 4:
+                    result = campaign([doc], root / "campaign", workers=4)["families"][
+                        "carrier"
+                    ]
+                    self.assertFalse(result["qualified"])
+                    self.assertEqual(result["rejected_positives"], ["carrier-clear"])
+                case = next(c for c in variants(doc) if c["kind"] == "control")
+                row = attempt(case, root, 30, 3.0)
+                self.assertEqual(row["checks"]["region:sleeve"]["status"], "fail")
+                self.assertEqual(row["mesh_outcome"], "policy_skip")
+
+    def test_sub_kernel_floor_and_bore_disagreement_is_quarantined(self):
+        for family, label, dim in [("shoe", "floor", 3), ("guide", "channel", -1)]:
+            for deficit in (5e-7, 2e-7, 1e-8, 1e-10):
+                if family == "guide" and deficit == 5e-7:
+                    continue  # OCC detects this deficit without disagreement.
+                case = next(variants(studio(family)))
+                case["steps"][1]["shape"][dim] = 3 - deficit
+                with (
+                    self.subTest(family=family, deficit=deficit),
+                    tempfile.TemporaryDirectory() as tmp,
+                ):
+                    row = attempt(case, Path(tmp), 30, 3.0, True)
+                    self.assertEqual(row["status"], "unverified")
+                    self.assertEqual(row["mesh_outcome"], "unverified_cad")
+                    check = row["checks"]["region:" + label]
+                    self.assertEqual(
+                        check["boolean"]["status"],
+                        "fail" if deficit == 5e-7 else "pass",
+                    )
+                    self.assertGreater(check["margin_mm"], 0.0)
+
     def test_full_bore_sliver_disqualifies_entire_campaign(self):
         doc = studio("guide")
         doc["program"].append(

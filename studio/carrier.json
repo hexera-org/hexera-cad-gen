@@ -4,7 +4,7 @@
   "parameters":{"radius":[2.04,2.25,2.6,3.1,3.8],"clock":[15,35]},
   "spec":{"bounds":[0,0,0,36,28,14],"topology":{"handles":1,"cavities":0},"openings":{"zmin":1},"regions":[
     {"id":"cable","expect":"void","shape":["z",18,14,-1,16,2]},
-    {"id":"sleeve","expect":"material","shape":["ring_z",18,14,0.1,13.8,4,5.5]},
+    {"id":"sleeve","expect":"material","shape":["ring_z",18,14,0,14,4,5.5]},
     {"id":"pads","expect":"material","shape":["box",0.1,0.1,0.1,35.8,27.8,9.8],"except":[["z",18,14,0,11,4]]}
   ],"parameter_regions":[
     {"id":"drill","cad_only":true,"expect":"void","shape":["z",18,14,0,14,"$radius"]},

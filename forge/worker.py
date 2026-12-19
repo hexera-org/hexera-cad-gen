@@ -10,8 +10,8 @@ import gmsh
 
 from generate import grid
 
-from .crosscheck import compare
-from .inspect import import_step, inspect_step, shape_facts
+from .crosscheck import compare, gauge_conflicts
+from .inspect import import_step, inspect_step, shape_facts, verdict
 from .mesh import audit_file
 from .policy import eligibility, experiment, selection
 from .program import build
@@ -41,6 +41,9 @@ def measure(case, directory, mesh_size=None, research=False, *, seed=1):
         row["seconds"][stage] = perf_counter() - start
         stage, start = "validate", perf_counter()
         result = inspect_step(path, case["spec"], case["values"], before)
+        if result["structure"] == "pass":
+            result["checks"].update(gauge_conflicts(case, result["checks"]))
+            result["status"] = verdict(result["checks"])
         # Reload to exclude any temporary solid remaining from a failed fixture.
         import_step(path)
         result["crosscheck"] = compare(result["facts"]["bounds"], case["steps"])

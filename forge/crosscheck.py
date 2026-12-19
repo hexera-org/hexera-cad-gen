@@ -3,7 +3,103 @@
 import gmsh
 import numpy as np
 
-from .local import margin
+from .inspect import requirements
+from .local import depth, margin
+
+
+def interfaces(shape):
+    """Tool face centres, caps and radial samples, with transverse directions."""
+    kind, x, y, z, *dims = shape
+    origin = np.array([x, y, z], dtype=float)
+    if kind in ("box", "rotbox"):
+        axes = np.eye(3)
+        half = np.array(dims[:3]) / 2
+        if kind == "rotbox":
+            angle = np.deg2rad(dims[3])
+            c, s = np.cos(angle), np.sin(angle)
+            axes[:2, :2] = [[c, s], [-s, c]]
+            origin[2] += half[2]
+        else:
+            origin += half
+        for direction, size in zip(axes, half, strict=True):
+            for sign in (-1, 1):
+                yield origin + direction * size * sign, direction
+        return
+    if kind in ("cylinder", "frustum"):
+        axis = np.array(dims[:3], dtype=float)
+        r0 = dims[3]
+    else:
+        axis = np.eye(3)["xyz".index(kind[-1])] * dims[0]
+        r0 = dims[-1]
+    normal = axis / np.linalg.norm(axis)
+    u = np.cross(normal, np.eye(3)[np.argmin(abs(normal))])
+    u /= np.linalg.norm(u)
+    v = np.cross(normal, u)
+    inner = dims[1] if kind.startswith("ring_") else 0
+    for t in (0, 0.5, 1):
+        center = origin + t * axis
+        radius = (1 - t) * r0 + t * dims[-1]
+        for direction in (u, -u, v, -v):
+            if t == 0.5:
+                yield center + direction * radius, direction
+                if inner:
+                    yield center + direction * inner, direction
+            else:
+                yield center + direction * ((inner + radius) / 2), normal
+
+
+def gauge_conflicts(case, checks):
+    """Veto contradictory Boolean extremes, never infer a pass from sampling.
+
+    Classify both sides of tool faces using the complete constructive expression.
+    A positive interior margin on *both* predicates witnesses a nonempty open
+    intersection. Avoid reliance on the STEP kernel's own coincidence tolerance.
+    """
+    bounds, probes = requirements(case["spec"], case["values"])
+    envelope = ["box", *bounds[:3], *np.subtract(bounds[3:], bounds[:3])]
+    # Probe the gauges too: an overlong cutter can put all of its own
+    # midpoints and caps outside the stock. Keep work bounded for many holes.
+    shapes = [step["shape"] for step in case["steps"]]
+    shapes.extend(shape for _, shape, _ in probes.values())
+    seeds, directions = map(
+        np.array,
+        zip(*(pair for shape in shapes for pair in interfaces(shape)), strict=True),
+    )
+    offsets = np.array([1e-11, 1e-10, 1e-9, 1e-8, 1e-7, 1e-6, 1e-5, 0.001])
+    points = (
+        seeds[:, None, :]
+        + directions[:, None, :] * np.r_[offsets, -offsets][None, :, None]
+    ).reshape(-1, 3)
+    solid = constructive_margin(points, case["steps"])
+    # Floating-point guard only. These probes do not certify smaller clearances.
+    scale = max(
+        1.0, *(abs(v) for v in bounds), *(abs(v) for s in shapes for v in s[1:])
+    )
+    guard = 256 * np.finfo(float).eps * scale
+    conflicts = {}
+    for name, probe in probes.items():
+        label = "region:" + name
+        result = checks[label]
+        if result["status"] == "unverified":
+            continue
+        violation = solid if probe[0] == "void" else -solid
+        if result["status"] == "fail":
+            if result["violation_mm3"] != result["fixture_mm3"]:
+                continue
+            violation = -violation
+        margins = np.minimum(violation, depth(points, probe, envelope))
+        index = int(margins.argmax())
+        if not np.isfinite(margins).all():
+            raise ValueError("indeterminate analytical gauge margin")
+        if margins[index] > guard:
+            conflicts[label] = {
+                "status": "unverified",
+                "reason": "analytical gauge contradicts Boolean result",
+                "point_mm": points[index].tolist(),
+                "margin_mm": float(margins[index]),
+                "boolean": result,
+            }
+    return conflicts
 
 
 def constructive_margin(points, steps):
