@@ -8,6 +8,8 @@ Read [the research plan](docs/research.md) and [the experience contract](docs/ex
 
 ## Forge: qualify a CAD generator before scaling it
 
+**V9:** [placement sensitivity, mesh-only recovery and matched structural comparisons](docs/numerics.md) · [offline evidence](data/v9). Four of 54 mesh passes did not replicate at the original size. These are development screens, not permission for paid generation or simulation training labels.
+
 **V8:** [engineering label checks and OpenAI-format offline rehearsal](docs/reliability.md). New runs require schema 6 and fresh evidence replay. A screened mesh is not a converged simulation. Paid generation and dataset scaling remain **NO-GO**.
 
 **V7:** [offline broker rehearsal and evaluation](docs/rehearsal.md) · [frozen development protocol](data/protocol-v7.json) · [all-action results](data/ranking-v7.json). The graph-summary model did **not** beat the DSL-only model. The simulator accepts no API credentials. Start with the Linux requirements below.

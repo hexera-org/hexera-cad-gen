@@ -17,6 +17,7 @@ from .inspect import requirements
 from .isolation import ENV, kernel
 from .local import EPS_MM
 from .mesh import CENTROID_LIMIT, VOLUME_LIMIT
+from .replication import PUBLISHED, matched_decision, published_panels
 from .run import write
 from .strict import loads
 
@@ -213,6 +214,7 @@ def export(paths, root, workers=3):
         graphs = dict(zip(blobs, pool.map(extract, blobs.values()), strict=True))
     x, y, groups = [], [], []
     version = next(iter(settings))[0]
+    panels = published_panels() if version >= 6 else None
     public_inputs = set()
     for parent, case, row, spec in jobs:
         graph = graphs.get(parent["child"])
@@ -236,7 +238,10 @@ def export(paths, root, workers=3):
                 )
             public_inputs.add(fingerprint)
         x.append(public)
-        y.append(labels(row, child, case=case if version >= 6 else None))
+        outcome = labels(row, child, case=case if version >= 6 else None)
+        if panels is not None:
+            outcome["replication"] = matched_decision(panels, case, row)
+        y.append(outcome)
         groups.append(
             {
                 "family": case["family"],
@@ -268,6 +273,7 @@ def export(paths, root, workers=3):
     }
     if version >= 6:
         summary["archive_schema"] = version
+        summary["replication_sha256"] = PUBLISHED
     write(root / "manifest.json", summary)
     return summary
 

@@ -75,6 +75,17 @@ def target(y):
         raise ValueError("censored or unverified evidence requires a separate analysis")
     measured = y["outcome"] == "measured"
     if "measurements" in y:
+        # Keep censored and placement-sensitive samples in the ledger, not
+        # in a binary success target. Never silently score a missing panel.
+        compatible = {
+            "replicated_screen": "screened",
+            "cad_rejected": "cad_rejected",
+            "review": "review",
+        }
+        if y.get("replication") not in compatible or compatible[
+            y["replication"]
+        ] != y.get("eligibility"):
+            raise ValueError("unconfirmed replication requires a separate analysis")
         if measured and y.get("containment") not in ("pass", "review", "unverified"):
             raise ValueError("missing reverse containment verdict")
         if not measured and y.get("containment") is not None:

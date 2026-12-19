@@ -24,6 +24,38 @@ ARMS = {"baseline": 1, "translate_x100": 1, "rotate_z90": 1, "seed_73": 73}
 SIZES = (3.0, 6.0, 15.0)
 ROTATION = np.array([[0, -1, 0], [1, 0, 0], [0, 0, 1]])
 
+# Only these measured panels may be joined to development exports. Never
+# count an arbitrary matching case name or a restamped report as replication.
+PUBLISHED = "016c7099c7f0ba7bbf3790899c73e6154bc27358c0d4df26bd23b96657daf3a0"
+
+
+def published_panels():
+    root = ROOT / "data/v9/placements"
+    panels = list(map(loads, (root / "panels.jsonl").read_bytes().splitlines()))
+    if key(panels) != PUBLISHED:
+        raise ValueError("unexpected replication cohort")
+    return {(p["child"], p["contract"], p["size_mm"]): p for p in panels}
+
+
+def matched_decision(index, case, row):
+    """A raw screened observation can still be ineligible for the replicated target."""
+    size = row["experiment"]["size_mm"]
+    panel = index.get((case["child"], case["contract"], size))
+    if (
+        not panel
+        or panel["parent"] != case["parent"]
+        or panel["case"] != case["id"]
+        or row["experiment"] != experiment(size, True)
+    ):
+        return "not_replicated"
+    fresh = observe(case, size, "baseline", row)
+    old = panel["trials"][0]
+    # A newly regenerated STEP has a different FILE_NAME timestamp. Archive
+    # replay already verifies its body. Match MSH bytes and every other field.
+    if key({**fresh, "step_sha256": None}) != key({**old, "step_sha256": None}):
+        return "not_replicated"
+    return decision(panel["trials"])
+
 
 def transform(shape, arm):
     kind, x, y, z, *dims = shape

@@ -7,13 +7,56 @@ import numpy as np
 
 from forge.cases import variants
 from forge.local import margin
-from forge.replication import ARMS, ROTATION, decision, observe, placed, transform
+from forge.replication import (
+    ARMS,
+    ROTATION,
+    SIZES,
+    decision,
+    matched_decision,
+    observe,
+    placed,
+    published_panels,
+    summarize,
+    transform,
+)
 from forge.run import attempt
-from forge.strict import loads
+from forge.strict import key, loads
 from test_studio import studio
 
 
 class Replication(unittest.TestCase):
+    def test_placement_evidence_and_recovery(self):
+        root = Path(__file__).parent / "data/v9/placements"
+        report = loads((root / "report.json").read_bytes())
+        panels = list(map(loads, (root / "panels.jsonl").read_bytes().splitlines()))
+        plan = loads((root / "plan.json").read_bytes())
+        self.assertEqual(
+            report, {**summarize(panels), "plan": key(plan), "evidence": key(panels)}
+        )
+        self.assertEqual(report["attempts"], 1008)
+        self.assertEqual(report["panel"]["replicated_screen"], 50)
+        self.assertEqual(report["changes"]["translate_x100"]["count_changes"], 186)
+        self.assertEqual(len(report["changes"]["translate_x100"]["flips"]), 5)
+        index = {(p["case"], p["size_mm"]): p for p in panels}
+        self.assertEqual(len(index), 252)
+        self.assertEqual(len({p["child"] for p in panels}), 84)
+        self.assertTrue(all(p["decision"] == decision(p["trials"]) for p in panels))
+        recovery = loads((root / "recovery.json").read_bytes())
+        self.assertEqual(recovery["panels"], key(panels))
+        expected = {
+            k
+            for k, p in index.items()
+            if p["trials"][0]["eligibility"] == "screened"
+            and p["decision"] != "replicated_screen"
+        }
+        for row in recovery["coarse_passes_not_replicated"]:
+            case = row["case"]
+            expected.remove((case, row["from_mm"]))
+            fine = index[case, min(SIZES)]
+            self.assertEqual(fine["decision"], "replicated_screen")
+            self.assertEqual(fine["trials"][0]["elements"], row["refined_elements"])
+        self.assertFalse(expected)
+
     def test_rigid_motion_preserves_primitive_margin(self):
         rng = np.random.default_rng(665)
         points = rng.uniform(-4, 9, size=(500, 3))
@@ -57,6 +100,19 @@ class Replication(unittest.TestCase):
                 root = Path(tmp) / arm
                 root.mkdir()
                 row = attempt(placed(case, arm), root, 30, 3.0, True, seed=seed)
+                if arm == "baseline":
+                    index = published_panels()
+                    self.assertEqual(
+                        matched_decision(index, case, row), "replicated_screen"
+                    )
+                    self.assertEqual(
+                        matched_decision(index, case, {**row, "mesh_sha256": "wrong"}),
+                        "not_replicated",
+                    )
+                    self.assertEqual(
+                        matched_decision(index, {**case, "contract": "changed"}, row),
+                        "not_replicated",
+                    )
                 panel.append(observe(case, 3.0, arm, row))
         self.assertEqual(decision(panel), "replicated_screen")
         for bad in (panel[:-1], panel[:-1] + [panel[0]]):

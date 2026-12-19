@@ -82,7 +82,31 @@ class Ranking(unittest.TestCase):
             target({**error, "local": "no_witness"})
         for state in (None, "unverified"):
             with self.assertRaises(ValueError):
-                target({**ok, "measurements": {}, "containment": state})
+                target(
+                    {
+                        **ok,
+                        "measurements": {},
+                        "containment": state,
+                        "eligibility": "screened",
+                        "replication": "replicated_screen",
+                    }
+                )
+        current = {
+            **ok,
+            "measurements": {},
+            "containment": "pass",
+            "eligibility": "screened",
+        }
+        for replication in (
+            None,
+            "placement_or_seed_sensitive",
+            "not_replicated",
+            "review",
+            "unverified",
+        ):
+            with self.assertRaisesRegex(ValueError, "replication"):
+                target({**current, "replication": replication})
+        self.assertTrue(target({**current, "replication": "replicated_screen"})[0])
 
     def test_disallow_bad_cohort_or_invalid_actions(self):
         with tempfile.TemporaryDirectory() as tmp:
