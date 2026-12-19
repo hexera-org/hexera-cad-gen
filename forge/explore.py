@@ -71,7 +71,13 @@ def outcome(row):
     if row["mesh_outcome"] != "measured":
         return row["mesh_outcome"]
     audit = row["mesh"]["audit"]
-    return audit["status"] + ":" + audit["local"]["status"]
+    return ":".join(
+        [
+            audit["status"],
+            audit["local"]["status"],
+            audit.get("containment", {}).get("status", "legacy"),
+        ]
+    )
 
 
 def explore(doc, root, *, sizes=(3.0, 6.0, 15.0), budget=10, seed=1):

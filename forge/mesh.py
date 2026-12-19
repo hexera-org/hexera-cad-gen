@@ -7,6 +7,7 @@ import numpy as np
 from scipy.sparse import coo_matrix
 from scipy.sparse.csgraph import connected_components
 
+from .containment import check as containment
 from .local import screen
 from .overlap import check_overlap
 
@@ -200,4 +201,7 @@ def audit_file(path, mesh, cad, original, *, case=None):
         raise ValueError("integrated volume changed after reload")
     if case is not None:
         report["local"] = screen(points, cells, surface, case["spec"], case["values"])
+        report["containment"] = containment(
+            points, cells, surface, case["spec"], case["values"]
+        )
     return report

@@ -84,6 +84,7 @@ def summarize(rows):
             r
             for r in negatives
             if r["status"] == "fail"
+            and r.get("crosscheck", {}).get("status") != "disagreement"
             and (
                 not r.get("error")
                 or r.get("mesh_outcome")
@@ -215,7 +216,7 @@ def campaign(documents, root, workers=1, timeout=30.0, mesh_size=None, research=
     write(
         root / "manifest.json",
         {
-            "version": 5,
+            "version": 6,
             "research": research,
             "documents": documents,
             "cases": cases,

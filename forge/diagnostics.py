@@ -48,8 +48,8 @@ def read_run(root):
 
 def _read_evidence(read):
     manifest = loads(read("manifest.json"))
-    if manifest["version"] not in (4, 5) or manifest["mesh_size"] is None:
-        raise ValueError("expected a v4 or v5 mesh campaign")
+    if manifest["version"] not in (4, 5, 6) or manifest["mesh_size"] is None:
+        raise ValueError("expected a v4-v6 mesh campaign")
     cases = [c for d in manifest["documents"] for c in variants(d)]
     rows = [loads(line) for line in read("rows.jsonl").splitlines()]
     if not rows or cases != manifest["cases"] or len(rows) != len(cases):

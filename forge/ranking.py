@@ -88,7 +88,8 @@ def target(y):
         y["cad"] == "pass"
         and measured
         and y["global"] == "pass"
-        and y["local"] == "no_witness",
+        and y["local"] == "no_witness"
+        and y.get("containment", "pass") == "pass",
         y["cad"] == "fail",
         y["outcome"] == "generation_error",
         y["outcome"] == "audit_error",

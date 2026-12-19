@@ -38,18 +38,22 @@ class Decisions(unittest.TestCase):
         )
         with ZipFile(paths[0]) as z:
             for doc in loads(z.read("manifest.json"))["documents"]:
-                qualify(doc)
                 folder = (
                     "pilot"
                     if doc["family"] in ("axle", "bleed", "rotor", "return_line")
                     else "studio"
                 )
-                self.assertEqual(
-                    doc,
-                    loads(
-                        (DATA.parent / folder / (doc["family"] + ".json")).read_bytes()
-                    ),
+                current = loads(
+                    (DATA.parent / folder / (doc["family"] + ".json")).read_bytes()
                 )
+                qualify(current)
+                if doc["family"] == "shoe":
+                    # V6 is frozen evidence from the old, undersized floor gauge.
+                    self.assertEqual(doc["spec"]["regions"][0]["shape"][-1], 2.99)
+                    with self.assertRaisesRegex(ValueError, "mandatory"):
+                        qualify(doc)
+                    doc["spec"]["regions"][0]["shape"][-1] = 3
+                self.assertEqual(doc, current)
 
     def test_graph_ledger_and_unobserved_labels(self):
         directory = DATA / "transitions-v6"

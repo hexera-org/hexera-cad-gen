@@ -120,3 +120,13 @@ def validate_comparison(record, case, facts):
     )
     if status != record["status"]:
         raise ValueError("inconsistent verification status")
+    possible = {
+        tuple(point): bool(value > 0)
+        for point, value in zip(points[keep], margin_mm[keep], strict=True)
+    }
+    for example in record["examples"]:
+        point = tuple(example["point_mm"])
+        if point not in possible or example["expected_inside"] is not possible.pop(
+            point
+        ):
+            raise ValueError("invalid disagreement witness")

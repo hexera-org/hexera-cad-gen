@@ -49,6 +49,13 @@ def eligibility(row):
     if row["mesh_outcome"] != "measured":
         return "unverified"
     audit = row["mesh"]["audit"]
-    if audit["status"] != "pass" or audit["local"]["status"] != "no_witness":
+    reverse = audit.get("containment", {}).get("status", "pass")
+    if (
+        audit["status"] != "pass"
+        or audit["local"]["status"] != "no_witness"
+        or reverse == "review"
+    ):
         return "review"
+    if reverse != "pass":
+        return "unverified"
     return "screened"

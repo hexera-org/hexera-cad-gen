@@ -98,7 +98,14 @@ def score(paths):
             if row["status"] != "pass":
                 continue
             family = case["family"]
-            x = pre_edit(parents[family], case, None, row["experiment"], specs[family])
+            x = pre_edit(
+                parents[family],
+                case,
+                None,
+                row["experiment"],
+                specs[family],
+                version=manifest["version"],
+            )
             f = features(x)
             record = {
                 "family": family,

@@ -23,7 +23,7 @@ def operation(step):
     return {"op": step["op"], "shape": step["shape"]}
 
 
-def pre_edit(parent, case, graph, setup, contract):
+def pre_edit(parent, case, graph, setup, contract, *, version=5):
     """Only the original graph, public constraints, proposed edit and mesher settings."""
     if parent["parent"] != case["parent"] or parent["child"] != case["parent"]:
         raise ValueError("not the nominal parent")
@@ -38,13 +38,14 @@ def pre_edit(parent, case, graph, setup, contract):
             edits.append(
                 {"index": i, "replace": operation(replacement) if replacement else None}
             )
-    # Only invariant functional regions; never use the child-specific probe set,
-    # probe names, action names, sampling policy, source or expected fault labels.
+    # Frozen schema 5 omitted parameter fixtures. Schema 6 encodes all public
+    # predeclared requirements, including the proposed parameter setting and
+    # CAD vs mesh scope. Never include private names, targets or observations.
     bounds, probes = requirements(
         {k: v for k, v in contract.items() if k != "parameter_regions"},
         parent["values"],
     )
-    return {
+    result = {
         "graph": graph,
         "program": [operation(s) for s in old],
         "edits": edits,
@@ -58,6 +59,17 @@ def pre_edit(parent, case, graph, setup, contract):
             k: setup[k] for k in ("size_mm", "order", "threads", "algorithm3d", "seed")
         },
     }
+    if version >= 6:
+        bounds, resolved = requirements(case["spec"], case["values"])
+        exact = set(case["spec"].get("cad_only", []))
+        result["constraints"].update(
+            bounds=bounds,
+            regions=list(resolved.values()),
+            mesh_required=[name not in exact for name in resolved],
+            units="mm",
+            policy="residual-solid-and-containment-v1",
+        )
+    return result
 
 
 def extract(blob):
@@ -80,7 +92,7 @@ def labels(row, child):
     mesh = row.get("mesh") or {}
     audit = mesh.get("audit") or {}
     local = audit.get("local") or {}
-    return {
+    result = {
         "graph": child,
         "cad": row["status"],
         "outcome": row["mesh_outcome"],
@@ -91,6 +103,9 @@ def labels(row, child):
         "min_sicn": mesh.get("min_sicn"),
         "mesh_seconds": row.get("seconds", {}).get("mesh"),
     }
+    if "containment" in audit:
+        result["containment"] = audit["containment"]["status"]
+    return result
 
 
 def export(paths, root, workers=3):
@@ -155,6 +170,8 @@ def export(paths, root, workers=3):
     with ThreadPoolExecutor(workers) as pool:
         graphs = dict(zip(blobs, pool.map(extract, blobs.values()), strict=True))
     x, y, groups = [], [], []
+    version = next(iter(settings))[0]
+    public_inputs = set()
     for parent, case, row, spec in jobs:
         graph = graphs.get(parent["child"])
         if not graph:
@@ -168,7 +185,15 @@ def export(paths, root, workers=3):
             )
         ):
             raise ValueError("inconsistent child across resolutions")
-        x.append(pre_edit(parent, case, graph, row["experiment"], spec))
+        public = pre_edit(parent, case, graph, row["experiment"], spec, version=version)
+        if version >= 6:
+            fingerprint = key(public)
+            if fingerprint in public_inputs:
+                raise ValueError(
+                    "duplicate public input; separate stochastic replicates"
+                )
+            public_inputs.add(fingerprint)
+        x.append(public)
         y.append(labels(row, child))
         groups.append(
             {
@@ -199,6 +224,8 @@ def export(paths, root, workers=3):
         "holdout_indices": folds,
         "sha256": digests,
     }
+    if version >= 6:
+        summary["archive_schema"] = version
     write(root / "manifest.json", summary)
     return summary
 

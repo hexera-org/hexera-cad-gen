@@ -11,7 +11,7 @@ from zipfile import ZIP_DEFLATED, ZipFile
 
 from .cases import batch_identity, variants
 from .crosscheck import validate_comparison
-from .inspect import geometry_checks, region_passes, verdict
+from .inspect import geometry_checks, legacy_region_passes, verdict
 from .local import validate_screen
 from .mesh import CENTROID_LIMIT, VOLUME_LIMIT
 from .overlap import LIMIT
@@ -24,7 +24,7 @@ def _numeric(x):
     return type(x) in (int, float) and math.isfinite(x)
 
 
-def _reconcile(case, row):
+def _reconcile(case, row, version):
     spec = case["spec"]
     checks = row["checks"]
     structure, recomputed = geometry_checks(
@@ -78,7 +78,24 @@ def _reconcile(case, row):
                 and capacity > 1e-9
             ):
                 raise ValueError("invalid region measurement")
-            ok = region_passes(want, ratio)
+            if version >= 6 or "violation_mm3" in result:
+                residual = result["violation_mm3"]
+                if (
+                    not _numeric(residual)
+                    or residual < 0
+                    or not math.isclose(
+                        ratio,
+                        residual / capacity
+                        if want == "void"
+                        else 1 - residual / capacity,
+                        rel_tol=0,
+                        abs_tol=1e-14,
+                    )
+                ):
+                    raise ValueError("invalid fixture residual")
+                ok = residual == 0
+            else:
+                ok = legacy_region_passes(want, ratio)
         else:
             actual = result.get("actual")
             if type(actual) is not int or actual < 0:
@@ -145,6 +162,19 @@ def check_evidence(case, row, mesh_size, version=3, research=False):
 
 def _check_evidence(case, row, mesh_size, version, research):
     error = row.get("error")
+    if version >= 6:
+        times = row.get("seconds", {})
+        if (
+            not isinstance(times, dict)
+            or set(times) - {"build", "validate", "mesh", "mesh_audit"}
+            or any(not _numeric(v) or v < 0 for v in times.values())
+        ):
+            raise ValueError("invalid stage durations")
+        if not error and (
+            not {"build", "validate"} <= times.keys()
+            or (row["mesh_outcome"] == "measured" and len(times) != 4)
+        ):
+            raise ValueError("missing stage durations")
     if version >= 4:
         if not _stage_v4(row, mesh_size, research):
             return
@@ -177,7 +207,9 @@ def _check_evidence(case, row, mesh_size, version, research):
     expected_status = verdict(checks)
     if version >= 5:
         validate_comparison(row["crosscheck"], case, row["facts"])
-        if expected_status == "pass" and row["crosscheck"]["status"] != "consistent":
+        if (
+            expected_status == "pass" and row["crosscheck"]["status"] != "consistent"
+        ) or (version >= 6 and row["crosscheck"]["status"] == "disagreement"):
             expected_status = "unverified"
     if (
         expected_status != row["status"]
@@ -197,7 +229,7 @@ def _check_evidence(case, row, mesh_size, version, research):
     ):
         raise ValueError("trace volume does not match solid")
     if version >= 3:
-        _reconcile(case, row)
+        _reconcile(case, row, version)
     expected_mesh = mesh_size is not None and row["status"] == "pass" and not error
     if version >= 4:
         expected_mesh = row["mesh_outcome"] in ("measured", "audit_error")
@@ -265,8 +297,8 @@ def check_mesh_audit(mesh, cad):
 
 def archive(run, output):
     manifest = loads((run / "manifest.json").read_text())
-    if manifest.get("version") not in (2, 3, 4, 5):
-        raise ValueError("requires a v2-v5 run with worker-recorded mesh hashes")
+    if manifest.get("version") not in (2, 3, 4, 5, 6):
+        raise ValueError("requires a v2-v6 run with worker-recorded mesh hashes")
     research = manifest.get("research", False)
     if type(research) is not bool or (research and manifest["mesh_size"] is None):
         raise ValueError("invalid research mode")

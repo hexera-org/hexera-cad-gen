@@ -43,7 +43,7 @@ def clipped_groups(vertices, axis, lower, upper):
         ids = indices[labels.ravel() == n]
         v = vertices[ids]
         corners = [v[:, i] for i in np.flatnonzero(pattern == 0)]
-        for i, j in combinations(range(4), 2):
+        for i, j in combinations(range(vertices.shape[1]), 2):
             for sign, cap in ((-1, lower), (1, upper)):
                 if (pattern[i] == sign) != (pattern[j] == sign):
                     edge = v[:, j] - v[:, i]

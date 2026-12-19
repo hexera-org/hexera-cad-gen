@@ -44,11 +44,6 @@ def measure(case, directory, mesh_size=None, research=False):
         # Reload to exclude any temporary solid remaining from a failed fixture.
         import_step(path)
         result["crosscheck"] = compare(result["facts"]["bounds"], case["steps"])
-        if (
-            result["crosscheck"]["status"] != "consistent"
-            and result["status"] == "pass"
-        ):
-            result["status"] = "unverified"
         row.update(result)
         ineffective = [s["id"] for s in row["trace"] if not s["effective"]]
         row["checks"]["effective_steps"] = {
@@ -57,6 +52,11 @@ def measure(case, directory, mesh_size=None, research=False):
         }
         if ineffective:
             row["status"] = "fail"
+        comparison = row["crosscheck"]["status"]
+        if comparison == "disagreement" or (
+            comparison != "consistent" and row["status"] == "pass"
+        ):
+            row["status"] = "unverified"
         row["mesh_outcome"] = selection(row, mesh_size, research)
         if row["mesh_outcome"] == "attempt":
             row["seconds"][stage] = perf_counter() - start

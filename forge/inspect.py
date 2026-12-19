@@ -179,15 +179,27 @@ def fixture_volume(shape, exclusions=(), *, void_bounds=None):
 def occupancy(body, shape, exclusions=(), *, void_bounds=None):
     occ = gmsh.model.occ
     fixture, capacity = fixture_volume(shape, exclusions, void_bounds=void_bounds)
-    common, _ = occ.intersect(occ.copy([body]), fixture)
+    # Measure the *forbidden* solid directly. A thin obstruction in a long
+    # tunnel must not disappear into a relative volume tolerance. Likewise,
+    # subtract stock from a material gauge rather than subtracting near-equal
+    # floating-point masses. Boundary-only contact is not a solid.
+    if void_bounds is not None:
+        residual, _ = occ.intersect(occ.copy([body]), fixture)
+    else:
+        residual, _ = occ.cut(fixture, occ.copy([body]))
     try:
-        ratio = volume(common) / capacity
+        masses = [occ.getMass(dim, tag) for dim, tag in residual if dim == 3]
+        if any(not math.isfinite(v) or v <= 0 for v in masses):
+            raise ValueError("indeterminate residual solid")
+        violation = math.fsum(masses)
+        fraction = violation / capacity
+        ratio = fraction if void_bounds is not None else 1 - fraction
         if not -1e-6 <= ratio <= 1 + 1e-6:
             raise ValueError("inconsistent overlap")
-        return ratio, capacity
+        return ratio, capacity, violation
     finally:
-        if common:
-            occ.remove(common, recursive=True)
+        if residual:
+            occ.remove(residual, recursive=True)
 
 
 def verdict(checks):
@@ -277,7 +289,7 @@ def geometry_checks(facts, bounds, spec, before):
     return structure, checks
 
 
-def region_passes(want, ratio):
+def legacy_region_passes(want, ratio):
     return ratio >= 1 - 1e-6 if want == "material" else ratio <= 1e-6
 
 
@@ -305,7 +317,7 @@ def inspect_step(path, spec, params, before=None):
             checks[key] = {"status": "unverified", "reason": "structural prerequisite"}
             continue
         try:
-            ratio, capacity = occupancy(
+            ratio, capacity, violation = occupancy(
                 gmsh.model.getEntities(3)[0],
                 shape,
                 exclusions,
@@ -314,8 +326,13 @@ def inspect_step(path, spec, params, before=None):
         except Exception as exc:  # noqa: BLE001 - an OCC failure is not an empty region
             checks[key] = {"status": "unverified", "reason": str(exc)}
             continue
-        checks[key] = {"status": "pass" if region_passes(want, ratio) else "fail"}
-        checks[key].update(occupied_fraction=ratio, expected=want, fixture_mm3=capacity)
+        checks[key] = {"status": "pass" if violation == 0 else "fail"}
+        checks[key].update(
+            occupied_fraction=ratio,
+            expected=want,
+            fixture_mm3=capacity,
+            violation_mm3=violation,
+        )
     return {
         "facts": facts,
         "structure": structure,
