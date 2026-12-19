@@ -1,0 +1,22 @@
+{
+  "purpose": "development_only",
+  "manifest_sha256": "70844c89bed2262aa00ad9fba13021d932a086d279db8270ffaf10a967c8d1d1",
+  "groups": {
+    "horizontal": ["axle", "return_line"],
+    "disc": ["rotor", "bleed"],
+    "guide": ["guide"],
+    "shoe": ["shoe"],
+    "carrier": ["carrier"],
+    "nozzle": ["nozzle"]
+  },
+  "sizes_mm": [3, 6, 15],
+  "candidate_population": "all_actions_including_cad_failures",
+  "target": "cad_pass_and_measured_and_global_pass_and_local_no_witness",
+  "features": ["dsl", "parent_only", "dsl_incidence", "dsl_proximity", "dsl_both"],
+  "baselines": ["constant", "keep", "largest", "gap"],
+  "tie_seed": 73149,
+  "ridge_penalty": 10,
+  "primary_metric": "parent_macro_top1",
+  "minimum_gain": 0.1,
+  "paid_enabled": false
+}
