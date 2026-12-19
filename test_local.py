@@ -1,0 +1,60 @@
+import unittest
+from copy import deepcopy
+
+import numpy as np
+
+from forge.local import margin, screen, validate_screen
+
+
+class LocalWitness(unittest.TestCase):
+    def setUp(self):
+        self.points = np.array([[0.0, 1, 0], [1, 0, 0], [1, 1, 1], [1, 1, -1]])
+        self.cells = np.array([[0, 1, 2, 3]])
+        self.surface = np.array([[0, 1, 2], [1, 2, 3], [0, 2, 3], [0, 1, 3]])
+        self.case = {
+            "values": {},
+            "spec": {
+                "bounds": [0, 0, -1, 1, 1, 1],
+                "regions": [
+                    {"id": "shaft", "shape": ["z", 0, 0, -2, 4, 0.9], "expect": "void"},
+                    {
+                        "id": "seat",
+                        "shape": ["box", 0.1, 0.1, -0.1, 0.8, 0.8, 0.2],
+                        "expect": "material",
+                    },
+                ],
+            },
+        }
+        self.mesh = {"elements": 1, "audit": {"boundary_triangles": 4}}
+
+    def run_screen(self):
+        result = screen(self.points, self.cells, self.surface, **self.case)
+        validate_screen(result, self.case, self.mesh)
+        return result
+
+    def test_inside_tet_not_just_vertices(self):
+        self.assertTrue((np.linalg.norm(self.points[:, :2], axis=1) >= 1).all())
+        result = self.run_screen()
+        self.assertEqual(result["status"], "review")
+        self.assertGreater(result["regions"]["shaft"]["depth_mm"], 0.15)
+        self.assertEqual(result["regions"]["seat"]["witness"]["entity"], "triangle")
+        for field, value in [("depth_mm", 0.0), ("witness", None), ("samples", 1)]:
+            corrupted = deepcopy(result)
+            corrupted["regions"]["shaft"][field] = value
+            with self.assertRaises(ValueError):
+                validate_screen(corrupted, self.case, self.mesh)
+
+    def test_exclusions_and_contact(self):
+        self.case["spec"]["regions"][0]["except"] = [["z", 0, 0, -2, 4, 0.89]]
+        self.case["spec"]["regions"][1]["shape"] = ["box", 0, 0, -1, 0.5, 0.5, 2]
+        self.assertEqual(self.run_screen()["status"], "no_witness")
+
+    def test_axes_ends_and_rings(self):
+        for i, axis in enumerate("xyz"):
+            points = np.roll(
+                [[0.5, 0, 0], [0.5, 0.75, 0], [0.5, 1, 0], [2, 0.75, 0]], i, axis=1
+            )
+            np.testing.assert_allclose(
+                margin(points, ["ring_" + axis, 0, 0, 0, 1, 0.5, 1]),
+                [-0.5, 0.25, 0, -1],
+            )

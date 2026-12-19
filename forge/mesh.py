@@ -7,6 +7,8 @@ import numpy as np
 from scipy.sparse import coo_matrix
 from scipy.sparse.csgraph import connected_components
 
+from .local import screen
+
 # A local pilot screening policy, not a standard or a physical error bound.
 VOLUME_LIMIT = 0.01
 CENTROID_LIMIT = 0.005
@@ -133,7 +135,7 @@ def audit_arrays(points, cells, surface, cad):
     }
 
 
-def audit_file(path, mesh, cad, original):
+def audit_file(path, mesh, cad, original, *, case=None):
     """Read what was actually written; node tags need not be contiguous."""
     gmsh.clear()
     gmsh.open(str(path))
@@ -187,4 +189,6 @@ def audit_file(path, mesh, cad, original):
     report = audit_arrays(points, cells, surface, cad)
     if not math.isclose(report["signed_volume_mm3"], mesh["volume_mm3"], rel_tol=1e-8):
         raise ValueError("integrated volume changed after reload")
+    if case is not None:
+        report["local"] = screen(points, cells, surface, case["spec"], case["values"])
     return report
