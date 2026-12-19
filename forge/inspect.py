@@ -32,14 +32,18 @@ def shape_facts():
     mass = volume(bodies)
     bounds = list(m.getBoundingBox(-1, -1))
     center = list(m.occ.getCenterOfMass(*bodies[0])) if len(bodies) == 1 else None
-    if center and not all(map(math.isfinite, center)):
-        raise ValueError("non-finite center of mass")
+    inertia = (
+        m.occ.getMatrixOfInertia(*bodies[0]).tolist() if len(bodies) == 1 else None
+    )
+    if center and not all(map(math.isfinite, [*center, *inertia])):
+        raise ValueError("non-finite mass properties")
     if not all(map(math.isfinite, [area, mass, *bounds])):
         raise ValueError("non-finite geometry")
     return {
         "solids": len(bodies),
         "volume_mm3": mass,
         "center_mm": center,
+        "inertia_mm5": inertia,
         "area_mm2": area,
         "bounds": bounds,
         "faces": len(faces),
@@ -111,22 +115,31 @@ def requirements(spec, params):
     return bounds, probes
 
 
-def occupancy(body, shape, exclusions=()):
-    """Measure 3-D overlap; contact at a boundary has no volume."""
+def occupancy(body, shape, exclusions=(), *, void_bounds=None):
+    """Only space inside the specified envelope can witness a void.
+
+    Never clip material requirements: missing material outside the part counts.
+    """
     occ = gmsh.model.occ
     fixture = primitive(shape)
     if exclusions:
         tools = [part for s in exclusions for part in primitive(s)]
         fixture, _ = occ.cut(fixture, tools)
+    if void_bounds is not None and fixture:
+        dims = [
+            hi - lo for lo, hi in zip(void_bounds[:3], void_bounds[3:], strict=True)
+        ]
+        envelope = primitive(["box", *void_bounds[:3], *dims])
+        fixture, _ = occ.intersect(fixture, envelope)
     capacity = volume(fixture)
-    if not capacity > 1e-9:
-        raise ValueError("empty fixture")
+    if not math.isfinite(capacity) or not capacity > 1e-9:
+        raise ValueError("fixture has no measurable volume in the required domain")
     common, _ = occ.intersect(occ.copy([body]), fixture)
     try:
         ratio = volume(common) / capacity
         if not -1e-6 <= ratio <= 1 + 1e-6:
             raise ValueError("inconsistent overlap")
-        return ratio
+        return ratio, capacity
     finally:
         if common:
             occ.remove(common, recursive=True)
@@ -137,6 +150,14 @@ def verdict(checks):
     if "fail" in states:
         return "fail"
     return "pass" if states == {"pass"} else "unverified"
+
+
+def inertia_matches(before, after):
+    """Compare the tensor in the declared frame, relative to the largest entry."""
+    a, b = before["inertia_mm5"], after["inertia_mm5"]
+    return max(abs(x - y) for x, y in zip(a, b, strict=True)) <= max(
+        1e-8, max(map(abs, a)) * 1e-7
+    )
 
 
 def openings_on_plane(side, bounds):
@@ -181,7 +202,10 @@ def inspect_step(path, spec, params, before=None):
             before["solids"] == facts["solids"]
             and (
                 facts["solids"] != 1
-                or bounds_close(before["center_mm"], facts["center_mm"])
+                or (
+                    bounds_close(before["center_mm"], facts["center_mm"])
+                    and inertia_matches(before, facts)
+                )
             )
             and before["shells"] == facts["shells"]
             and before["boundary_euler"] == facts["boundary_euler"]
@@ -223,12 +247,17 @@ def inspect_step(path, spec, params, before=None):
             checks[key] = {"status": "unverified", "reason": "structural prerequisite"}
             continue
         try:
-            ratio = occupancy(gmsh.model.getEntities(3)[0], shape, exclusions)
+            ratio, capacity = occupancy(
+                gmsh.model.getEntities(3)[0],
+                shape,
+                exclusions,
+                void_bounds=bounds if want == "void" else None,
+            )
         except Exception as exc:  # noqa: BLE001 - an OCC failure is not an empty region
             checks[key] = {"status": "unverified", "reason": str(exc)}
             continue
         check(key, ratio >= 1 - 1e-6 if want == "material" else ratio <= 1e-6)
-        checks[key].update(occupied_fraction=ratio, expected=want)
+        checks[key].update(occupied_fraction=ratio, expected=want, fixture_mm3=capacity)
     return {
         "facts": facts,
         "structure": structure,

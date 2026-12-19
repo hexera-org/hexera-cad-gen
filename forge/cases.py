@@ -27,6 +27,7 @@ def measurement_key(facts):
             facts["volume_mm3"],
             facts["area_mm2"],
             *facts["center_mm"],
+            *facts.get("inertia_mm5", []),
             *facts["bounds"],
         )
     )
