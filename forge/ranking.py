@@ -74,6 +74,18 @@ def target(y):
     ):
         raise ValueError("censored or unverified evidence requires a separate analysis")
     measured = y["outcome"] == "measured"
+    if "measurements" in y:
+        if measured and y.get("containment") not in ("pass", "review", "unverified"):
+            raise ValueError("missing reverse containment verdict")
+        if not measured and y.get("containment") is not None:
+            raise ValueError("invented containment verdict")
+        if (
+            y.get("containment") == "unverified"
+            and y["cad"] == "pass"
+            and y["global"] == "pass"
+            and y["local"] == "no_witness"
+        ):
+            raise ValueError("unverified containment is not a negative label")
     if measured:
         if (
             y["global"] not in ("pass", "review")

@@ -6,7 +6,7 @@ from unittest.mock import patch
 import gmsh
 
 from forge.cases import variants
-from forge.run import campaign
+from forge.run import attempt, campaign
 from forge.strict import loads
 from forge.worker import measure
 from test_studio import studio
@@ -48,8 +48,6 @@ class EngineeringTruth(unittest.TestCase):
             else:
                 doc["program"][1]["shape"][3] = 2.991
             with tempfile.TemporaryDirectory() as tmp:
-                from forge.run import attempt
-
                 row = attempt(next(variants(doc)), Path(tmp), 30, 3)
                 self.assertEqual(row["checks"]["region:floor"]["status"], "fail")
                 self.assertEqual(row["mesh_outcome"], "policy_skip")

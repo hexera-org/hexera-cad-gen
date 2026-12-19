@@ -1,5 +1,6 @@
 """Rebuild primary evidence in a clean kernel; do not trust a restamped label."""
 
+import re
 import subprocess
 import tempfile
 from concurrent.futures import ThreadPoolExecutor
@@ -12,10 +13,17 @@ from .strict import key, loads
 
 
 def step_payload(blob):
-    _, marker, body = blob.partition(b"\nDATA;")
-    if not marker or not body:
+    # The exporter timestamps FILE_NAME. Nothing else, including schema and
+    # units in a restamped file, is allowed to differ on replay.
+    header, marker, body = blob.partition(b"\nDATA;")
+    header, count = re.subn(
+        rb"(FILE_NAME\('Open CASCADE Shape Model',')\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d'",
+        rb"\1'",
+        header,
+    )
+    if count != 1 or not marker or not body:
         raise ValueError("missing STEP payload")
-    return body
+    return header, body
 
 
 def verify_artifacts(cases, rows, read):

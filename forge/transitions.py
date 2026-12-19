@@ -15,6 +15,8 @@ from designs import key
 from .diagnostics import read_run
 from .inspect import requirements
 from .isolation import ENV, kernel
+from .local import EPS_MM
+from .mesh import CENTROID_LIMIT, VOLUME_LIMIT
 from .run import write
 from .strict import loads
 
@@ -23,7 +25,7 @@ def operation(step):
     return {"op": step["op"], "shape": step["shape"]}
 
 
-def pre_edit(parent, case, graph, setup, contract, *, version=5):
+def pre_edit(parent, case, graph, setup, contract, *, version=6):
     """Only the original graph, public constraints, proposed edit and mesher settings."""
     if parent["parent"] != case["parent"] or parent["child"] != case["parent"]:
         raise ValueError("not the nominal parent")
@@ -68,6 +70,12 @@ def pre_edit(parent, case, graph, setup, contract, *, version=5):
             mesh_required=[name not in exact for name in resolved],
             units="mm",
             policy="residual-solid-and-containment-v1",
+            tolerances={
+                "allowed_residual_mm3": 0,
+                "mesh_contact_mm": EPS_MM,
+                "relative_volume_limit": VOLUME_LIMIT,
+                "centroid_limit_diagonals": CENTROID_LIMIT,
+            },
         )
     return result
 
@@ -88,7 +96,37 @@ def extract(blob):
         return loads(out.read_text())
 
 
-def labels(row, child):
+def measurements(row, case):
+    """Physical gauge observations aligned to the anonymous public region list."""
+    audit = (row.get("mesh") or {}).get("audit", {})
+    local = audit.get("local", {}).get("regions", {})
+    reverse = audit.get("containment", {}).get("regions", {})
+    gauges = []
+    for region in case["spec"]["regions"]:
+        name = region["id"]
+        cad = row.get("checks", {}).get("region:" + name, {})
+        sample = local.get(name, {})
+        coverage = reverse.get(name, {})
+        gauges.append(
+            {
+                "fixture_mm3": cad.get("fixture_mm3"),
+                "violation_mm3": cad.get("violation_mm3"),
+                "sample_depth_mm": sample.get("depth_mm"),
+                "minimum_radius_mm": sample.get("minimum_radius_mm"),
+                "radial_intrusion_mm": sample.get("radial_intrusion_mm"),
+                "seed_mm": coverage.get("seed_mm"),
+                "in_mesh": coverage.get("in_mesh"),
+                "boundary_triangle": coverage.get("boundary_triangle"),
+            }
+        )
+    return {
+        "regions": gauges,
+        "relative_volume_error": audit.get("relative_volume_error"),
+        "centroid_error_diagonals": audit.get("centroid_error_diagonals"),
+    }
+
+
+def labels(row, child, *, case=None):
     mesh = row.get("mesh") or {}
     audit = mesh.get("audit") or {}
     local = audit.get("local") or {}
@@ -103,8 +141,12 @@ def labels(row, child):
         "min_sicn": mesh.get("min_sicn"),
         "mesh_seconds": row.get("seconds", {}).get("mesh"),
     }
-    if "containment" in audit:
-        result["containment"] = audit["containment"]["status"]
+    if case is not None:
+        result["containment"] = audit["containment"]["status"] if audit else None
+        result["eligibility"] = row["eligibility"]
+        result["measurements"] = measurements(row, case)
+    elif "containment" in audit:
+        raise ValueError("current evidence requires a case for gauge alignment")
     return result
 
 
@@ -194,7 +236,7 @@ def export(paths, root, workers=3):
                 )
             public_inputs.add(fingerprint)
         x.append(public)
-        y.append(labels(row, child))
+        y.append(labels(row, child, case=case if version >= 6 else None))
         groups.append(
             {
                 "family": case["family"],

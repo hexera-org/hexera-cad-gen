@@ -107,12 +107,12 @@ def _reconcile(case, row, version):
             raise ValueError("measurement contradicts fixture verdict")
 
 
-def _stage_v4(row, size, research):
+def _stage_v4(row, size, research, version):
     outcome = row["mesh_outcome"]
     error = row.get("error")
     if row["experiment"] != experiment(size, research) or row[
         "eligibility"
-    ] != eligibility(row):
+    ] != eligibility(row, legacy=version < 6):
         raise ValueError("inconsistent experiment or eligibility")
     if outcome in ("worker_error", "unverified_cad") and error:
         if (
@@ -172,13 +172,18 @@ def _check_evidence(case, row, mesh_size, version, research):
             or any(not _numeric(v) or v < 0 for v in times.values())
         ):
             raise ValueError("invalid stage durations")
-        if not error and (
-            not {"build", "validate"} <= times.keys()
-            or (row["mesh_outcome"] == "measured" and len(times) != 4)
-        ):
-            raise ValueError("missing stage durations")
+        stages = ("build", "validate", "mesh", "mesh_audit")
+        last = (error or {}).get("stage")
+        if last == "worker":
+            count = 2 if row["mesh_outcome"] == "interrupted" else 0
+        elif last in stages:
+            count = stages.index(last) + 1
+        else:
+            count = 4 if row["mesh_outcome"] == "measured" else 2
+        if set(times) != set(stages[:count]):
+            raise ValueError("inconsistent stage durations")
     if version >= 4:
-        if not _stage_v4(row, mesh_size, research):
+        if not _stage_v4(row, mesh_size, research, version):
             return
     elif error:
         stage = error["stage"]

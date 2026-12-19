@@ -41,7 +41,7 @@ def experiment(size, research):
     }
 
 
-def eligibility(row):
+def eligibility(row, *, legacy=False):
     if row["status"] != "pass":
         return "cad_rejected" if row["status"] == "fail" else "unverified"
     if row["mesh_outcome"] == "not_requested":
@@ -49,7 +49,7 @@ def eligibility(row):
     if row["mesh_outcome"] != "measured":
         return "unverified"
     audit = row["mesh"]["audit"]
-    reverse = audit.get("containment", {}).get("status", "pass")
+    reverse = audit.get("containment", {}).get("status", "pass" if legacy else None)
     if (
         audit["status"] != "pass"
         or audit["local"]["status"] != "no_witness"

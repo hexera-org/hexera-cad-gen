@@ -80,6 +80,9 @@ class Ranking(unittest.TestCase):
             target({**error, "outcome": "worker_error"})
         with self.assertRaises(ValueError):
             target({**error, "local": "no_witness"})
+        for state in (None, "unverified"):
+            with self.assertRaises(ValueError):
+                target({**ok, "measurements": {}, "containment": state})
 
     def test_disallow_bad_cohort_or_invalid_actions(self):
         with tempfile.TemporaryDirectory() as tmp:

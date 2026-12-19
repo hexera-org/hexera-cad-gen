@@ -63,6 +63,7 @@ class Transitions(unittest.TestCase):
                     graphs[c["parent"]],
                     r["experiment"],
                     specs[c["family"]],
+                    version=manifest["version"],
                 )
                 self.assertEqual(loads(json.dumps(expected)), ledgers["inputs"][offset])
                 self.assertEqual(
@@ -81,7 +82,9 @@ class Transitions(unittest.TestCase):
         case = deepcopy(cases[-1])
 
         def data():
-            return pre_edit(parent, case, {"faces": []}, experiment(3, True), d["spec"])
+            return pre_edit(
+                parent, case, {"faces": []}, experiment(3, True), d["spec"], version=5
+            )
 
         expected = data()
         self.assertEqual(len(expected["edits"]), 1)
