@@ -5,3 +5,26 @@ Can an agent choose a better CAD edit **before** it spends time meshing it? This
 **Source boundary:** no imported parts, customer jobs, inherited labels, external CAD corpora, or production code. The author supplies intent, a constructive geometry program, a load case and alternative actions. The executor measures outcomes. Keep design proposals separate from observations, including failures.
 
 Read [the research plan](docs/research.md) and [the experience contract](docs/experience.md). Numerical outputs are synthetic experiments, not engineering certification.
+
+## First batch
+
+[Findings and next experiment](docs/pilot.md) · [36 measured transitions](data/batch1.jsonl) · [fold predictions](data/evaluation.json) · [STEP and mesh archive](data/batch1.zip)
+
+The six design recipes and loads were authored here by an AI coding assistant. Replay uses deterministic Python programs, **not** a live model service. Gmsh builds and meshes each solid in memory. A sparse linear tetrahedral solver measures the response. The ranker only sees design parameters, proposed edits and setup. A trivial rule tied it: this pilot is not a demonstrated savings or a trained general world model.
+
+## Reproduce
+
+From the repository root on Linux with Python 3.11 and Gmsh's system libraries (including `libGLU.so.1`):
+
+```sh
+python3.11 -m venv .venv
+. .venv/bin/activate
+python -m pip install -r requirements.txt
+export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1
+python -m unittest -v
+python evaluate.py data/batch1.jsonl
+python generate.py artifacts/new-run --export
+python evaluate.py artifacts/new-run/rows.jsonl
+```
+
+Use a fresh directory on every generation. Omit `--export` to skip writing the STEP and MSH files. No network or API credentials are needed after dependency installation. Each run writes its planned interventions to `manifest.json` before execution, then flushes one transition per line. The evaluator checks against the pinned batch definition; a missing row stops evaluation. For a recorded error the entire sibling group is excluded from the paired score with coverage reported. The archive contains the original manifest and one directory per `family-action-size` with the part and mesh; CAD repeats across the two mesh resolutions. The JSONL holds scalar observations, not field arrays.
