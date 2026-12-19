@@ -8,6 +8,8 @@ Read [the research plan](docs/research.md) and [the experience contract](docs/ex
 
 ## Forge: qualify a CAD generator before scaling it
 
+**V11:** [STEP pocket datum and second elasticity implementation](docs/verification.md) · [cross-solve](data/v11/verification) · [replication](data/v11/placements). The two implementations agree on the same meshes, not necessarily on the continuum answer. Still offline; no paid authorization.
+
 **V10:** [adversarial audit, offline spending recovery and remaining gates](docs/audit-v10.md) · [updated placement evidence](data/v10/placements) · [cohort diagnostics](data/v10/cohort-audit.json). The full carrier gauge now includes both mouths. Current labels require replication evidence. No live provider transport or paid generation.
 
 **V9:** [placement sensitivity, mesh-only recovery and matched structural comparisons](docs/numerics.md) · [offline evidence](data/v9). Four of 54 mesh passes did not replicate at the original size. These are development screens, not permission for paid generation or simulation training labels.

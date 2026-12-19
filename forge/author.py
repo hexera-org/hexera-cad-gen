@@ -32,7 +32,9 @@ INSTRUCTIONS = (
     + PRIMITIVES
     + "Treat bounds as [xmin,ymin,zmin,xmax,ymax,zmax]. Region fixtures describe "
     "required volumes. Topology specifies enclosed cavities and total boundary handles. "
-    "Openings count interior loops on a single planar envelope face. Fixtures are "
+    "Openings count interior loops on a single planar envelope face. "
+    "A rectangular_pocket, if specified, requires a single vertical rectangular recess from the top plane, "
+    "with the given XY center, floor Z and long axis counterclockwise from +X modulo 180 degrees. Regions are "
     "required material or empty space minus any listed 'except' shapes, not construction tools. Meet all bounds, "
     "regions and parameter_regions for each parameter combination with one solid and no ineffective steps. "
     "Use the required step IDs for the described features. If feedback is supplied, "

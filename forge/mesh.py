@@ -7,6 +7,7 @@ import numpy as np
 from scipy.sparse import coo_matrix
 from scipy.sparse.csgraph import connected_components
 
+from . import datum
 from .containment import check as containment
 from .local import screen
 from .overlap import check_overlap
@@ -144,7 +145,7 @@ def audit_arrays(points, cells, surface, cad):
     }
 
 
-def audit_file(path, mesh, cad, original, *, case=None):
+def audit_file(path, mesh, cad, original, *, case=None, pocket=None):
     """Read what was actually written; node tags need not be contiguous."""
     gmsh.clear()
     gmsh.open(str(path))
@@ -204,4 +205,14 @@ def audit_file(path, mesh, cad, original, *, case=None):
         report["containment"] = containment(
             points, cells, surface, case["spec"], case["values"]
         )
+        if "rectangular_pocket" in case["spec"]:
+            coverage = (
+                datum.mesh_coverage(points, surface, pocket, case["spec"]["bounds"][5])
+                if pocket
+                else {"status": "unverified"}
+            )
+            reverse = report["containment"]
+            reverse["rectangular_pocket"] = coverage
+            if coverage["status"] == "review" or reverse["status"] == "pass":
+                reverse["status"] = coverage["status"]
     return report

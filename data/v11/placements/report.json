@@ -1,0 +1,144 @@
+{
+  "attempts": 1008,
+  "baseline": {
+    "cad_rejected": 63,
+    "review": 121,
+    "screened": 54,
+    "unverified": 14
+  },
+  "cases_by_size": 252,
+  "changes": {
+    "rotate_z90": {
+      "cad_changes": 0,
+      "count_changes": 175,
+      "flips": [
+        [
+          "bleed-probe_1",
+          3.0,
+          "review",
+          "screened"
+        ],
+        [
+          "carrier-probe_3",
+          6.0,
+          "review",
+          "screened"
+        ],
+        [
+          "carrier-probe_8",
+          6.0,
+          "review",
+          "screened"
+        ],
+        [
+          "bleed-probe_1",
+          6.0,
+          "review",
+          "screened"
+        ],
+        [
+          "bleed-probe_3",
+          6.0,
+          "review",
+          "unverified"
+        ],
+        [
+          "bleed-probe_4",
+          6.0,
+          "screened",
+          "unverified"
+        ]
+      ],
+      "measured_pairs": 226,
+      "mesh_byte_changes": 196,
+      "stage_changes": 5
+    },
+    "seed_73": {
+      "cad_changes": 0,
+      "count_changes": 122,
+      "flips": [
+        [
+          "carrier-probe_3",
+          6.0,
+          "review",
+          "screened"
+        ],
+        [
+          "carrier-probe_8",
+          6.0,
+          "review",
+          "screened"
+        ],
+        [
+          "axle-probe_6",
+          6.0,
+          "screened",
+          "review"
+        ],
+        [
+          "carrier-probe_2",
+          15.0,
+          "screened",
+          "review"
+        ],
+        [
+          "carrier-probe_7",
+          15.0,
+          "screened",
+          "review"
+        ]
+      ],
+      "measured_pairs": 230,
+      "mesh_byte_changes": 230,
+      "stage_changes": 0
+    },
+    "translate_x100": {
+      "cad_changes": 0,
+      "count_changes": 186,
+      "flips": [
+        [
+          "carrier-probe_3",
+          6.0,
+          "review",
+          "screened"
+        ],
+        [
+          "carrier-probe_8",
+          6.0,
+          "review",
+          "screened"
+        ],
+        [
+          "axle-probe_6",
+          6.0,
+          "screened",
+          "review"
+        ],
+        [
+          "carrier-probe_2",
+          15.0,
+          "screened",
+          "review"
+        ],
+        [
+          "carrier-probe_7",
+          15.0,
+          "screened",
+          "review"
+        ]
+      ],
+      "measured_pairs": 230,
+      "mesh_byte_changes": 230,
+      "stage_changes": 0
+    }
+  },
+  "evidence": "5fdb893343d68afa7ebeeb6f80f6aa0265a4f44c4ac891c50f0f6f06e94d1c37",
+  "panel": {
+    "cad_rejected": 63,
+    "placement_or_seed_sensitive": 7,
+    "replicated_screen": 50,
+    "review": 116,
+    "unverified": 16
+  },
+  "plan": "3f47d6d4ca4876ee2a78ef8fbb8d5d6abf925be5ad6782d8af842a34482356f9"
+}

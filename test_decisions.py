@@ -59,6 +59,13 @@ class Decisions(unittest.TestCase):
                     with self.assertRaisesRegex(ValueError, "mandatory"):
                         qualify(doc)
                     doc["spec"]["regions"][0]["shape"][-1] = 3
+                    with self.assertRaisesRegex(ValueError, "mandatory"):
+                        qualify(doc)
+                    doc["spec"]["rectangular_pocket"] = {
+                        "center_mm": [22, 14],
+                        "floor_z_mm": 3,
+                        "angle_deg": 25,
+                    }
                 self.assertEqual(doc, current)
 
     def test_graph_ledger_and_unobserved_labels(self):

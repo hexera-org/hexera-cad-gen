@@ -5,6 +5,7 @@ from collections import Counter
 
 import gmsh
 
+from . import datum
 from .program import identifier, number, primitive, resolve, volume
 
 
@@ -97,6 +98,7 @@ def requirements(spec, params):
         "openings",
         "topology",
         "cad_only",
+        "rectangular_pocket",
     } != {
         "bounds",
         "regions",
@@ -127,6 +129,8 @@ def requirements(spec, params):
         or any(number(a) >= number(b) for a, b in zip(bounds[:3], bounds[3:]))
     ):
         raise ValueError("invalid bounds")
+    if "rectangular_pocket" in spec:
+        datum.validate(spec["rectangular_pocket"], bounds)
     if not isinstance(spec["regions"], list) or not 1 <= len(spec["regions"]) <= 64:
         raise ValueError("expected 1..64 regions")
     probes = {}
@@ -203,6 +207,10 @@ def occupancy(body, shape, exclusions=(), *, void_bounds=None):
 
 
 def verdict(checks):
+    # A demonstrated kernel/analytical contradiction invalidates the whole
+    # observation, even if a different check detected a genuine defect.
+    if any(c["status"] == "unverified" and "boolean" in c for c in checks.values()):
+        return "unverified"
     states = {item["status"] for item in checks.values()}
     if "fail" in states:
         return "fail"
@@ -297,6 +305,18 @@ def inspect_step(path, spec, params, before=None):
     bounds, probes = requirements(spec, params)
     facts = import_step(path)
     structure, checks = geometry_checks(facts, bounds, spec, before)
+    if "rectangular_pocket" in spec:
+        try:
+            if structure != "pass":
+                raise ValueError("structural prerequisite")
+            checks["rectangular_pocket"] = datum.evaluate(
+                spec["rectangular_pocket"], datum.measure(bounds)
+            )
+        except Exception as exc:  # noqa: BLE001 - unsupported topology cannot qualify
+            checks["rectangular_pocket"] = {
+                "status": "unverified",
+                "reason": str(exc) or "unmeasurable pocket",
+            }
     for side, count in spec.get("openings", {}).items():
         name = "openings:" + side
         try:

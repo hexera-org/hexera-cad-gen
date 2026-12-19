@@ -45,6 +45,11 @@ class EngineeringTruth(unittest.TestCase):
                     self.assertEqual(row["status"], "unverified")
                     self.assertEqual(row["mesh_outcome"], "unverified_cad")
                     check = row["checks"]["region:" + label]
+                    self.assertEqual(check["status"], "unverified")
+                    if family == "shoe" and deficit >= 2e-7:
+                        self.assertEqual(
+                            row["checks"]["rectangular_pocket"]["status"], "fail"
+                        )
                     self.assertEqual(
                         check["boolean"]["status"],
                         "fail" if deficit == 5e-7 else "pass",

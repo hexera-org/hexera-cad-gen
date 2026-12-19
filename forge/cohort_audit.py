@@ -6,6 +6,7 @@ from copy import deepcopy
 from hashlib import sha256
 from pathlib import Path
 
+from . import datum
 from .ranking import target, vector
 from .replication import PUBLISHED, decision, published_panels
 from .run import write
@@ -68,6 +69,34 @@ def audit(root):
         ):
             raise ValueError("outcome differs from pinned observation")
         regions = x["constraints"]["regions"]
+        requirement = x["constraints"].get("rectangular_pocket")
+        if (requirement is None) != (baseline["pocket"] is None):
+            raise ValueError("missing or invented pocket requirement")
+        if requirement is not None:
+            pocket = y["measurements"].get("rectangular_pocket")
+            if key(pocket) != key(baseline["pocket"].get("actual")) or key(
+                y["measurements"].get("pocket_patches")
+            ) != key((baseline["patches"] or {}).get("patches")):
+                raise ValueError("changed pocket observation")
+            if (
+                not pocket
+                or requirement["contact_mm"] != datum.DISTANCE_MM
+                or requirement["contact_deg"] != datum.ANGLE_DEG
+                or requirement["patch_area_relative"] != datum.AREA_REL
+                or (
+                    y["cad"] == "pass"
+                    and datum.evaluate(requirement, pocket)["status"] != "pass"
+                )
+            ):
+                raise ValueError("missing or inconsistent pocket measurement")
+            if y["outcome"] == "measured":
+                coverage = datum.patch_verdict(
+                    y["measurements"].get("pocket_patches"),
+                    pocket,
+                    x["constraints"]["bounds"][5],
+                )
+                if y["containment"] == "pass" and coverage["status"] != "pass":
+                    raise ValueError("inconsistent pocket coverage")
         if (
             not len(regions)
             == len(x["constraints"]["mesh_required"])

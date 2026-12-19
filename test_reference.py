@@ -10,7 +10,7 @@ import test_generate
 from designs import DESIGNS
 from elasticity import solve
 from forge import reference, verification
-from forge.strict import loads
+from forge.strict import key, loads
 
 
 class Verification(unittest.TestCase):
@@ -58,7 +58,16 @@ class Verification(unittest.TestCase):
 
     def test_frozen_comparisons_and_joint_scaling(self):
         folder = Path(__file__).parent / "data/v11/verification"
+        plan = loads((folder / "plan.json").read_bytes())
+        self.assertEqual(plan["rotation"], verification.ROTATION.tolist())
+        self.assertEqual(plan["translation_mm"], verification.TRANSLATION)
+        self.assertEqual(plan["relative_threshold"], verification.TOLERANCE)
+        self.assertEqual(key(plan["frozen"]), key(verification.FROZEN))
         rows = loads((folder / "measurements.json").read_bytes())
+        self.assertEqual(
+            plan["jobs"],
+            [{k: r[k] for k in ("family", "size_mm", "focused")} for r in rows],
+        )
         report = verification.assess(rows)
         self.assertEqual(report, loads((folder / "report.json").read_bytes()))
         self.assertEqual(report["compared_solves"], 144)
@@ -66,6 +75,10 @@ class Verification(unittest.TestCase):
         self.assertFalse(report["physical_validation"])
         with self.assertRaises(ValueError):
             verification.assess(rows[:-1])
+        lost = [{**rows[0], "error": "TimeoutExpired"}, *rows[1:]]
+        incomplete = verification.assess(lost)
+        self.assertEqual(incomplete["status"], "unverified")
+        self.assertEqual(incomplete["compared_solves"], 140)
         altered = deepcopy(rows)
         altered[0]["ends_sha256"] = "wrong"
         with self.assertRaisesRegex(ValueError, "interface"):

@@ -9,6 +9,7 @@ from os import link
 from pathlib import Path
 from zipfile import ZIP_DEFLATED, ZipFile
 
+from . import datum
 from .cases import batch_identity, variants
 from .crosscheck import validate_comparison
 from .inspect import geometry_checks, legacy_region_passes, verdict
@@ -207,6 +208,19 @@ def _check_evidence(case, row, mesh_size, version, research):
     if "topology" in spec:
         required.add("topology")
     checks = row.get("checks", {})
+    if "rectangular_pocket" in spec:
+        required.add("rectangular_pocket")
+        observation = checks["rectangular_pocket"]
+        if observation["status"] == "unverified":
+            if not observation.get("reason"):
+                raise ValueError("missing pocket evidence")
+        elif actual := observation.get("actual"):
+            if key(observation) != key(
+                datum.evaluate(spec["rectangular_pocket"], actual)
+            ):
+                raise ValueError("inconsistent pocket observation")
+        else:
+            raise ValueError("missing pocket measurement")
     if set(checks) != required or any(
         c.get("status") not in ("pass", "fail", "unverified") for c in checks.values()
     ):
@@ -270,6 +284,17 @@ def _check_evidence(case, row, mesh_size, version, research):
             "unverified",
         ):
             raise ValueError("missing reverse containment evidence")
+        if "rectangular_pocket" in spec:
+            coverage = m["audit"]["containment"]["rectangular_pocket"]
+            if observation["status"] == "unverified":
+                if coverage != {"status": "unverified"}:
+                    raise ValueError("invented pocket coverage")
+            else:
+                verified = datum.patch_verdict(
+                    coverage["patches"], observation["actual"], spec["bounds"][5]
+                )
+                if key(verified) != key(coverage):
+                    raise ValueError("inconsistent pocket coverage")
         if version >= 5:
             check = m["audit"]["overlap"]
             if (

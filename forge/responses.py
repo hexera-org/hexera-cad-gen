@@ -56,6 +56,16 @@ def schema(role):
             bounds=array(number, 6, 6),
             topology=obj(cavities=integer, handles=integer),
             openings=openings,
+            rectangular_pocket={
+                "anyOf": [
+                    obj(
+                        center_mm=array(number, 2, 2),
+                        floor_z_mm=number,
+                        angle_deg=number,
+                    ),
+                    null,
+                ]
+            },
             regions=array(obj(**region), 2),
             parameter_regions=array(obj(**region, cad_only={"type": "boolean"}), 1),
         ),
@@ -77,7 +87,7 @@ def request_body(role, request, model, maximum, identity):
             "Return a JSON array of", "Return a JSON object with edits, an array of"
         )
     else:
-        instructions += " Use [] for absent exclusions, null for unspecified opening counts and false for non-CAD-only parameter fixtures."
+        instructions += " Use [] for absent exclusions, null for unspecified opening counts and rectangular_pocket, and false for non-CAD-only parameter fixtures."
     return {
         "model": model,
         "service_tier": "default",
@@ -108,6 +118,7 @@ def wrap(role, value):
         return {"program" if role == "author" else "edits": value}
     result = deepcopy(value)
     spec = result["spec"]
+    spec.setdefault("rectangular_pocket", None)
     sides = spec.setdefault("openings", {})
     for a in "xyz":
         for b in ("min", "max"):
@@ -230,6 +241,8 @@ def answer(response, role):
         if role != "requirements":
             return value["program" if role == "author" else "edits"]
         spec = value["spec"]
+        if spec["rectangular_pocket"] is None:
+            del spec["rectangular_pocket"]
         openings = {k: v for k, v in spec.pop("openings").items() if v is not None}
         if openings:
             spec["openings"] = openings

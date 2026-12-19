@@ -6,7 +6,7 @@
     {"id":"floor","expect":"material","shape":["box",0,0,0,44,28,3]},
     {"id":"seat","expect":"void","shape":["rotbox",22,14,3.02,11.9,4.9,5,25]},
     {"id":"flats","expect":"material","shape":["box",0,0,3,44,28,5],"except":[["rotbox",22,14,3,18.1,8.1,5,25]]}
-  ],"parameter_regions":[
+  ],"rectangular_pocket":{"center_mm":[22,14],"floor_z_mm":3,"angle_deg":25},"parameter_regions":[
     {"id":"insert","expect":"void","shape":["rotbox",22,14,3,"$slot_w","$slot_h",5,25]},
     {"id":"insert_rim","expect":"material","shape":["box",10,3,3,24,22,5],"except":[["rotbox",22,14,3,"$slot_w","$slot_h",5,25]]}
   ]},

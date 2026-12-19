@@ -51,6 +51,13 @@ def eligibility(row, *, legacy=False):
     audit = row["mesh"]["audit"]
     reverse = audit.get("containment", {}).get("status", "pass" if legacy else None)
     if (
+        "rectangular_pocket" in row.get("checks", {})
+        and reverse == "pass"
+        and audit.get("containment", {}).get("rectangular_pocket", {}).get("status")
+        != "pass"
+    ):
+        return "unverified"
+    if (
         audit["status"] != "pass"
         or audit["local"]["status"] != "no_witness"
         or reverse == "review"

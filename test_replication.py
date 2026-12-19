@@ -26,7 +26,7 @@ from test_studio import studio
 
 class Replication(unittest.TestCase):
     def test_placement_evidence_and_recovery(self):
-        root = Path(__file__).parent / "data/v10/placements"
+        root = Path(__file__).parent / "data/v11/placements"
         report = loads((root / "report.json").read_bytes())
         panels = list(map(loads, (root / "panels.jsonl").read_bytes().splitlines()))
         plan = loads((root / "plan.json").read_bytes())
@@ -40,6 +40,10 @@ class Replication(unittest.TestCase):
         index = {(p["case"], p["size_mm"]): p for p in panels}
         self.assertEqual(len(index), 252)
         self.assertEqual(len({p["child"] for p in panels}), 84)
+        shoe = [t for p in panels if p["case"].startswith("shoe-") for t in p["trials"]]
+        self.assertEqual(len(shoe), 120)
+        self.assertTrue(all(t["patches"]["status"] == "pass" for t in shoe))
+        self.assertEqual(sum(t["pocket"]["status"] == "fail" for t in shoe), 24)
         self.assertTrue(all(p["decision"] == decision(p["trials"]) for p in panels))
         recovery = loads((root / "recovery.json").read_bytes())
         self.assertEqual(recovery["panels"], key(panels))

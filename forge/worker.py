@@ -43,7 +43,6 @@ def measure(case, directory, mesh_size=None, research=False, *, seed=1):
         result = inspect_step(path, case["spec"], case["values"], before)
         if result["structure"] == "pass":
             result["checks"].update(gauge_conflicts(case, result["checks"]))
-            result["status"] = verdict(result["checks"])
         # Reload to exclude any temporary solid remaining from a failed fixture.
         import_step(path)
         result["crosscheck"] = compare(result["facts"]["bounds"], case["steps"])
@@ -53,8 +52,7 @@ def measure(case, directory, mesh_size=None, research=False, *, seed=1):
             "status": "fail" if ineffective else "pass",
             "ineffective": ineffective,
         }
-        if ineffective:
-            row["status"] = "fail"
+        row["status"] = verdict(row["checks"])
         comparison = row["crosscheck"]["status"]
         if comparison == "disagreement" or (
             comparison != "consistent" and row["status"] == "pass"
@@ -93,7 +91,12 @@ def measure(case, directory, mesh_size=None, research=False, *, seed=1):
             row["mesh_outcome"] = "audit_error"
             row["mesh"] = mesh
             mesh["audit"] = audit_file(
-                directory / "part.msh", mesh, row["facts"], original, case=case
+                directory / "part.msh",
+                mesh,
+                row["facts"],
+                original,
+                case=case,
+                pocket=row["checks"].get("rectangular_pocket", {}).get("actual"),
             )
             row["mesh_outcome"] = "measured"
     except Exception as exc:  # noqa: BLE001 - retain all native failures as evidence

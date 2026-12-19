@@ -11,6 +11,7 @@ from pathlib import Path
 
 from designs import key
 
+from . import datum
 from .diagnostics import verified_snapshot
 from .inspect import requirements
 from .isolation import ENV, kernel
@@ -64,6 +65,13 @@ def pre_edit(parent, case, graph, setup, contract, *, version=6):
     if version >= 6:
         bounds, resolved = requirements(case["spec"], case["values"])
         exact = set(case["spec"].get("cad_only", []))
+        if "rectangular_pocket" in case["spec"]:
+            result["constraints"]["rectangular_pocket"] = {
+                **case["spec"]["rectangular_pocket"],
+                "contact_mm": datum.DISTANCE_MM,
+                "contact_deg": datum.ANGLE_DEG,
+                "patch_area_relative": datum.AREA_REL,
+            }
         result["constraints"].update(
             bounds=bounds,
             regions=list(resolved.values()),
@@ -121,6 +129,18 @@ def measurements(row, case):
         )
     return {
         "regions": gauges,
+        **(
+            {
+                "rectangular_pocket": row.get("checks", {})
+                .get("rectangular_pocket", {})
+                .get("actual"),
+                "pocket_patches": audit.get("containment", {})
+                .get("rectangular_pocket", {})
+                .get("patches"),
+            }
+            if "rectangular_pocket" in case["spec"]
+            else {}
+        ),
         "relative_volume_error": audit.get("relative_volume_error"),
         "centroid_error_diagonals": audit.get("centroid_error_diagonals"),
     }
