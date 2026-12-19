@@ -11,6 +11,22 @@ from test_forge import brief
 
 
 class DiagnosticTests(unittest.TestCase):
+    def test_reproduce_published_evidence(self):
+        data = Path(__file__).parent / "data"
+        runs = [
+            read_run(data / f"forge-v4-{n}.zip") for n in ("coarse", "medium", "fine")
+        ]
+        self.assertEqual(
+            analyze(runs), json.loads((data / "diagnostics-v4.json").read_text())
+        )
+        physics = [
+            json.loads(line)
+            for line in (data / "physics-v4.jsonl").read_text().splitlines()
+        ]
+        self.assertEqual(
+            assess(physics), json.loads((data / "refinement-v4.json").read_text())
+        )
+
     def test_shortcut_not_validation_accuracy(self):
         data = [
             {"size": 3, "family": f, "kind": "control", "has_target": False, "label": f}

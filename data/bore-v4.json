@@ -1,0 +1,93 @@
+{
+  "child": "f3232a0f81638f3bba3f1d6a88049d30c53350708330f846c2503ac25752e636",
+  "contract": "630fb58d10724f02bc2a5a475efda24caa220bd3ac32b401d70f6bdddbf61448",
+  "gmsh": "4.15.2",
+  "step_sha256": "8bb49050a524466d1a356b2e96c46412d707fa41d42d475a4a35a42a89e652b6",
+  "steps": [
+    {
+      "elements": 2764,
+      "global": "pass",
+      "intrusion_mm": 0.27856831178705077,
+      "local": "review",
+      "mesh_seconds": 0.07335477799642831,
+      "mesh_sha256": "5f5216a000df277d111c9bd711a352af09368b29dfe6e8499da0a769d82964a8",
+      "minimum_radius_mm": 3.701431688212949,
+      "setup": {
+        "algorithm3d": 1,
+        "minimum_size": 3.0,
+        "order": 1,
+        "seed": 1,
+        "size": 3.0,
+        "threads": 1
+      }
+    },
+    {
+      "elements": 6073,
+      "global": "pass",
+      "intrusion_mm": 0.018854848170573923,
+      "local": "review",
+      "mesh_seconds": 0.13072485898737796,
+      "mesh_sha256": "7b4cd565de47426e6679b00991b5da52d2101acb5630798c6234078ccfa82b1c",
+      "minimum_radius_mm": 3.961145151829426,
+      "setup": {
+        "algorithm3d": 1,
+        "minimum_size": 1.0,
+        "order": 1,
+        "seed": 1,
+        "size": 3.0,
+        "threads": 1
+      }
+    },
+    {
+      "elements": 10235,
+      "global": "pass",
+      "intrusion_mm": 0.0024442036223870645,
+      "local": "review",
+      "mesh_seconds": 0.22508524500881322,
+      "mesh_sha256": "06769fa22310b6aca7b18e229d5564b46b88a742471ac0eb139c21b3e9778834",
+      "minimum_radius_mm": 3.977555796377613,
+      "setup": {
+        "algorithm3d": 1,
+        "minimum_size": 0.65,
+        "order": 1,
+        "seed": 1,
+        "size": 3.0,
+        "threads": 1
+      }
+    },
+    {
+      "elements": 19427,
+      "global": "pass",
+      "intrusion_mm": 0.0,
+      "local": "no_witness",
+      "mesh_seconds": 0.42939387101796456,
+      "mesh_sha256": "417bd97c4daf941a8840a75c738358502ccb3fb1ffc7110201463c07d3796729",
+      "minimum_radius_mm": 3.991040808496891,
+      "setup": {
+        "algorithm3d": 1,
+        "minimum_size": 0.42,
+        "order": 1,
+        "seed": 1,
+        "size": 3.0,
+        "threads": 1
+      }
+    },
+    {
+      "elements": 30309,
+      "global": "pass",
+      "intrusion_mm": 0.0,
+      "local": "no_witness",
+      "mesh_seconds": 0.6854031850234605,
+      "mesh_sha256": "a97a5f7f9c6663f7beb3a3ab22ee15cf96244f840a7b873598b08e9f81694a4e",
+      "minimum_radius_mm": 3.995623252236489,
+      "setup": {
+        "algorithm3d": 1,
+        "minimum_size": 0.32,
+        "order": 1,
+        "seed": 1,
+        "size": 3.0,
+        "threads": 1
+      }
+    }
+  ]
+}

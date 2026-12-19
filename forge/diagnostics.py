@@ -3,7 +3,9 @@
 import argparse
 import json
 from collections import Counter, defaultdict
+from hashlib import sha256
 from pathlib import Path
+from zipfile import ZipFile
 
 from .archive import check_evidence
 from .cases import batch_identity, variants
@@ -12,11 +14,44 @@ from .strict import loads
 
 
 def read_run(root):
-    manifest = loads((root / "manifest.json").read_text())
+    if root.is_file():
+        with ZipFile(root) as z:
+            digests = loads(z.read("sha256.json"))
+            if len(z.namelist()) != len(digests) + 1 or set(z.namelist()) != set(
+                digests
+            ) | {"sha256.json"}:
+                raise ValueError("archive inventory mismatch")
+            for name, expected in digests.items():
+                with z.open(name) as f:
+                    digest = sha256()
+                    for chunk in iter(lambda: f.read(1048576), b""):
+                        digest.update(chunk)
+                if digest.hexdigest() != expected:
+                    raise ValueError(f"archive hash mismatch: {name}")
+            rows = _read_evidence(z.read)
+            expected_files = {"manifest.json", "rows.jsonl", "summary.json"}
+            for r in rows:
+                for field, filename in [
+                    ("step_sha256", "part.step"),
+                    ("mesh_sha256", "part.msh"),
+                ]:
+                    if r.get(field):
+                        name = r["id"] + "/" + filename
+                        expected_files.add(name)
+                        if digests.get(name) != r[field]:
+                            raise ValueError("artifact does not match measurement")
+            if set(digests) != expected_files:
+                raise ValueError("unexpected artifact inventory")
+            return rows
+    return _read_evidence(lambda name: (root / name).read_bytes())
+
+
+def _read_evidence(read):
+    manifest = loads(read("manifest.json"))
     if manifest["version"] != 4 or manifest["mesh_size"] is None:
         raise ValueError("expected a v4 mesh campaign")
     cases = [c for d in manifest["documents"] for c in variants(d)]
-    rows = [loads(line) for line in (root / "rows.jsonl").read_text().splitlines()]
+    rows = [loads(line) for line in read("rows.jsonl").splitlines()]
     if not rows or cases != manifest["cases"] or len(rows) != len(cases):
         raise ValueError("incomplete or inconsistent plan")
     population = batch_identity(cases)
@@ -27,7 +62,7 @@ def read_run(root):
         ):
             raise ValueError("unplanned observation")
         check_evidence(case, row, manifest["mesh_size"], 4, manifest["research"])
-    if summarize(rows) != loads((root / "summary.json").read_text()):
+    if summarize(rows) != loads(read("summary.json")):
         raise ValueError("inconsistent campaign summary")
     return rows
 

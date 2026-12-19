@@ -1,0 +1,165 @@
+{
+  "comparisons": [
+    {
+      "delta": [
+        -0.011311441490163165,
+        -0.011817609741157642,
+        -0.015328058003537315
+      ],
+      "edit": "shift",
+      "family": "strap",
+      "last_pair_drift": 0.01829413032236078,
+      "range": 0.004016616513374149,
+      "sign_reversal": false,
+      "status": "ambiguous"
+    },
+    {
+      "delta": [
+        -0.058513609686603796,
+        -0.05804804218756954,
+        -0.06692093216340178
+      ],
+      "edit": "suppress",
+      "family": "strap",
+      "last_pair_drift": 0.012424675217066918,
+      "range": 0.008872889975832243,
+      "sign_reversal": false,
+      "status": "stable_screen"
+    },
+    {
+      "delta": [
+        0.08376483039085847,
+        -0.0104513438971926,
+        0.004631150102488046
+      ],
+      "edit": "shift",
+      "family": "rib",
+      "last_pair_drift": 0.2818599553134661,
+      "range": 0.09421617428805107,
+      "sign_reversal": true,
+      "status": "ambiguous"
+    },
+    {
+      "delta": [
+        -0.13763100160946928,
+        -0.010728657700256106,
+        -0.012610667005290344
+      ],
+      "edit": "suppress",
+      "family": "rib",
+      "last_pair_drift": 0.2648582671567289,
+      "range": 0.12690234390921318,
+      "sign_reversal": false,
+      "status": "ambiguous"
+    },
+    {
+      "delta": [
+        -0.02490461326447191,
+        -0.03308265813234479,
+        -0.0362525128256459
+      ],
+      "edit": "shift",
+      "family": "window",
+      "last_pair_drift": 0.02016484504455581,
+      "range": 0.01134789956117399,
+      "sign_reversal": false,
+      "status": "stable_screen"
+    },
+    {
+      "delta": [
+        -0.038013144049385716,
+        -0.04507405665072206,
+        -0.04919830632038946
+      ],
+      "edit": "suppress",
+      "family": "window",
+      "last_pair_drift": 0.019068189039773566,
+      "range": 0.011185162271003746,
+      "sign_reversal": false,
+      "status": "stable_screen"
+    },
+    {
+      "delta": [
+        -0.014088008013736997,
+        -0.014925538188620524,
+        -0.016758216022828232
+      ],
+      "edit": "shift",
+      "family": "pocket",
+      "last_pair_drift": 0.0329470048132456,
+      "range": 0.002670208009091235,
+      "sign_reversal": false,
+      "status": "ambiguous"
+    },
+    {
+      "delta": [
+        -0.03117420800152637,
+        -0.029496844507403197,
+        -0.03365387870498571
+      ],
+      "edit": "suppress",
+      "family": "pocket",
+      "last_pair_drift": 0.030367350515573766,
+      "range": 0.00415703419758251,
+      "sign_reversal": false,
+      "status": "stable_screen"
+    },
+    {
+      "delta": [
+        0.0034213332159909182,
+        0.010423483150069357,
+        0.010058729422526724
+      ],
+      "edit": "shift",
+      "family": "rail",
+      "last_pair_drift": 0.241902446242504,
+      "range": 0.007002149934078439,
+      "sign_reversal": false,
+      "status": "ambiguous"
+    },
+    {
+      "delta": [
+        -0.030368433067265,
+        0.009145634563021865,
+        -0.004717967967323267
+      ],
+      "edit": "suppress",
+      "family": "rail",
+      "last_pair_drift": 0.2282496095850209,
+      "range": 0.039514067630286864,
+      "sign_reversal": true,
+      "status": "ambiguous"
+    },
+    {
+      "delta": [
+        -0.051450382074849976,
+        -0.019446651901384393,
+        -0.010806526706925168
+      ],
+      "edit": "shift",
+      "family": "notch",
+      "last_pair_drift": 0.24925149343083736,
+      "range": 0.04064385536792481,
+      "sign_reversal": false,
+      "status": "ambiguous"
+    },
+    {
+      "delta": [
+        -0.09208671365745813,
+        -0.04222330429038146,
+        -0.03675311039205975
+      ],
+      "edit": "suppress",
+      "family": "notch",
+      "last_pair_drift": 0.24331449630412164,
+      "range": 0.05533360326539838,
+      "sign_reversal": false,
+      "status": "ambiguous"
+    }
+  ],
+  "levels_mm": [
+    3.0,
+    2.0,
+    1.5
+  ]
+}

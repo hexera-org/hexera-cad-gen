@@ -14,11 +14,15 @@ Read [the research plan](docs/research.md) and [the experience contract](docs/ex
 
 **V3:** [research, checks and limitations](docs/validation.md) · [paired construction experiment](data/equivalence-v3.json) · [mesh fidelity results](data/fidelity-v3.json). Each new meshed run reloads its MSH file, verifies the tetrahedral boundary and flags excessive disagreement with the STEP solid.
 
+**V4:** [scientific validity and replay](docs/scientific-validity.md) · [matched archive diagnostics](data/diagnostics-v4.json) · [clevis refinement](data/bore-v4.json) · [structural sensitivity](data/refinement-v4.json). All 54 CAD-positive configurations showed local conflicts at all three uniform sizes. This is diagnostic evidence, **not a training-ready success dataset**.
+
 After installing the dependencies below, run from the repository root:
 
 ```sh
 python -m forge.run artifacts/check briefs/*.json --workers 4 --mesh-mm 3
+# Exit 1 is expected here: V4 withholds qualification on local review.
 python -m forge.archive artifacts/check artifacts/check.zip
+python -m forge.diagnostics data/forge-v4-coarse.zip data/forge-v4-medium.zip data/forge-v4-fine.zip
 python -m forge.stress artifacts/stress --seed 85119 --workers 6 --clean 12 --limit 15
 python -m forge.equivalence artifacts/pairs --workers 4 --all-probes
 ```
