@@ -12,7 +12,7 @@ from designs import ACTIONS, DESIGNS, SIZES, construct, plan
 from elasticity import solve
 
 
-def grid(setup):
+def grid(setup, *, include_tags=False):
     size = setup["size"]
     for name, value in {
         "Mesh.MeshSizeMin": size,
@@ -57,6 +57,8 @@ def grid(setup):
         "p01_sicn": float(np.quantile(quality, 0.01)),
         "volume_mm3": float(volumes.sum()),
     }
+    if include_tags:
+        return facts, tags, points, cells, surface
     return facts, points, cells, surface
 
 

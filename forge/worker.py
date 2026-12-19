@@ -11,6 +11,7 @@ import gmsh
 from generate import grid
 
 from .inspect import import_step, inspect_step, shape_facts
+from .mesh import audit_file
 from .program import build
 
 
@@ -49,16 +50,21 @@ def measure(case, directory, mesh_size=None):
             stage, start = "mesh", perf_counter()
             # Never mesh a residual Boolean probe or the pre-export in-memory solid.
             import_step(path)
-            mesh, _, _, _ = grid(
+            mesh, tags, points, cells, surface = grid(
                 {
                     "size": mesh_size,
                     "algorithm3d": 1,
                     "threads": 1,
                     "seed": 1,
                     "order": 1,
-                }
+                },
+                include_tags=True,
             )
+            original = (tags, points, cells, surface)
             gmsh.write(str(directory / "part.msh"))
+            mesh["audit"] = audit_file(
+                directory / "part.msh", mesh, row["facts"], original
+            )
             row["mesh_sha256"] = sha256(
                 (directory / "part.msh").read_bytes()
             ).hexdigest()

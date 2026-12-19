@@ -73,6 +73,11 @@ def summarize(rows):
             and r.get("checks", {}).get(r["target"], {}).get("status") == "fail"
         ]
         errors = [r["id"] for r in group if r.get("error")]
+        reviews = [
+            r["id"]
+            for r in group
+            if r.get("mesh") and r["mesh"].get("audit", {}).get("status") == "review"
+        ]
         collisions = []
         if bound:
             seen = {}
@@ -107,12 +112,15 @@ def summarize(rows):
                 and any(r["kind"] == "probe" for r in positives)
                 and len(detected) == len(negatives)
                 and not errors
+                and not reviews
                 and not collisions
                 and all(r["status"] == "pass" for r in positives)
             ),
         }
         if bound:
             summary[family]["indistinguishable_probes"] = collisions
+            if any("audit" in (r.get("mesh") or {}) for r in group):
+                summary[family]["mesh_review"] = reviews
     return {
         "count": len(rows),
         "outcomes": dict(Counter(r["status"] for r in rows)),
@@ -147,7 +155,7 @@ def campaign(documents, root, workers=1, timeout=30.0, mesh_size=None):
     write(
         root / "manifest.json",
         {
-            "version": 2,
+            "version": 3,
             "documents": documents,
             "cases": cases,
             "mesh_size": mesh_size,

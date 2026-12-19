@@ -11,11 +11,12 @@ from zipfile import ZIP_DEFLATED, ZipFile
 
 from .cases import batch_identity, variants
 from .inspect import verdict
+from .mesh import CENTROID_LIMIT, VOLUME_LIMIT
 from .run import summarize
 from .strict import loads
 
 
-def check_evidence(case, row, mesh_size):
+def check_evidence(case, row, mesh_size, version=3):
     """Reject incomplete or conflicting labels even if a summary was regenerated."""
     error = row.get("error")
     if error:
@@ -75,12 +76,38 @@ def check_evidence(case, row, mesh_size):
             and 0 < m["min_sicn"] <= m["p01_sicn"] <= 1.000001
         ):
             raise ValueError("invalid mesh evidence")
+        if version >= 3:
+            check_mesh_audit(m, row["facts"])
+
+
+def check_mesh_audit(mesh, cad):
+    audit = mesh.get("audit")
+    if not audit or not isinstance(audit, dict):
+        raise ValueError("missing mesh audit")
+    delta = abs(audit["signed_volume_mm3"] / cad["volume_mm3"] - 1)
+    bounds = cad["bounds"]
+    center = math.dist(audit["centroid_mm"], cad["center_mm"]) / math.dist(
+        bounds[:3], bounds[3:]
+    )
+    status = "pass" if delta <= VOLUME_LIMIT and center <= CENTROID_LIMIT else "review"
+    if not (
+        audit["volume_limit"] == VOLUME_LIMIT
+        and audit["centroid_limit"] == CENTROID_LIMIT
+        and audit["shells"] == cad["shells"]
+        and audit["boundary_euler"] == cad["boundary_euler"]
+        and audit["boundary_triangles"] > 0
+        and audit["status"] == status
+        and math.isclose(audit["signed_volume_mm3"], mesh["volume_mm3"], rel_tol=1e-8)
+        and math.isclose(audit["relative_volume_error"], delta, abs_tol=1e-8)
+        and math.isclose(audit["centroid_error_diagonals"], center, abs_tol=1e-10)
+    ):
+        raise ValueError("inconsistent mesh audit")
 
 
 def archive(run, output):
     manifest = loads((run / "manifest.json").read_text())
-    if manifest.get("version") != 2:
-        raise ValueError("requires a v2 run with worker-recorded mesh hashes")
+    if manifest.get("version") not in (2, 3):
+        raise ValueError("requires a v2 or v3 run with worker-recorded mesh hashes")
     cases = [c for d in manifest["documents"] for c in variants(d)]
     rows = [loads(line) for line in (run / "rows.jsonl").read_text().splitlines()]
     if (
@@ -101,7 +128,7 @@ def archive(run, output):
         ):
             raise ValueError("row does not match planned intervention")
         name = row["id"]
-        check_evidence(case, row, manifest["mesh_size"])
+        check_evidence(case, row, manifest["mesh_size"], manifest["version"])
         actual_input = loads((run / name / "input.json").read_text())
         expected_input = {
             "case": {k: case[k] for k in ("steps", "spec", "values")},
