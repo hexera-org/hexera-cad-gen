@@ -49,7 +49,7 @@ def measure(case, directory, mesh_size=None):
             stage, start = "mesh", perf_counter()
             # Never mesh a residual Boolean probe or the pre-export in-memory solid.
             import_step(path)
-            row["mesh"], _, _, _ = grid(
+            mesh, _, _, _ = grid(
                 {
                     "size": mesh_size,
                     "algorithm3d": 1,
@@ -59,6 +59,10 @@ def measure(case, directory, mesh_size=None):
                 }
             )
             gmsh.write(str(directory / "part.msh"))
+            row["mesh_sha256"] = sha256(
+                (directory / "part.msh").read_bytes()
+            ).hexdigest()
+            row["mesh"] = mesh
     except Exception as exc:  # noqa: BLE001 - retain all native failures as evidence
         row["error"] = {"stage": stage, "reason": f"{type(exc).__name__}: {exc}"}
     row["seconds"][stage] = perf_counter() - start

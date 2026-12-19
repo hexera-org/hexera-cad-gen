@@ -12,6 +12,7 @@ from functools import partial
 from pathlib import Path
 
 from .cases import variants
+from .strict import loads
 
 
 def write(path, data):
@@ -40,8 +41,15 @@ def attempt(case, root, timeout, mesh_size=None):
                 stderr=subprocess.STDOUT,
                 env=env,
             )
-        row.update(json.loads((work / "result.json").read_text()))
-    except (subprocess.SubprocessError, OSError, json.JSONDecodeError) as exc:
+        result = loads((work / "result.json").read_text())
+        if (
+            not isinstance(result, dict)
+            or set(result) & set(row)
+            or result.get("status") not in ("pass", "fail", "unverified")
+        ):
+            raise ValueError("invalid worker result")
+        row.update(result)
+    except (subprocess.SubprocessError, OSError, ValueError) as exc:
         row.update(status="unverified", error={"stage": "worker", "reason": str(exc)})
     return row
 
@@ -55,7 +63,9 @@ def summarize(rows):
         detected = [
             r
             for r in negatives
-            if r.get("checks", {}).get(r["target"], {}).get("status") == "fail"
+            if r["status"] == "fail"
+            and not r.get("error")
+            and r.get("checks", {}).get(r["target"], {}).get("status") == "fail"
         ]
         errors = [r["id"] for r in group if r.get("error")]
         summary[family] = {
@@ -74,6 +84,10 @@ def summarize(rows):
             "errors": errors,
             "qualified": bool(
                 negatives
+                and sum(r["kind"] == "nominal" for r in positives) == 1
+                and len({r["id"] for r in group}) == len(group)
+                and len({r["child"] for r in group}) == len(group)
+                and len({(r["parent"], r["contract"]) for r in group}) == 1
                 and any(r["kind"] == "control" for r in positives)
                 and any(r["kind"] == "probe" for r in positives)
                 and len(detected) == len(negatives)
@@ -108,7 +122,7 @@ def campaign(documents, root, workers=1, timeout=30.0, mesh_size=None):
     write(
         root / "manifest.json",
         {
-            "version": 1,
+            "version": 2,
             "documents": documents,
             "cases": cases,
             "mesh_size": mesh_size,
@@ -135,7 +149,7 @@ def main():
     parser.add_argument("--mesh-mm", type=float)
     args = parser.parse_args()
     result = campaign(
-        [json.loads(f.read_text()) for f in args.designs],
+        [loads(f.read_text()) for f in args.designs],
         args.output,
         args.workers,
         args.timeout,

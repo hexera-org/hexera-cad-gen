@@ -91,19 +91,29 @@ def requirements(spec, params):
         raise ValueError("expected 1..64 regions")
     probes = {}
     for r in spec["regions"]:
-        if not isinstance(r, dict) or set(r) != {"id", "expect", "shape"}:
+        if not isinstance(r, dict) or set(r) - {"except"} != {"id", "expect", "shape"}:
             raise ValueError("region needs only id, expect and shape")
         name = identifier(r["id"])
         if name in probes or r["expect"] not in ("material", "void"):
             raise ValueError(f"invalid or duplicate region {name}")
-        probes[name] = (r["expect"], resolve(r["shape"], params))
+        exclusions = r.get("except", [])
+        if not isinstance(exclusions, list) or len(exclusions) > 16:
+            raise ValueError("expected at most 16 fixture exclusions")
+        probes[name] = (
+            r["expect"],
+            resolve(r["shape"], params),
+            [resolve(s, params) for s in exclusions],
+        )
     return bounds, probes
 
 
-def occupancy(body, shape):
+def occupancy(body, shape, exclusions=()):
     """Measure 3-D overlap; contact at a boundary has no volume."""
     occ = gmsh.model.occ
     fixture = primitive(shape)
+    if exclusions:
+        tools = [part for s in exclusions for part in primitive(s)]
+        fixture, _ = occ.cut(fixture, tools)
     capacity = volume(fixture)
     if not capacity > 1e-9:
         raise ValueError("empty fixture")
@@ -199,13 +209,13 @@ def inspect_step(path, spec, params, before=None):
         else:
             check(name, measured == count)
             checks[name].update(expected=count, actual=measured)
-    for name, (want, shape) in probes.items():
+    for name, (want, shape, exclusions) in probes.items():
         key = "region:" + name
         if structure != "pass":
             checks[key] = {"status": "unverified", "reason": "structural prerequisite"}
             continue
         try:
-            ratio = occupancy(gmsh.model.getEntities(3)[0], shape)
+            ratio = occupancy(gmsh.model.getEntities(3)[0], shape, exclusions)
         except Exception as exc:  # noqa: BLE001 - an OCC failure is not an empty region
             checks[key] = {"status": "unverified", "reason": str(exc)}
             continue

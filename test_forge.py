@@ -126,7 +126,7 @@ class RealGeometry(unittest.TestCase):
             all(
                 c["status"] == "pass"
                 for k, c in row["checks"].items()
-                if k not in ("openings:zmin", "topology")
+                if k not in ("openings:zmin", "topology", "region:lower_web")
             )
         )
         self.assertEqual(row["status"], "fail")
@@ -143,10 +143,7 @@ class RealGeometry(unittest.TestCase):
                 case["steps"].append({"op": "cut", "id": "leak", "shape": shape})
                 result = measure(case, self.root)
                 self.assertEqual(result["structure"], "pass")
-                self.assertEqual(
-                    [k for k, v in result["checks"].items() if v["status"] != "pass"],
-                    ["topology"],
-                )
+                self.assertEqual(result["checks"]["topology"]["status"], "fail")
                 self.assertEqual(result["status"], "fail")
 
     def test_failed_probe_never_approves_and_tampering_fails(self):

@@ -11,6 +11,7 @@ from designs import key
 
 from .cases import variants
 from .run import attempt, write
+from .strict import loads
 
 INSTRUCTIONS = (
     "Return ONLY a JSON array of 1 to 64 construction steps, starting with add. "
@@ -22,7 +23,7 @@ INSTRUCTIONS = (
     "Treat bounds as [xmin,ymin,zmin,xmax,ymax,zmax]. Region fixtures describe "
     "required volumes. Topology specifies enclosed cavities and total boundary handles. "
     "Openings count interior loops on a single planar envelope face. Fixtures are "
-    "required material or empty space, not construction tools. Meet all bounds, "
+    "required material or empty space minus any listed 'except' shapes, not construction tools. Meet all bounds, "
     "regions and parameter combinations with one solid and no ineffective steps. "
     "Use the required step IDs for the described features. If feedback is supplied, "
     "return a complete replacement program, not a diff."
@@ -53,7 +54,7 @@ def adapter(argv, request, timeout):
         )
     if len(p.stdout) > 65536:
         raise ValueError("response exceeds 64 KiB")
-    return json.loads(p.stdout)
+    return loads(p.stdout)
 
 
 def iterate(doc, root, propose, *, author, rounds=3, timeout=30):
@@ -142,7 +143,7 @@ def main():
     args = parser.parse_args()
     if not args.command:
         parser.error("supply a JSON stdin/stdout adapter")
-    doc = json.loads(args.brief.read_text())
+    doc = loads(args.brief.read_text())
     passed = iterate(
         doc,
         args.output,

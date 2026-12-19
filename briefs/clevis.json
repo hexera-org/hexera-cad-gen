@@ -1,8 +1,12 @@
 {
   "family":"clevis", "source":"Original AI design, OpenAI assistant, forge 1",
-  "brief":"Forked hinge end with 12 mm inner gap and coaxial 8 mm pin seats along Y at x=30,z=10. An added rib on the back face is allowed; maintain the fork opening and both pin seats. Millimetres.",
+  "brief":"Forked hinge end with 12 mm inner gap and coaxial 8 mm pin seats along Y at x=30,z=10. Preserve the upper and lower longitudinal rails of both arms and both pin seats. An added rib on the back face is allowed. Millimetres.",
   "parameters":{"rib_w":[5,3,4,6],"rib_h":[7,5,6,8]},
   "spec":{"bounds":[0,0,0,40,24,20],"topology":{"cavities":0,"handles":2},"regions":[
+    {"id":"left_bottom","expect":"material","shape":["box",11.5,0.1,0.1,28.4,5.8,2.8]},
+    {"id":"left_top","expect":"material","shape":["box",11.5,0.1,17.1,28.4,5.8,2.8]},
+    {"id":"right_bottom","expect":"material","shape":["box",11.5,18.1,0.1,28.4,5.8,2.8]},
+    {"id":"right_top","expect":"material","shape":["box",11.5,18.1,17.1,28.4,5.8,2.8]},
     {"id":"pin","expect":"void","shape":["y",30,-1,10,26,3.98]},
     {"id":"left_seat","expect":"material","shape":["ring_y",30,0.05,10,5.9,4.02,7]},
     {"id":"right_seat","expect":"material","shape":["ring_y",30,18.05,10,5.9,4.02,7]},
