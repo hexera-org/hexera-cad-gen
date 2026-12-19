@@ -8,6 +8,8 @@ Read [the research plan](docs/research.md) and [the experience contract](docs/ex
 
 ## Forge: qualify a CAD generator before scaling it
 
+**V5:** [generation, verification and graph export](docs/studio.md) · [four new families](studio) · [diagnostics](data/diagnostics-v5.json) · [132 transitions](data/transitions-v5) · [adaptive search](data/exploration-v5.json). Start with the V5 guide to replay the separate roles without inference credentials.
+
 [Protocol and results](docs/forge.md) · [Example designs](briefs) · [Measured comparison](data/forge-v1-summary.json) · [STEP, meshes and evidence](data/forge-v1.zip)
 
 **Audit revision:** [v2 campaign](data/forge-v2-summary.json) · [seeded stress report](data/forge-stress.json). The v1 ZIP is a historical snapshot, not the output of the revised briefs. Rebuild the new evidence locally with the commands below.

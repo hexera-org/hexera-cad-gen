@@ -1,0 +1,32 @@
+{
+  "attempts": 68,
+  "clean_streak": 4,
+  "controls": 24,
+  "findings": [],
+  "limit": 6,
+  "passed": true,
+  "required_clean": 4,
+  "rounds": [
+    {
+      "count": 17,
+      "findings": 0,
+      "seed": 812075
+    },
+    {
+      "count": 17,
+      "findings": 0,
+      "seed": 812076
+    },
+    {
+      "count": 17,
+      "findings": 0,
+      "seed": 812077
+    },
+    {
+      "count": 17,
+      "findings": 0,
+      "seed": 812078
+    }
+  ],
+  "start_seed": 812075
+}
