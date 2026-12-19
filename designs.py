@@ -4,11 +4,11 @@ All parts preserve their two planar x-end interfaces and have a discretionary
 through relief near y=0. Fixed features are not candidates for suppression.
 """
 
-import json
 from dataclasses import asdict, dataclass
-from hashlib import sha256
 
 import gmsh
+
+from forge.strict import key
 
 SOURCE = "AI-authored from scratch: OpenAI assistant, constructive batch 1"
 ACTIONS = ("keep", "shift", "suppress")
@@ -41,12 +41,6 @@ DESIGNS = (
         "notch", "Cable-clearance cantilever", 46, 16, 5, 29, 2.3, 0.3, 2.8, (0, 16, -8)
     ),
 )
-
-
-def key(value):
-    return sha256(
-        json.dumps(value, sort_keys=True, allow_nan=False).encode()
-    ).hexdigest()
 
 
 def plan(d, action, size):

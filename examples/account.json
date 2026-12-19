@@ -1,0 +1,8 @@
+{
+  "calls": 8,
+  "tokens": 30000,
+  "micro_usd": 50000,
+  "input_rate": 1,
+  "output_rate": 2,
+  "max_output": 8192
+}

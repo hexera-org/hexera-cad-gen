@@ -3,13 +3,12 @@
 import fcntl
 import json
 import os
+import secrets
 import tempfile
 from contextlib import contextmanager
 from copy import deepcopy
 
-from designs import key
-
-from .strict import loads
+from .strict import key, loads
 
 
 class Halt(RuntimeError):
@@ -34,6 +33,14 @@ def checkpoint(path, state):
     durable(path, {**state, "checksum": key(state)})
 
 
+def restore(path):
+    state = loads(path.read_bytes())
+    checksum = state.pop("checksum", None)
+    if checksum != key(state):
+        raise Halt("damaged accounting checkpoint")
+    return state
+
+
 def validate(limits):
     if (
         not isinstance(limits, dict)
@@ -45,6 +52,33 @@ def validate(limits):
         raise ValueError(
             "expected positive integer offline caps and micro-USD rates, max_output <= 65536"
         )
+
+
+def totals(entries):
+    return {
+        "calls": len(entries),
+        "tokens": sum(c["input"] + c["output"] for c in entries),
+        "micro_usd": sum(c["micro_usd"] for c in entries),
+        "unknown": sum(c["state"] != "settled" for c in entries),
+    }
+
+
+def reserve(entries, limits, incoming):
+    maximum = limits["max_output"]
+    cost = incoming * limits["input_rate"] + maximum * limits["output_rate"]
+    usage = totals(entries)
+    if (
+        usage["calls"] + 1 > limits["calls"]
+        or usage["tokens"] + incoming + maximum > limits["tokens"]
+        or usage["micro_usd"] + cost > limits["micro_usd"]
+    ):
+        raise Halt("insufficient budget for worst-case call")
+    return {
+        "state": "reserved",
+        "input": incoming,
+        "output": maximum,
+        "micro_usd": cost,
+    }
 
 
 @contextmanager
@@ -60,15 +94,13 @@ def session(root, plan, *, resume=False, retry_unknown=False):
                 path,
                 {
                     "plan": key(plan),
+                    "run_id": secrets.token_hex(16),
                     "limits": plan["limits"],
                     "calls": [],
                     "result": None,
                 },
             )
-        state = loads(path.read_bytes())
-        checksum = state.pop("checksum", None)
-        if checksum != key(state):
-            raise Halt("damaged accounting checkpoint")
+        state = restore(path)
         if state["plan"] != key(plan) or state["limits"] != plan["limits"]:
             raise Halt("changed plan or budget")
         yield Ledger(path, state, retry_unknown)
@@ -82,13 +114,7 @@ class Ledger:
         self.position = 0
 
     def usage(self):
-        entries = self.state["calls"]
-        return {
-            "calls": len(entries),
-            "tokens": sum(c["input"] + c["output"] for c in entries),
-            "micro_usd": sum(c["micro_usd"] for c in entries),
-            "unknown": sum(c["state"] != "settled" for c in entries),
-        }
+        return totals(self.state["calls"])
 
     def dispatch(self, role, send, request):
         limits = self.state["limits"]
@@ -109,22 +135,11 @@ class Ledger:
         # Offline meter only: count serialized bytes as synthetic token units.
         incoming = len(json.dumps(request, allow_nan=False).encode())
         maximum = limits["max_output"]
-        cost = incoming * limits["input_rate"] + maximum * limits["output_rate"]
-        usage = self.usage()
-        if (
-            usage["calls"] + 1 > limits["calls"]
-            or usage["tokens"] + incoming + maximum > limits["tokens"]
-            or usage["micro_usd"] + cost > limits["micro_usd"]
-        ):
-            raise Halt("insufficient budget for worst-case call")
         entry = {
+            **reserve(calls, limits, incoming),
             "position": self.position,
             "role": role,
             "request": identity,
-            "state": "reserved",
-            "input": incoming,
-            "output": maximum,
-            "micro_usd": cost,
         }
         calls.append(entry)
         checkpoint(self.path, self.state)
@@ -141,8 +156,8 @@ class Ledger:
                 + used * limits["output_rate"],
             )
             checkpoint(self.path, self.state)
-        except Exception as exc:
-            raise Halt("unsettled adapter call; check ledger") from exc
+        except Exception:  # noqa: BLE001 - suppress provider exception details
+            raise Halt("unsettled adapter call; check ledger") from None
         return reply
 
     def finish(self, result):

@@ -3,3 +3,6 @@ __pycache__/
 .pytest_cache/
 .ruff_cache/
 artifacts/
+simulator.key
+**/account/provider/
+**/account/book.json

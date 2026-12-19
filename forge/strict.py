@@ -2,6 +2,13 @@
 
 import json
 import math
+from hashlib import sha256
+
+
+def key(value):
+    return sha256(
+        json.dumps(value, sort_keys=True, allow_nan=False).encode()
+    ).hexdigest()
 
 
 def _unique(pairs):
