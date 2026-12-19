@@ -11,7 +11,9 @@ from zipfile import ZIP_DEFLATED, ZipFile
 
 from .cases import batch_identity, variants
 from .inspect import geometry_checks, region_passes, verdict
+from .local import validate_screen
 from .mesh import CENTROID_LIMIT, VOLUME_LIMIT
+from .policy import eligibility, experiment, selection
 from .run import summarize
 from .strict import loads
 
@@ -84,10 +86,67 @@ def _reconcile(case, row):
             raise ValueError("measurement contradicts fixture verdict")
 
 
-def check_evidence(case, row, mesh_size, version=3):
-    """Reject incomplete or conflicting labels even if a summary was regenerated."""
+def _stage_v4(row, size, research):
+    outcome = row["mesh_outcome"]
     error = row.get("error")
-    if error:
+    if row["experiment"] != experiment(size, research) or row[
+        "eligibility"
+    ] != eligibility(row):
+        raise ValueError("inconsistent experiment or eligibility")
+    if outcome in ("worker_error", "unverified_cad") and error:
+        if (
+            error.get("stage")
+            not in (("worker",) if outcome == "worker_error" else ("build", "validate"))
+            or not error.get("reason")
+            or row["status"] != "unverified"
+            or row.get("checks")
+            or row.get("mesh")
+            or row.get("mesh_sha256")
+        ):
+            raise ValueError("unexpected evidence for incomplete CAD")
+        return False
+    chosen = selection(row, size, research)
+    failures = {
+        "interrupted": ("worker", "mesh"),
+        "generation_error": ("mesh",),
+        "export_error": ("mesh",),
+        "audit_error": ("mesh_audit",),
+    }
+    if chosen != "attempt":
+        if outcome != chosen or error:
+            raise ValueError("inconsistent skip reason")
+    elif outcome == "measured":
+        if error:
+            raise ValueError("unexpected error on measured mesh")
+    elif (
+        not error
+        or error.get("stage") not in failures.get(outcome, ())
+        or not error.get("reason")
+    ):
+        raise ValueError("inconsistent mesh outcome")
+    return True
+
+
+def check_evidence(case, row, mesh_size, version=3, research=False):
+    """Reject incomplete or conflicting labels even if a summary was regenerated."""
+    try:
+        _check_evidence(case, row, mesh_size, version, research)
+    except (
+        TypeError,
+        KeyError,
+        AttributeError,
+        ZeroDivisionError,
+        OverflowError,
+    ) as exc:
+        raise ValueError(f"malformed measurement evidence: {exc}") from exc
+
+
+def _check_evidence(case, row, mesh_size, version, research):
+    error = row.get("error")
+    if version >= 4:
+        if not _stage_v4(row, mesh_size, research):
+            return
+    elif error:
         stage = error["stage"]
         if (
             stage not in ("worker", "build", "validate", "mesh")
@@ -133,6 +192,8 @@ def check_evidence(case, row, mesh_size, version=3):
     if version >= 3:
         _reconcile(case, row)
     expected_mesh = mesh_size is not None and row["status"] == "pass" and not error
+    if version >= 4:
+        expected_mesh = row["mesh_outcome"] in ("measured", "audit_error")
     if expected_mesh != bool(row.get("mesh")) or expected_mesh != bool(
         row.get("mesh_sha256")
     ):
@@ -149,8 +210,14 @@ def check_evidence(case, row, mesh_size, version=3):
             and 0 < m["min_sicn"] <= m["p01_sicn"] <= 1.000001
         ):
             raise ValueError("invalid mesh evidence")
+        if version >= 4 and row["mesh_outcome"] == "audit_error":
+            if "audit" in m:
+                raise ValueError("unexpected audit on failed mesh check")
+            return
         if version >= 3:
             check_mesh_audit(m, row["facts"])
+        if version >= 4:
+            validate_screen(m["audit"].get("local", {}), case, m)
 
 
 def check_mesh_audit(mesh, cad):
@@ -179,8 +246,11 @@ def check_mesh_audit(mesh, cad):
 
 def archive(run, output):
     manifest = loads((run / "manifest.json").read_text())
-    if manifest.get("version") not in (2, 3):
-        raise ValueError("requires a v2 or v3 run with worker-recorded mesh hashes")
+    if manifest.get("version") not in (2, 3, 4):
+        raise ValueError("requires a v2, v3 or v4 run with worker-recorded mesh hashes")
+    research = manifest.get("research", False)
+    if type(research) is not bool or (research and manifest["mesh_size"] is None):
+        raise ValueError("invalid research mode")
     cases = [c for d in manifest["documents"] for c in variants(d)]
     rows = [loads(line) for line in (run / "rows.jsonl").read_text().splitlines()]
     if (
@@ -201,14 +271,27 @@ def archive(run, output):
         ):
             raise ValueError("row does not match planned intervention")
         name = row["id"]
-        check_evidence(case, row, manifest["mesh_size"], manifest["version"])
         actual_input = loads((run / name / "input.json").read_text())
         expected_input = {
             "case": {k: case[k] for k in ("steps", "spec", "values")},
             "mesh_size": manifest["mesh_size"],
         }
+        if manifest["version"] == 4:
+            expected_input["research"] = research
         if actual_input != expected_input:
             raise ValueError("worker input mismatch")
+        check_evidence(case, row, manifest["mesh_size"], manifest["version"], research)
+        if (
+            row.get("mesh_outcome") == "interrupted"
+            and row["error"]["stage"] == "worker"
+        ):
+            checkpoint = loads((run / name / "cad.json").read_text())
+            if checkpoint != {
+                k: v
+                for k, v in row.items()
+                if k not in case and k not in ("batch", "error", "eligibility")
+            }:
+                raise ValueError("worker checkpoint mismatch")
         if (row.get("error") or {}).get("stage") != "worker":
             observed = loads((run / name / "result.json").read_text())
             if observed != {

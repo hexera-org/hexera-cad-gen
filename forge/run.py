@@ -2,7 +2,6 @@
 
 import argparse
 import json
-import math
 import os
 import subprocess
 import sys
@@ -12,6 +11,7 @@ from functools import partial
 from pathlib import Path
 
 from .cases import batch_identity, measurement_key, variants
+from .policy import eligibility, experiment, over_budget
 from .strict import loads
 
 
@@ -19,12 +19,15 @@ def write(path, data):
     path.write_text(json.dumps(data, indent=2, allow_nan=False, sort_keys=True) + "\n")
 
 
-def attempt(case, root, timeout, mesh_size=None):
+def attempt(case, root, timeout, mesh_size=None, research=False):
     work = root / case["id"]
     work.mkdir()
     # The kernel never receives the mutation label, intended failed check or brief.
     payload = {k: case[k] for k in ("steps", "spec", "values")}
-    write(work / "input.json", {"case": payload, "mesh_size": mesh_size})
+    write(
+        work / "input.json",
+        {"case": payload, "mesh_size": mesh_size, "research": research},
+    )
     env = {**os.environ, "OPENBLAS_NUM_THREADS": "1", "OMP_NUM_THREADS": "1"}
     row = {
         k: case[k]
@@ -50,7 +53,20 @@ def attempt(case, root, timeout, mesh_size=None):
             raise ValueError("invalid worker result")
         row.update(result)
     except (subprocess.SubprocessError, OSError, ValueError) as exc:
-        row.update(status="unverified", error={"stage": "worker", "reason": str(exc)})
+        row.update(
+            status="unverified",
+            mesh_outcome="worker_error",
+            experiment=experiment(mesh_size, research),
+        )
+        checkpoint = work / "cad.json"
+        if checkpoint.exists():
+            row.update(loads(checkpoint.read_text()))
+        row["error"] = {
+            "stage": "worker",
+            "reason": str(exc),
+            "timeout": isinstance(exc, subprocess.TimeoutExpired),
+        }
+        row["eligibility"] = eligibility(row)
     return row
 
 
@@ -69,14 +85,23 @@ def summarize(rows):
             r
             for r in negatives
             if r["status"] == "fail"
-            and not r.get("error")
+            and (
+                not r.get("error")
+                or r.get("mesh_outcome")
+                in ("generation_error", "export_error", "audit_error", "interrupted")
+            )
             and r.get("checks", {}).get(r["target"], {}).get("status") == "fail"
         ]
         errors = [r["id"] for r in group if r.get("error")]
         reviews = [
             r["id"]
             for r in group
-            if r.get("mesh") and r["mesh"].get("audit", {}).get("status") == "review"
+            if r.get("eligibility") == "review"
+            or (
+                "eligibility" not in r
+                and r.get("mesh")
+                and r["mesh"].get("audit", {}).get("status") == "review"
+            )
         ]
         collisions = []
         if bound:
@@ -111,7 +136,12 @@ def summarize(rows):
                 and any(r["kind"] == "control" for r in positives)
                 and any(r["kind"] == "probe" for r in positives)
                 and len(detected) == len(negatives)
-                and not errors
+                and not any(
+                    r.get("error")
+                    and r.get("mesh_outcome") not in ("generation_error", "audit_error")
+                    for r in group
+                )
+                and not any(r.get("eligibility") == "unverified" for r in positives)
                 and not reviews
                 and not collisions
                 and all(r["status"] == "pass" for r in positives)
@@ -119,6 +149,13 @@ def summarize(rows):
         }
         if bound:
             summary[family]["indistinguishable_probes"] = collisions
+            if all("mesh_outcome" in r for r in group):
+                summary[family]["mesh_outcomes"] = dict(
+                    Counter(r["mesh_outcome"] for r in group)
+                )
+                summary[family]["eligibility"] = dict(
+                    Counter(r["eligibility"] for r in group)
+                )
             if any("audit" in (r.get("mesh") or {}) for r in group):
                 summary[family]["mesh_review"] = reviews
     return {
@@ -128,7 +165,9 @@ def summarize(rows):
     }
 
 
-def campaign(documents, root, workers=1, timeout=30.0, mesh_size=None):
+def campaign(documents, root, workers=1, timeout=30.0, mesh_size=None, research=False):
+    if type(research) is not bool or (research and mesh_size is None):
+        raise ValueError("research mode requires a mesh size")
     if (
         type(workers) is not int
         or not 1 <= workers <= 16
@@ -146,16 +185,14 @@ def campaign(documents, root, workers=1, timeout=30.0, mesh_size=None):
     if mesh_size is not None:
         for case in cases:
             b = case["spec"]["bounds"]
-            if (
-                math.prod(max(1, (b[i + 3] - b[i]) / mesh_size) for i in range(3))
-                > 100000
-            ):
+            if over_budget(b, mesh_size):
                 raise ValueError("requested mesh exceeds pilot envelope budget")
     root.mkdir(parents=True, exist_ok=False)
     write(
         root / "manifest.json",
         {
-            "version": 3,
+            "version": 4,
+            "research": research,
             "documents": documents,
             "cases": cases,
             "mesh_size": mesh_size,
@@ -164,7 +201,9 @@ def campaign(documents, root, workers=1, timeout=30.0, mesh_size=None):
     )
     results = []
     identity = batch_identity(cases)
-    run = partial(attempt, root=root, timeout=timeout, mesh_size=mesh_size)
+    run = partial(
+        attempt, root=root, timeout=timeout, mesh_size=mesh_size, research=research
+    )
     with (root / "rows.jsonl").open("x") as file, ThreadPoolExecutor(workers) as pool:
         for row in pool.map(run, cases):
             row["batch"] = identity
@@ -182,6 +221,11 @@ def main():
     parser.add_argument("--workers", type=int, default=1)
     parser.add_argument("--timeout", type=float, default=30.0)
     parser.add_argument("--mesh-mm", type=float)
+    parser.add_argument(
+        "--research",
+        action="store_true",
+        help="attempt structurally measurable CAD rejects as experiments only",
+    )
     args = parser.parse_args()
     result = campaign(
         [loads(f.read_text()) for f in args.designs],
@@ -189,6 +233,7 @@ def main():
         args.workers,
         args.timeout,
         args.mesh_mm,
+        args.research,
     )
     print(json.dumps(result, indent=2))
     return int(not all(r["qualified"] for r in result["families"].values()))

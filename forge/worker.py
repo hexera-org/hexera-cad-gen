@@ -12,10 +12,11 @@ from generate import grid
 
 from .inspect import import_step, inspect_step, shape_facts
 from .mesh import audit_file
+from .policy import eligibility, experiment, selection
 from .program import build
 
 
-def measure(case, directory, mesh_size=None):
+def measure(case, directory, mesh_size=None, research=False):
     path = directory / "part.step"
     row = {
         "status": "unverified",
@@ -23,6 +24,8 @@ def measure(case, directory, mesh_size=None):
         "seconds": {},
         "mesh": None,
         "gmsh": gmsh.__version__,
+        "experiment": experiment(mesh_size, research),
+        "mesh_outcome": "unverified_cad",
     }
     stage = "build"
     start = perf_counter()
@@ -45,33 +48,46 @@ def measure(case, directory, mesh_size=None):
         }
         if ineffective:
             row["status"] = "fail"
-        if mesh_size and row["status"] == "pass":
+        row["mesh_outcome"] = selection(row, mesh_size, research)
+        if row["mesh_outcome"] == "attempt":
             row["seconds"][stage] = perf_counter() - start
             stage, start = "mesh", perf_counter()
+            # Preserve CAD evidence if the native mesh process exits or times out.
+            row["mesh_outcome"] = "interrupted"
+            temp = directory / "cad.tmp"
+            temp.write_text(json.dumps(row, allow_nan=False))
+            temp.replace(directory / "cad.json")
             # Never mesh a residual Boolean probe or the pre-export in-memory solid.
             import_step(path)
+            row["mesh_outcome"] = "generation_error"
             mesh, tags, points, cells, surface = grid(
                 {
                     "size": mesh_size,
-                    "algorithm3d": 1,
-                    "threads": 1,
-                    "seed": 1,
-                    "order": 1,
+                    **{
+                        k: row["experiment"][k]
+                        for k in ("algorithm3d", "threads", "seed", "order")
+                    },
                 },
                 include_tags=True,
             )
             original = (tags, points, cells, surface)
+            row["mesh_outcome"] = "export_error"
             gmsh.write(str(directory / "part.msh"))
-            mesh["audit"] = audit_file(
-                directory / "part.msh", mesh, row["facts"], original
-            )
             row["mesh_sha256"] = sha256(
                 (directory / "part.msh").read_bytes()
             ).hexdigest()
+            row["seconds"][stage] = perf_counter() - start
+            stage, start = "mesh_audit", perf_counter()
+            row["mesh_outcome"] = "audit_error"
             row["mesh"] = mesh
+            mesh["audit"] = audit_file(
+                directory / "part.msh", mesh, row["facts"], original, case=case
+            )
+            row["mesh_outcome"] = "measured"
     except Exception as exc:  # noqa: BLE001 - retain all native failures as evidence
         row["error"] = {"stage": stage, "reason": f"{type(exc).__name__}: {exc}"}
     row["seconds"][stage] = perf_counter() - start
+    row["eligibility"] = eligibility(row)
     return row
 
 
@@ -81,7 +97,9 @@ if __name__ == "__main__":
     gmsh.initialize([], readConfigFiles=False)
     try:
         gmsh.option.setNumber("General.Terminal", 0)
-        result = measure(payload["case"], work, payload["mesh_size"])
+        result = measure(
+            payload["case"], work, payload["mesh_size"], payload["research"]
+        )
     finally:
         gmsh.finalize()
     (work / "result.json").write_text(json.dumps(result, allow_nan=False))
