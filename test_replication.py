@@ -26,7 +26,7 @@ from test_studio import studio
 
 class Replication(unittest.TestCase):
     def test_placement_evidence_and_recovery(self):
-        root = Path(__file__).parent / "data/v9/placements"
+        root = Path(__file__).parent / "data/v10/placements"
         report = loads((root / "report.json").read_bytes())
         panels = list(map(loads, (root / "panels.jsonl").read_bytes().splitlines()))
         plan = loads((root / "plan.json").read_bytes())

@@ -69,11 +69,11 @@ class Ranking(unittest.TestCase):
             "elements": None,
         }
         labels = [error, {**ok, "cad": "fail"}, ok]
-        result = grade([0, 1, 2], labels)
+        result = grade([0, 1, 2], labels, legacy=True)
         self.assertEqual(result["first"], 3)
         self.assertFalse(result["success"])
         self.assertIsNone(result["excess_elements"])
-        self.assertEqual(grade([0, 1], labels[:2])["attempts"], 2)
+        self.assertEqual(grade([0, 1], labels[:2], legacy=True)["attempts"], 2)
         with self.assertRaises(ValueError):
             grade([2], labels)
         with self.assertRaises(ValueError):
@@ -93,7 +93,11 @@ class Ranking(unittest.TestCase):
                 )
         current = {
             **ok,
-            "measurements": {},
+            "measurements": {
+                "regions": [{"fixture_mm3": 1, "violation_mm3": 0}],
+                "relative_volume_error": 0.001,
+                "centroid_error_diagonals": 0.001,
+            },
             "containment": "pass",
             "eligibility": "screened",
         }
@@ -107,6 +111,33 @@ class Ranking(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "replication"):
                 target({**current, "replication": replication})
         self.assertTrue(target({**current, "replication": "replicated_screen"})[0])
+        good = {**current, "replication": "replicated_screen"}
+        for k, v in [
+            ("violation_mm3", 0.01),
+            ("fixture_mm3", False),
+            ("sample_depth_mm", 0.5),
+            ("radial_intrusion_mm", 0.01),
+            ("boundary_triangle", 0),
+        ]:
+            corrupted = deepcopy(good)
+            corrupted["measurements"]["regions"][0][k] = v
+            with self.assertRaises(ValueError):
+                target(corrupted)
+        for drop in ("measurements", "replication", "containment", "eligibility"):
+            with self.assertRaises(ValueError):
+                target({k: v for k, v in good.items() if k != drop})
+        for bad in (
+            ok,
+            {**good, "eligibility": "review", "replication": "review"},
+            {**good, "local": "review"},
+            {**good, "cad": "fail"},
+        ):
+            with self.assertRaises(ValueError):
+                target(bad)
+        with self.assertRaises(ValueError):
+            target(good, legacy=True)
+        with self.assertRaisesRegex(ValueError, "historical cohort"):
+            evaluate(self.rows[:-1], self.protocol)
 
     def test_disallow_bad_cohort_or_invalid_actions(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -124,13 +155,18 @@ class Ranking(unittest.TestCase):
         _, train, test = next(split(self.rows, self.protocol))
         public = [x for x, _, _ in test]
         poisoned = [
-            {**x, "child": y, "family": r["family"], "label": not target(y)[0]}
+            {
+                **x,
+                "child": y,
+                "family": r["family"],
+                "label": not target(y, legacy=True)[0],
+            }
             for x, y, r in test
         ]
         for name in self.protocol["features"]:
             self.assertEqual(
-                predict(train, public, name, 10).tolist(),
-                predict(train, poisoned, name, 10).tolist(),
+                predict(train, public, name, 10, legacy=True).tolist(),
+                predict(train, poisoned, name, 10, legacy=True).tolist(),
             )
         x = public[0]
         self.assertEqual(

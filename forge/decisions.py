@@ -5,11 +5,11 @@ import json
 import math
 from collections import Counter, defaultdict
 from pathlib import Path
-from zipfile import ZipFile
 
 from designs import key
 
-from .diagnostics import analyze, read_run
+from .diagnostics import analyze, verified_snapshot
+from .replication import matched_decision, published_panels
 from .strict import loads
 from .transitions import pre_edit
 
@@ -84,14 +84,20 @@ def stump(train):
 
 
 def score(paths):
-    runs = [read_run(p) for p in paths]
+    runs = []
+    manifests = []
+    for path in paths:
+        with verified_snapshot(path) as (z, rows):
+            manifests.append(loads(z.read("manifest.json")))
+            runs.append(rows)
+    if len({m["version"] for m in manifests}) != 1:
+        raise ValueError("cannot combine different measurement schemas")
+    panels = published_panels() if manifests and manifests[0]["version"] >= 6 else None
     audit = analyze(runs)
     buckets = defaultdict(list)
     failures = Counter()
     local = []
-    for path, run in zip(paths, runs, strict=True):
-        with ZipFile(path) as z:
-            manifest = loads(z.read("manifest.json"))
+    for manifest, run in zip(manifests, runs, strict=True):
         parents = {c["family"]: c for c in manifest["cases"] if c["kind"] == "nominal"}
         specs = {d["family"]: d["spec"] for d in manifest["documents"]}
         for case, row in zip(manifest["cases"], run, strict=True):
@@ -111,7 +117,11 @@ def score(paths):
                 "family": family,
                 "features": f,
                 "tie": key(x["edits"]),
-                "feasible": row["eligibility"] == "screened",
+                "feasible": row["eligibility"] == "screened"
+                and (
+                    panels is None
+                    or matched_decision(panels, case, row) == "replicated_screen"
+                ),
                 "elements": (row.get("mesh") or {}).get("elements"),
             }
             buckets[family, f["size"]].append(record)

@@ -1,0 +1,70 @@
+{
+  "arms": [
+    [
+      "baseline",
+      1
+    ],
+    [
+      "translate_x100",
+      1
+    ],
+    [
+      "rotate_z90",
+      1
+    ],
+    [
+      "seed_73",
+      73
+    ]
+  ],
+  "gmsh": "4.15.2",
+  "population": "7a329fc461037cf7f7c29b5980ab738268251c7a7f0142389879fba33cf853bd",
+  "sizes_mm": [
+    3.0,
+    6.0,
+    15.0
+  ],
+  "source": {
+    "__init__.py": "16843f23856ad4ad10c198c4c7d29d267022e09a72eb4eeace9dd0e3b3b42085",
+    "adversary.py": "4033de56a9b7452948d746886ac9d11691217ea5043a9a89b1e2dba4fb19ef80",
+    "archive.py": "e4a12195030d931aaec98bdb8979cb6a7f7d68affd2a27316d8ae309f2302a24",
+    "author.py": "805e61bd3241707d7a87a4e712f856713e83a7e13b6ed23f8a398e14e4466093",
+    "bore_study.py": "4a0cd4b7f14ed2fdd42ae3d498bd5b468b54b62a3235f2fbcd286caef59a7608",
+    "broker.py": "8b0bc59f1d7c2029cafe9ae8dfb86dd539d60a09d4c4d8477a2397bbe1aa1c60",
+    "cases.py": "dd2777f9c3ab860874daaee592b7c2128153d4b41c539e89f725093296b0c3e5",
+    "containment.py": "daa58d1733f8e301b6fdf2cb08948816087f882e30fc2a8e3d472b29e338773a",
+    "crosscheck.py": "17881cfdb7c6e4b82176e5f094f90fab8bbd3c7d107c829da2ddeb18cbb8fa8e",
+    "decisions.py": "2d03e475855b02bced9d46dd965cc8ed5ac5d6bf6aeedd2948ac63fba59fc448",
+    "diagnostics.py": "46485e93fbf8977b7444e138837bcfe609037b8e30ed8442eb205c8329e31053",
+    "equivalence.py": "dae79e0abaf9acef6371837d9a24f01d104b9ef9770d3f7676d741f5ee216806",
+    "explore.py": "a2626cca8e61519aaec3e98de747b0e972f9df46e4afd6d443a87ff003b3309c",
+    "generate.py": "bb5c31336cff1bfa806a01571e1878ecc4db3b8e14dfcba9707b16890eda91ef",
+    "graph.py": "fcff2ef6ebe0e36845029506eb3f0a0c2418d3cf14eb6f19f75bba24c832af52",
+    "inspect.py": "a9a09a945e1b8afa96d2455c7cc3136000e0f6f5d7ac616c32f79c95153887fa",
+    "invariants.py": "1cb63cdbb378d1b6a2a34dd98076f83502815222a62ce148d916c9a519310517",
+    "isolation.py": "976d18e0916b25cbbe57f7bdbdf62c61ddc3a91031989065693b3c26300b90da",
+    "ledger.py": "e5de27c0bd5715a26df2c68ac5019dabe26e148b1b090a14d29b03c5cda0815d",
+    "local.py": "d6927ef27220f95be1c23f12884799192f17647884a1a1f44a0d9d28d164feca",
+    "mechanics.py": "e1304bca6fd6a58bea3730c7eceb5f27301e3993fdedd8347fb58de39d135a3b",
+    "mesh.py": "2ae024e0750820b0f4e825041b410ac5e658e81d3e8d4356f0b5b71a64773751",
+    "overlap.py": "7abeb7ed88514a0082d4bc17d5bf7cbce9b78399a69ee846956442fd74d88c38",
+    "policy.py": "1186b7dc4626bef637633d2e8e3c7516cd9aca1ba6b812c4df39082bc0cb709a",
+    "program.py": "205b289e93d259b7d002d07c926e7cefb4304bca419e60d389239f9e56210dde",
+    "quadratic.py": "f6cf16f4e15e509dc05d99d1b0baa8b8162ef0ebbf7c072f3fa060f879ba3cee",
+    "ranking.py": "76c03ee7baf05a63e83dae9d89462964da1bb62f5d87286cba9615c832f03f19",
+    "recheck.py": "9ab5ae35bb41634092e2ae6a2b19846b842373ddc827c4f7cb22f0b3c06a7bd8",
+    "recovery.py": "234f1012bede7b584f1613a2ba0d660c3e10f2a4895573c9feffe3d1fa68c0fd",
+    "refinement.py": "69b512d9dc22d347169f0c29160d0ccf301c67288e114e6b143e69c5b1574675",
+    "rehearse.py": "a4d23a44763bdc677843b465362cb1721877a7d03615344282d64b9d539d8a99",
+    "replication.py": "72a36556c45ac6ddae6f608e9d5b093d0e6c3dc3ec2771df0dfe6b332a683777",
+    "responses.py": "5d8f78c448cf745d3ae355f87163cf2ed6efe141d780d9506c49f223927a46e2",
+    "run.py": "4aea5ff64a53e00cbc5fc07fcc28e4f727f19c273806c2264debb643978c4f33",
+    "shared.py": "244e2597389235947cf8594eaf6bc58c1c5f5903eaa19d8dcc00af605921efac",
+    "simulator.py": "7a13f803c892494ff91582538618d2265d2232f7eb36e76c4e641a683447c81d",
+    "stress.py": "a0850c0128d2e9c4ce25bac2c649eddf9ac5a2f3b5e7861f7d14c74440c7a4b7",
+    "strict.py": "8e723e948479ba3796b2a0e669ab044e1b9a2bd808519997ffc2404fcaeed6d1",
+    "studio.py": "f938ba1e1adc0fa17c27483b2fa3888e8b38b874038cf6c7382ed4f7b56f6af6",
+    "transitions.py": "a25a81beb1690ccc4ad043e9b066814123361494bfe90972231b5695d7b14342",
+    "worker.py": "08cdc4cbf33854731d7ef06bec238f8fc299f47399773dddd7153254259f50e5"
+  }
+}

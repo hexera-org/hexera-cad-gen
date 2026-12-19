@@ -8,11 +8,10 @@ import tempfile
 from concurrent.futures import ThreadPoolExecutor
 from hashlib import sha256
 from pathlib import Path
-from zipfile import ZipFile
 
 from designs import key
 
-from .diagnostics import read_run
+from .diagnostics import verified_snapshot
 from .inspect import requirements
 from .isolation import ENV, kernel
 from .local import EPS_MM
@@ -170,8 +169,7 @@ def export(paths, root, workers=3):
     owners = {}
     family_contract = {}
     for path in paths:
-        rows = read_run(path)
-        with ZipFile(path) as z:
+        with verified_snapshot(path) as (z, rows):
             manifest = loads(z.read("manifest.json"))
             settings.add((manifest["version"], manifest["research"]))
             if len(settings) > 1:

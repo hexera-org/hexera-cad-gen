@@ -3,15 +3,18 @@
 import argparse
 import json
 from collections import Counter, defaultdict
+from contextlib import contextmanager
 from hashlib import sha256
+from io import BytesIO
 from pathlib import Path
-from zipfile import ZipFile
+from zipfile import ZIP_DEFLATED, ZIP_STORED, ZipFile
 
 from .archive import check_evidence
 from .cases import batch_identity, variants
 from .invariants import qualify
 from .recheck import verify_artifacts
 from .run import summarize
+from .strict import key as fingerprint
 from .strict import loads
 
 # Historical algorithms cannot verify new evidence. Keep only the exact
@@ -29,51 +32,92 @@ FROZEN = {
 }
 
 
+MAX_BUNDLE = 128 * 1024 * 1024
+MAX_MEMBER = 64 * 1024 * 1024
+MAX_TOTAL = 512 * 1024 * 1024
+
+
+@contextmanager
+def verified_snapshot(root):
+    """Read, verify and consume the same bounded ZIP, even if the path changes."""
+    with root.open("rb") as stream:
+        raw = stream.read(MAX_BUNDLE + 1)
+    if len(raw) > MAX_BUNDLE:
+        raise ValueError("archive exceeds input budget")
+    with ZipFile(BytesIO(raw)) as z:
+        members = z.infolist()
+        if (
+            len(members) > 4096
+            or sum(i.file_size for i in members) > MAX_TOTAL
+            or any(
+                i.file_size > MAX_MEMBER
+                or i.compress_type not in (ZIP_DEFLATED, ZIP_STORED)
+                or i.flag_bits & 1
+                for i in members
+            )
+        ):
+            raise ValueError(
+                "archive exceeds expansion budget or uses unsupported encoding"
+            )
+        if len(set(z.namelist())) != len(members):
+            raise ValueError("duplicate archive member")
+        digests = loads(z.read("sha256.json"))
+        if len(z.namelist()) != len(digests) + 1 or set(z.namelist()) != set(
+            digests
+        ) | {"sha256.json"}:
+            raise ValueError("archive inventory mismatch")
+        for name, expected in digests.items():
+            with z.open(name) as f:
+                digest = sha256()
+                for chunk in iter(lambda: f.read(1048576), b""):
+                    digest.update(chunk)
+            if digest.hexdigest() != expected:
+                raise ValueError(f"archive hash mismatch: {name}")
+        legacy = loads(z.read("manifest.json")).get("version") in (4, 5)
+        if legacy and sha256(raw).hexdigest() not in FROZEN:
+            raise ValueError("unrecognized legacy archive; regenerate under schema 6")
+        rows = _read_evidence(z.read, legacy=legacy)
+        expected_files = {"manifest.json", "rows.jsonl", "summary.json"}
+        for r in rows:
+            for field, filename in [
+                ("step_sha256", "part.step"),
+                ("mesh_sha256", "part.msh"),
+            ]:
+                if r.get(field):
+                    name = r["id"] + "/" + filename
+                    expected_files.add(name)
+                    if digests.get(name) != r[field]:
+                        raise ValueError("artifact does not match measurement")
+        if set(digests) != expected_files:
+            raise ValueError("unexpected artifact inventory")
+        yield z, rows
+
+
 def read_run(root):
     if root.is_file():
-        with ZipFile(root) as z:
-            digests = loads(z.read("sha256.json"))
-            if len(z.namelist()) != len(digests) + 1 or set(z.namelist()) != set(
-                digests
-            ) | {"sha256.json"}:
-                raise ValueError("archive inventory mismatch")
-            for name, expected in digests.items():
-                with z.open(name) as f:
-                    digest = sha256()
-                    for chunk in iter(lambda: f.read(1048576), b""):
-                        digest.update(chunk)
-                if digest.hexdigest() != expected:
-                    raise ValueError(f"archive hash mismatch: {name}")
-            legacy = loads(z.read("manifest.json")).get("version") in (4, 5)
-            if legacy and sha256(root.read_bytes()).hexdigest() not in FROZEN:
-                raise ValueError(
-                    "unrecognized legacy archive; regenerate under schema 6"
-                )
-            rows = _read_evidence(z.read, legacy=legacy)
-            expected_files = {"manifest.json", "rows.jsonl", "summary.json"}
-            for r in rows:
-                for field, filename in [
-                    ("step_sha256", "part.step"),
-                    ("mesh_sha256", "part.msh"),
-                ]:
-                    if r.get(field):
-                        name = r["id"] + "/" + filename
-                        expected_files.add(name)
-                        if digests.get(name) != r[field]:
-                            raise ValueError("artifact does not match measurement")
-            if set(digests) != expected_files:
-                raise ValueError("unexpected artifact inventory")
+        with verified_snapshot(root) as (_, rows):
             return rows
     return _read_evidence(lambda name: (root / name).read_bytes())
 
 
 def _read_evidence(read, *, legacy=False):
     manifest = loads(read("manifest.json"))
-    if (not legacy and manifest["version"] != 6) or manifest["mesh_size"] is None:
+    if (
+        type(manifest["version"]) is not int
+        or (not legacy and manifest["version"] != 6)
+        or type(manifest.get("research")) is not bool
+        or type(manifest["mesh_size"]) not in (int, float)
+        or not 0.1 <= manifest["mesh_size"] <= 100
+    ):
         raise ValueError("expected a frozen archive or current mesh campaign")
     cases = [c for d in manifest["documents"] for c in variants(d)]
     rows = [loads(line) for line in read("rows.jsonl").splitlines()]
-    if not rows or cases != manifest["cases"] or len(rows) != len(cases):
+    if (
+        not rows
+        or fingerprint(cases) != fingerprint(manifest["cases"])
+        or len({c["id"] for c in cases}) != len(cases)
+        or len(rows) != len(cases)
+    ):
         raise ValueError("incomplete or inconsistent plan")
     population = batch_identity(cases)
     for row, case in zip(rows, cases, strict=True):

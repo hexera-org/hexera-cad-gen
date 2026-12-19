@@ -2,6 +2,7 @@
 
 import argparse
 import json
+import math
 from collections import Counter, defaultdict
 from hashlib import sha256
 from pathlib import Path
@@ -10,6 +11,8 @@ from statistics import mean, median
 import numpy as np
 
 from .decisions import features
+from .local import EPS_MM
+from .mesh import CENTROID_LIMIT, VOLUME_LIMIT
 from .strict import key, loads
 
 DATA = Path(__file__).resolve().parents[1] / "data"
@@ -66,7 +69,47 @@ def split(rows, protocol):
         yield group, train, test
 
 
-def target(y):
+def check_measurements(y, measured):
+    def valid(value):
+        return type(value) in (float, int) and value >= 0 and math.isfinite(value)
+
+    observations = y["measurements"]
+    gauges = observations.get("regions")
+    if not isinstance(gauges, list) or not gauges:
+        raise ValueError("missing gauge measurements")
+    for g in gauges:
+        if not isinstance(g, dict) or not {"fixture_mm3", "violation_mm3"} <= g.keys():
+            raise ValueError("malformed gauge")
+        if y["cad"] == "pass" and (
+            not valid(g.get("fixture_mm3"))
+            or g["fixture_mm3"] <= 1e-9
+            or not valid(g.get("violation_mm3"))
+            or g["violation_mm3"] != 0
+        ):
+            raise ValueError("gauge contradicts CAD pass")
+        for k in ("sample_depth_mm", "radial_intrusion_mm", "minimum_radius_mm"):
+            if g.get(k) is not None and (not measured or not valid(g[k])):
+                raise ValueError("invalid mesh measurement")
+        if y["local"] == "no_witness" and any(
+            (g.get(k) or 0) > EPS_MM for k in ("sample_depth_mm", "radial_intrusion_mm")
+        ):
+            raise ValueError("local witness contradicts screen")
+        if y["containment"] == "pass" and g.get("boundary_triangle") is not None:
+            raise ValueError("boundary crossing contradicts containment")
+    errors = [
+        observations.get(k)
+        for k in ("relative_volume_error", "centroid_error_diagonals")
+    ]
+    if measured:
+        if not all(map(valid, errors)) or (y["global"] == "pass") != (
+            errors[0] <= VOLUME_LIMIT and errors[1] <= CENTROID_LIMIT
+        ):
+            raise ValueError("inconsistent global measurements")
+    elif any(e is not None for e in errors):
+        raise ValueError("invented global measurement")
+
+
+def target(y, *, legacy=False):
     if y["cad"] not in ("pass", "fail") or y["outcome"] not in (
         "measured",
         "generation_error",
@@ -74,7 +117,10 @@ def target(y):
     ):
         raise ValueError("censored or unverified evidence requires a separate analysis")
     measured = y["outcome"] == "measured"
-    if "measurements" in y:
+    current = {"measurements", "containment", "eligibility", "replication"}
+    if legacy and current.intersection(y):
+        raise ValueError("current evidence cannot use legacy targets")
+    if not legacy:
         # Keep censored and placement-sensitive samples in the ledger, not
         # in a binary success target. Never silently score a missing panel.
         compatible = {
@@ -86,10 +132,17 @@ def target(y):
             y["replication"]
         ] != y.get("eligibility"):
             raise ValueError("unconfirmed replication requires a separate analysis")
+        if (
+            not current <= y.keys()
+            or not isinstance(y["measurements"], dict)
+            or not y["measurements"].get("regions")
+        ):
+            raise ValueError("missing replication measurements")
         if measured and y.get("containment") not in ("pass", "review", "unverified"):
             raise ValueError("missing reverse containment verdict")
         if not measured and y.get("containment") is not None:
             raise ValueError("invented containment verdict")
+        check_measurements(y, measured)
         if (
             y.get("containment") == "unverified"
             and y["cad"] == "pass"
@@ -107,7 +160,7 @@ def target(y):
             raise ValueError("incomplete mesh label")
     elif y["local"] is not None or y["global"] is not None:
         raise ValueError("invented audit label")
-    return (
+    result = (
         y["cad"] == "pass"
         and measured
         and y["global"] == "pass"
@@ -117,6 +170,19 @@ def target(y):
         y["outcome"] == "generation_error",
         y["outcome"] == "audit_error",
     )
+    if not legacy:
+        expected = (
+            "cad_rejected"
+            if result[1]
+            else "unverified"
+            if not measured
+            else "screened"
+            if result[0]
+            else "review"
+        )
+        if y["eligibility"] != expected:
+            raise ValueError("replication contradicts measured outcome")
+    return result
 
 
 def vector(x, kind):
@@ -155,9 +221,9 @@ def vector(x, kind):
     return action + body + [a * b for a in action for b in body]
 
 
-def predict(train, inputs, kind, penalty):
+def predict(train, inputs, kind, penalty, *, legacy=False):
     matrix = np.asarray([vector(x, kind) for x, y, _ in train], dtype=float)
-    labels = np.asarray([target(y) for _, y, _ in train], dtype=float)
+    labels = np.asarray([target(y, legacy=legacy) for _, y, _ in train], dtype=float)
     center = matrix.mean(axis=0)
     scale = matrix.std(axis=0)
     scale[scale < 1e-10] = 1
@@ -182,10 +248,10 @@ def rank(inputs, scores, seed):
     return sorted(range(len(inputs)), key=lambda i: (-scores[i], ties[i]))
 
 
-def grade(order, labels):
+def grade(order, labels, *, legacy=False):
     if sorted(order) != list(range(len(labels))) or not order:
         raise ValueError("not a complete ranking")
-    feasible = [i for i, y in enumerate(labels) if target(y)[0]]
+    feasible = [i for i, y in enumerate(labels) if target(y, legacy=legacy)[0]]
     first = next((pos for pos, i in enumerate(order, 1) if i in feasible), None)
     choice = labels[order[0]]
     return {
@@ -223,6 +289,12 @@ def aggregate(records):
 
 
 def evaluate(rows, protocol):
+    # This entry point implements only the frozen V7 scoring protocol.
+    if key(protocol) != key(loads((DATA / "protocol-v7.json").read_bytes())):
+        raise ValueError("unsupported historical protocol")
+    pinned = read_cohort(DATA / "transitions-v6", protocol)
+    if Counter(map(key, rows)) != Counter(map(key, pinned)):
+        raise ValueError("changed historical cohort")
     policies = [*protocol["baselines"], *protocol["features"]]
     records = defaultdict(list)
     errors = defaultdict(list)
@@ -239,13 +311,13 @@ def evaluate(rows, protocol):
         for name in ("largest", "gap"):
             scores[name] = [features(x)[name] for x in inputs]
         estimates = {
-            name: predict(train, inputs, name, protocol["ridge_penalty"])
+            name: predict(train, inputs, name, protocol["ridge_penalty"], legacy=True)
             for name in protocol["features"]
         }
         for name, values in estimates.items():
             scores[name] = values[:, 0]
         # Only the grader sees held outcomes. Infeasible groups still count.
-        truth = np.asarray([target(y) for _, y, _ in test], dtype=float)
+        truth = np.asarray([target(y, legacy=True) for _, y, _ in test], dtype=float)
         for name, values in estimates.items():
             errors[name].extend((values.clip(0, 1) - truth) ** 2)
         buckets = defaultdict(list)
@@ -261,13 +333,13 @@ def evaluate(rows, protocol):
                 "family": family,
                 "size_mm": h,
                 "actions": len(indices),
-                "screened": sum(target(y)[0] for y in labels),
+                "screened": sum(target(y, legacy=True)[0] for y in labels),
                 "policies": {},
             }
             for name in policies:
                 values = [float(scores[name][i]) for i in indices]
                 order = rank(candidates, values, protocol["tie_seed"])
-                result = grade(order, labels)
+                result = grade(order, labels, legacy=True)
                 result["choice"] = key(candidates[order[0]]["edits"])
                 result["top_ties"] = values.count(max(values))
                 item["policies"][name] = result

@@ -26,11 +26,11 @@ ROTATION = np.array([[0, -1, 0], [1, 0, 0], [0, 0, 1]])
 
 # Only these measured panels may be joined to development exports. Never
 # count an arbitrary matching case name or a restamped report as replication.
-PUBLISHED = "016c7099c7f0ba7bbf3790899c73e6154bc27358c0d4df26bd23b96657daf3a0"
+PUBLISHED = "a6a76d0914352827a54dae5fdf6e4e1ff064a4b096d9e778401e65663a145b43"
 
 
 def published_panels():
-    root = ROOT / "data/v9/placements"
+    root = ROOT / "data/v10/placements"
     panels = list(map(loads, (root / "panels.jsonl").read_bytes().splitlines()))
     if key(panels) != PUBLISHED:
         raise ValueError("unexpected replication cohort")

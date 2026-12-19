@@ -19,7 +19,7 @@ from .overlap import LIMIT
 from .policy import eligibility, experiment, selection
 from .recheck import verify_artifacts
 from .run import summarize
-from .strict import loads
+from .strict import key, loads
 
 
 def _numeric(x):
@@ -310,16 +310,19 @@ def check_mesh_audit(mesh, cad):
 
 def archive(run, output):
     manifest = loads((run / "manifest.json").read_text())
-    if manifest.get("version") != 6:
+    if type(manifest.get("version")) is not int or manifest["version"] != 6:
         raise ValueError("only current schema 6 runs may be newly published")
-    research = manifest.get("research", False)
+    research = manifest.get("research")
+    size = manifest.get("mesh_size")
+    if size is not None and (type(size) not in (int, float) or not 0.1 <= size <= 100):
+        raise ValueError("invalid campaign mesh size")
     if type(research) is not bool or (research and manifest["mesh_size"] is None):
         raise ValueError("invalid research mode")
     cases = [c for d in manifest["documents"] for c in variants(d)]
     rows = [loads(line) for line in (run / "rows.jsonl").read_text().splitlines()]
     if (
         not cases
-        or cases != manifest["cases"]
+        or key(cases) != key(manifest["cases"])
         or len(cases) != len(rows)
         or len({c["id"] for c in cases}) != len(cases)
     ):
@@ -342,7 +345,7 @@ def archive(run, output):
         }
         if manifest["version"] >= 4:
             expected_input["research"] = research
-        if actual_input != expected_input:
+        if key(actual_input) != key(expected_input):
             raise ValueError("worker input mismatch")
         check_evidence(case, row, manifest["mesh_size"], manifest["version"], research)
         if (
@@ -387,9 +390,10 @@ def archive(run, output):
         # not a second read of potentially changing worker directories.
         with ZipFile(tmp.name) as bundle:
             if (
-                loads(bundle.read("manifest.json")) != manifest
-                or list(map(loads, bundle.read("rows.jsonl").splitlines())) != rows
-                or loads(bundle.read("summary.json")) != summarize(rows)
+                key(loads(bundle.read("manifest.json"))) != key(manifest)
+                or key(list(map(loads, bundle.read("rows.jsonl").splitlines())))
+                != key(rows)
+                or key(loads(bundle.read("summary.json"))) != key(summarize(rows))
             ):
                 raise ValueError("campaign changed while archiving")
             verify_artifacts(cases, rows, bundle.read)
