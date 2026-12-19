@@ -47,8 +47,16 @@ def import_step(path):
 
 
 def requirements(spec, params):
-    if not isinstance(spec, dict) or set(spec) != {"bounds", "regions"}:
+    if not isinstance(spec, dict) or set(spec) - {"openings"} != {"bounds", "regions"}:
         raise ValueError("spec requires bounds and regions")
+    openings = spec.get("openings", {})
+    if not isinstance(openings, dict) or any(
+        side not in ("xmin", "xmax", "ymin", "ymax", "zmin", "zmax")
+        or type(n) is not int
+        or n < 0
+        for side, n in openings.items()
+    ):
+        raise ValueError("openings must specify nonnegative counts on envelope sides")
     bounds = spec["bounds"]
     if (
         not isinstance(bounds, list)
@@ -94,6 +102,26 @@ def verdict(checks):
     return "pass" if states == {"pass"} else "unverified"
 
 
+def openings_on_plane(side, bounds):
+    """Interior wires on one planar face; do not guess across split faces."""
+    m = gmsh.model
+    axis = "xyz".index(side[0])
+    position = bounds[axis + (3 if side.endswith("max") else 0)]
+    faces = []
+    for dim, tag in m.getEntities(2):
+        if m.getType(dim, tag) != "Plane":
+            continue
+        box = m.getBoundingBox(dim, tag)
+        if max(abs(box[i] - position) for i in (axis, axis + 3)) <= 1e-4:
+            faces.append(tag)
+    if len(faces) != 1:
+        raise ValueError(f"expected one planar support, found {len(faces)}")
+    loops, _ = m.occ.getCurveLoops(faces[0])
+    if len(loops) < 1:
+        raise ValueError("no outer loop")
+    return len(loops) - 1
+
+
 def inspect_step(path, spec, params, before=None):
     bounds, probes = requirements(spec, params)
     facts = import_step(path)
@@ -122,6 +150,17 @@ def inspect_step(path, spec, params, before=None):
         )
     structure = verdict(checks)
     check("envelope", bounds_close(bounds, facts["bounds"]))
+    for side, count in spec.get("openings", {}).items():
+        name = "openings:" + side
+        try:
+            if structure != "pass":
+                raise ValueError("structural prerequisite")
+            measured = openings_on_plane(side, bounds)
+        except Exception as exc:  # noqa: BLE001 - unsupported or ambiguous face
+            checks[name] = {"status": "unverified", "reason": str(exc)}
+        else:
+            check(name, measured == count)
+            checks[name].update(expected=count, actual=measured)
     for name, (want, shape) in probes.items():
         key = "region:" + name
         if structure != "pass":

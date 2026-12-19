@@ -92,6 +92,7 @@ def variants(document):
         elif target not in {
             "single_solid",
             "envelope",
+            *("openings:" + side for side in spec.get("openings", {})),
             *("region:" + r["id"] for r in spec["regions"]),
         }:
             raise ValueError("unknown target")

@@ -24,10 +24,10 @@ class Contracts(unittest.TestCase):
     def test_lineage(self):
         for path in BRIEFS.glob("*.json"):
             cases = list(variants(brief(path.stem)))
-            self.assertEqual(len(cases), 24)
+            self.assertEqual(len(cases), 16 + len(brief(path.stem)["edits"]))
             self.assertEqual(len({c["parent"] for c in cases}), 1)
             self.assertEqual(len({c["contract"] for c in cases}), 1)
-            self.assertEqual(len({c["child"] for c in cases}), 24)
+            self.assertEqual(len({c["child"] for c in cases}), len(cases))
             self.assertEqual(cases[0]["parent"], cases[0]["child"])
 
     def test_refuse_code_and_bad_dimensions(self):
@@ -111,6 +111,25 @@ class RealGeometry(unittest.TestCase):
             self.assertAlmostEqual(control["facts"][k], shifted["facts"][k])
         self.assertEqual(shifted["structure"], "pass")
         self.assertEqual(shifted["status"], "fail")
+
+    def test_extra_hole_outside_fixtures(self):
+        case = next(variants(brief("flange")))
+        case["steps"].append(
+            {"op": "cut", "id": "spare", "shape": ["z", -12, -12, -1, 8, 2.5]}
+        )
+        row = measure(case, self.root)
+        self.assertEqual(
+            row["checks"]["openings:zmin"],
+            {"expected": 5, "actual": 6, "status": "fail"},
+        )
+        self.assertTrue(
+            all(
+                c["status"] == "pass"
+                for k, c in row["checks"].items()
+                if k != "openings:zmin"
+            )
+        )
+        self.assertEqual(row["status"], "fail")
 
     def test_failed_probe_never_approves_and_tampering_fails(self):
         c = next(variants(brief("manifold")))
