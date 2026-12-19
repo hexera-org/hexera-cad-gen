@@ -10,6 +10,7 @@ from pathlib import Path
 from zipfile import ZIP_DEFLATED, ZipFile
 
 from .cases import batch_identity, variants
+from .crosscheck import validate_comparison
 from .inspect import geometry_checks, region_passes, verdict
 from .local import validate_screen
 from .mesh import CENTROID_LIMIT, VOLUME_LIMIT
@@ -172,8 +173,13 @@ def _check_evidence(case, row, mesh_size, version, research):
         c.get("status") not in ("pass", "fail", "unverified") for c in checks.values()
     ):
         raise ValueError("missing or unknown validation checks")
+    expected_status = verdict(checks)
+    if version >= 5:
+        validate_comparison(row["crosscheck"], case, row["facts"])
+        if expected_status == "pass" and row["crosscheck"]["status"] != "consistent":
+            expected_status = "unverified"
     if (
-        verdict(checks) != row["status"]
+        expected_status != row["status"]
         or verdict({k: checks[k] for k in structural}) != row["structure"]
     ):
         raise ValueError("inconsistent CAD verdict")
@@ -246,8 +252,8 @@ def check_mesh_audit(mesh, cad):
 
 def archive(run, output):
     manifest = loads((run / "manifest.json").read_text())
-    if manifest.get("version") not in (2, 3, 4):
-        raise ValueError("requires a v2, v3 or v4 run with worker-recorded mesh hashes")
+    if manifest.get("version") not in (2, 3, 4, 5):
+        raise ValueError("requires a v2-v5 run with worker-recorded mesh hashes")
     research = manifest.get("research", False)
     if type(research) is not bool or (research and manifest["mesh_size"] is None):
         raise ValueError("invalid research mode")
@@ -276,7 +282,7 @@ def archive(run, output):
             "case": {k: case[k] for k in ("steps", "spec", "values")},
             "mesh_size": manifest["mesh_size"],
         }
-        if manifest["version"] == 4:
+        if manifest["version"] >= 4:
             expected_input["research"] = research
         if actual_input != expected_input:
             raise ValueError("worker input mismatch")

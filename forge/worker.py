@@ -10,6 +10,7 @@ import gmsh
 
 from generate import grid
 
+from .crosscheck import compare
 from .inspect import import_step, inspect_step, shape_facts
 from .mesh import audit_file
 from .policy import eligibility, experiment, selection
@@ -40,6 +41,14 @@ def measure(case, directory, mesh_size=None, research=False):
         row["seconds"][stage] = perf_counter() - start
         stage, start = "validate", perf_counter()
         result = inspect_step(path, case["spec"], case["values"], before)
+        # Reload to exclude any temporary solid remaining from a failed fixture.
+        import_step(path)
+        result["crosscheck"] = compare(result["facts"]["bounds"], case["steps"])
+        if (
+            result["crosscheck"]["status"] != "consistent"
+            and result["status"] == "pass"
+        ):
+            result["status"] = "unverified"
         row.update(result)
         ineffective = [s["id"] for s in row["trace"] if not s["effective"]]
         row["checks"]["effective_steps"] = {

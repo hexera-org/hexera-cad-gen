@@ -48,8 +48,8 @@ def read_run(root):
 
 def _read_evidence(read):
     manifest = loads(read("manifest.json"))
-    if manifest["version"] != 4 or manifest["mesh_size"] is None:
-        raise ValueError("expected a v4 mesh campaign")
+    if manifest["version"] not in (4, 5) or manifest["mesh_size"] is None:
+        raise ValueError("expected a v4 or v5 mesh campaign")
     cases = [c for d in manifest["documents"] for c in variants(d)]
     rows = [loads(line) for line in read("rows.jsonl").splitlines()]
     if not rows or cases != manifest["cases"] or len(rows) != len(cases):
@@ -61,7 +61,9 @@ def _read_evidence(read):
             for k in ("family", "id", "parent", "child", "target", "contract", "kind")
         ):
             raise ValueError("unplanned observation")
-        check_evidence(case, row, manifest["mesh_size"], 4, manifest["research"])
+        check_evidence(
+            case, row, manifest["mesh_size"], manifest["version"], manifest["research"]
+        )
     if summarize(rows) != loads(read("summary.json")):
         raise ValueError("inconsistent campaign summary")
     return rows

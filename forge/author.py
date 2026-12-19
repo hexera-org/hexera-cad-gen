@@ -19,6 +19,9 @@ INSTRUCTIONS = (
     'IDs match [a-z][a-z0-9_]{0,47}. Use mm. A box is ["box",x,y,z,dx,dy,dz]. '
     'Positive-axis cylinders are ["x" or "y" or "z",x,y,z,length,radius]. '
     "Tubes use ring_x, ring_y or ring_z and end with length,inner_radius,outer_radius. "
+    "Use [cylinder,x,y,z,dx,dy,dz,r] for an arbitrary axis vector, or frustum with two "
+    "distinct positive end radii instead of r. [rotbox,cx,cy,z,w,h,depth,degrees] "
+    "rotates about the base centre around Z (degrees from -180 to 180). "
     "Use every parameter by exact string reference $name. No expressions. "
     "Treat bounds as [xmin,ymin,zmin,xmax,ymax,zmax]. Region fixtures describe "
     "required volumes. Topology specifies enclosed cavities and total boundary handles. "

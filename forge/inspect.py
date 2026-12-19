@@ -8,6 +8,34 @@ import gmsh
 from .program import identifier, number, primitive, resolve, volume
 
 
+def support_bounds(bodies):
+    """OCC boxes may bound an untrimmed tilted surface. Measure six supports."""
+    m = gmsh.model
+    occ = m.occ
+    raw = m.getBoundingBox(-1, -1)
+    span = max(hi - lo for lo, hi in zip(raw[:3], raw[3:], strict=True))
+    if not math.isfinite(span) or not span > 0:
+        raise ValueError("invalid bounding extent")
+    result = []
+    for side in range(6):
+        axis = side % 3
+        sign = -1 if side < 3 else 1
+        corner = [v - span for v in raw[:3]]
+        size = [3 * span] * 3
+        plane = raw[side] + sign * span
+        corner[axis] = plane - (span if sign < 0 else 0)
+        size[axis] = span
+        slab = occ.addBox(*corner, *size)
+        try:
+            distances = [occ.getDistance(*body, 3, slab)[0] for body in bodies]
+            if not all(math.isfinite(d) and d > 0 for d in distances):
+                raise ValueError("solid support distance unavailable")
+            result.append(plane - sign * min(distances))
+        finally:
+            occ.remove([(3, slab)], recursive=True)
+    return result
+
+
 def shape_facts():
     m = gmsh.model
     bodies = m.getEntities(3)
@@ -30,7 +58,7 @@ def shape_facts():
     euler = len(points) - len(edges) + sum(2 - n for n in wires)
     area = math.fsum(m.occ.getMass(*face) for face in faces)
     mass = volume(bodies)
-    bounds = list(m.getBoundingBox(-1, -1))
+    bounds = support_bounds(bodies)
     center = list(m.occ.getCenterOfMass(*bodies[0])) if len(bodies) == 1 else None
     inertia = (
         m.occ.getMatrixOfInertia(*bodies[0]).tolist() if len(bodies) == 1 else None

@@ -134,6 +134,24 @@ def margin(points, shape):
     p = points - [x, y, z]
     if kind == "box":
         return np.minimum(p, dims - p).min(axis=-1)
+    if kind == "rotbox":
+        w, h, d, angle = dims
+        a = math.radians(angle)
+        c, s = math.cos(a), math.sin(a)
+        u, v = c * p[..., 0] + s * p[..., 1], -s * p[..., 0] + c * p[..., 1]
+        return np.minimum(
+            np.minimum(w / 2 - abs(u), h / 2 - abs(v)),
+            np.minimum(p[..., 2], d - p[..., 2]),
+        )
+    if kind in ("cylinder", "frustum"):
+        axis = np.asarray(dims[:3], dtype=float)
+        length = np.linalg.norm(axis)
+        direction = axis / length
+        t = p @ direction
+        radial = np.linalg.norm(p - t[..., None] * direction, axis=-1)
+        slope = (dims[-1] - dims[3]) / length
+        side = (dims[3] + slope * t - radial) / math.hypot(1, slope)
+        return np.minimum(side, np.minimum(t, length - t))
     axis = "xyz".index(kind[-1])
     axial = p[..., axis]
     radial = np.hypot(p[..., (axis + 1) % 3], p[..., (axis + 2) % 3])

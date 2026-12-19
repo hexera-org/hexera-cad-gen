@@ -24,6 +24,7 @@ def resolve(shape, parameters):
         raise ValueError("expected a primitive array")
     kind = shape[0]
     arity = {"box": 6, "x": 5, "y": 5, "z": 5, "ring_x": 6, "ring_y": 6, "ring_z": 6}
+    arity.update(cylinder=7, frustum=8, rotbox=7)
     if not isinstance(kind, str) or kind not in arity or len(shape) - 1 != arity[kind]:
         raise ValueError(f"unknown primitive or wrong arity: {shape}")
     coords = []
@@ -33,7 +34,17 @@ def resolve(shape, parameters):
                 raise ValueError(f"undeclared parameter {v}")
             v = parameters[v[1:]]
         coords.append(number(v))
-    if min(coords[3:]) < 0.001:
+    if kind in ("cylinder", "frustum"):
+        if not 0.001 <= math.hypot(*coords[3:6]) <= 10000:
+            raise ValueError("invalid tool axis length")
+        if min(coords[6:]) < 0.001:
+            raise ValueError("invalid tool radius")
+        if kind == "frustum" and abs(coords[6] - coords[7]) < 0.001:
+            raise ValueError("use cylinder for equal radii")
+    elif kind == "rotbox":
+        if min(coords[3:6]) < 0.001 or abs(coords[6]) > 180:
+            raise ValueError("invalid rotated box dimensions or angle")
+    elif min(coords[3:]) < 0.001:
         raise ValueError("dimensions must be at least 0.001 mm")
     if kind.startswith("ring_") and coords[-2] >= coords[-1]:
         raise ValueError("ring needs inner radius < outer radius")
@@ -46,6 +57,16 @@ def primitive(shape):
     kind, x, y, z, *dims = shape
     if kind == "box":
         return [(3, occ.addBox(x, y, z, *dims))]
+    if kind == "rotbox":
+        # The reference point is the centre of the bottom face, not its corner.
+        w, h, d, angle = dims
+        box = [(3, occ.addBox(x - w / 2, y - h / 2, z, w, h, d))]
+        occ.rotate(box, x, y, z, 0, 0, 1, math.radians(angle))
+        return box
+    if kind == "cylinder":
+        return [(3, occ.addCylinder(x, y, z, *dims))]
+    if kind == "frustum":
+        return [(3, occ.addCone(x, y, z, *dims))]
     direction = [0, 0, 0]
     direction["xyz".index(kind[-1])] = dims[0]
     outer = [(3, occ.addCylinder(x, y, z, *direction, dims[-1]))]

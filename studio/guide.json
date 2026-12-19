@@ -1,0 +1,25 @@
+{
+  "family":"guide", "source":"Original AI design, Forge V5",
+  "brief":"Inclined probe guide, 36 by 24 by 16 mm. Maintain an open 6 mm diameter diagonal path from (10,12,0) to (18,12,16). Two opposite peripheral flats need material. A corner step is adjustable.",
+  "parameters":{"offset":[4,6,8],"width":[3,5]},
+  "spec":{"bounds":[0,0,0,36,24,16],"topology":{"handles":1,"cavities":0},"regions":[
+    {"id":"channel","expect":"void","shape":["cylinder",8,12,-4,12,0,24,2.95]},
+    {"id":"foot","expect":"material","shape":["box",0,0,0,4,24,16]},
+    {"id":"flank","expect":"material","shape":["box",29,6,0,7,18,16]},
+    {"id":"wall","expect":"material","shape":["box",5,5,0,20,14,16],"except":[["cylinder",8,12,-4,12,0,24,3.05]]}
+  ],"parameter_regions":[
+    {"id":"step_void","expect":"void","shape":["box",26,0,"$offset",10,"$width",12]},
+    {"id":"step_base","expect":"material","shape":["box",26,0,0,10,"$width","$offset"]}
+  ]},
+  "program":[
+    {"id":"block","op":"add","shape":["box",0,0,0,36,24,16]},
+    {"id":"channel","op":"cut","shape":["cylinder",8,12,-4,12,0,24,3]},
+    {"id":"corner","op":"cut","shape":["box",26,0,"$offset",11,"$width",13]}
+  ],
+  "edits":[
+    {"id":"flush","kind":"control","step":"corner","replace":null,"target":null},
+    {"id":"parallel","kind":"mutant","step":"channel","replace":["cylinder",10,12,-4,0,0,24,3],"target":"region:channel"},
+    {"id":"thin_wall","kind":"mutant","step":"channel","replace":["cylinder",8,12,-4,12,0,24,3.5],"target":"region:wall"},
+    {"id":"short","kind":"mutant","step":"channel","replace":["cylinder",8,12,-4,8,0,16,3],"target":"region:channel"}
+  ]
+}

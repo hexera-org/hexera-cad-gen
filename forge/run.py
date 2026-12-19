@@ -191,7 +191,7 @@ def campaign(documents, root, workers=1, timeout=30.0, mesh_size=None, research=
     write(
         root / "manifest.json",
         {
-            "version": 4,
+            "version": 5,
             "research": research,
             "documents": documents,
             "cases": cases,

@@ -1,0 +1,22 @@
+{
+  "family":"nozzle", "source":"Original AI design, Forge V5",
+  "brief":"Tapered flow restrictor in a 26 mm diameter stock, 24 mm long. The coaxial channel opens from inlet to outlet. Preserve a 3 mm minimum annulus over the full length.",
+  "parameters":{"inlet":[3,4,5],"outlet":[7,9]},
+  "spec":{"bounds":[-13,-13,0,13,13,24],"topology":{"handles":1,"cavities":0},"regions":[
+    {"id":"throat","expect":"void","shape":["frustum",0,0,0,0,0,24,2.98,6.98]},
+    {"id":"annulus","expect":"material","shape":["ring_z",0,0,0,24,10,13]}
+  ],"parameter_regions":[
+    {"id":"bore","expect":"void","shape":["frustum",0,0,0,0,0,24,"$inlet","$outlet"]},
+    {"id":"liner","expect":"material","shape":["z",0,0,0,24,10],"except":[["frustum",0,0,0,0,0,24,"$inlet","$outlet"]]}
+  ]},
+  "program":[
+    {"id":"stock","op":"add","shape":["z",0,0,0,24,13]},
+    {"id":"throat","op":"cut","shape":["frustum",0,0,0,0,0,24,"$inlet","$outlet"]}
+  ],
+  "edits":[
+    {"id":"relaxed","kind":"control","step":"throat","replace":["frustum",0,0,0,0,0,24,3.5,8],"target":null},
+    {"id":"inverted","kind":"mutant","step":"throat","replace":["frustum",0,0,0,0,0,24,7,3],"target":"region:throat"},
+    {"id":"thin","kind":"mutant","step":"throat","replace":["frustum",0,0,0,0,0,24,4,11],"target":"region:annulus"},
+    {"id":"blind","kind":"mutant","step":"throat","replace":["frustum",0,0,1,0,0,23,3,7],"target":"region:throat"}
+  ]
+}
