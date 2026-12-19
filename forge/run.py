@@ -11,7 +11,7 @@ from concurrent.futures import ThreadPoolExecutor
 from functools import partial
 from pathlib import Path
 
-from .cases import variants
+from .cases import batch_identity, measurement_key, variants
 from .strict import loads
 
 
@@ -56,6 +56,11 @@ def attempt(case, root, timeout, mesh_size=None):
 
 def summarize(rows):
     summary = {}
+    bound = any("batch" in r for r in rows)
+    if bound:
+        identity = batch_identity(rows)
+        if any(r.get("batch") != identity for r in rows):
+            raise ValueError("rows do not match the complete campaign population")
     for family in sorted({r["family"] for r in rows}):
         group = [r for r in rows if r["family"] == family]
         positives = [r for r in group if r["kind"] != "mutant"]
@@ -68,6 +73,16 @@ def summarize(rows):
             and r.get("checks", {}).get(r["target"], {}).get("status") == "fail"
         ]
         errors = [r["id"] for r in group if r.get("error")]
+        collisions = []
+        if bound:
+            seen = {}
+            for row in positives:
+                if row["kind"] == "control" or row["status"] != "pass":
+                    continue
+                signature = measurement_key(row["facts"])
+                previous = seen.setdefault(signature, row["id"])
+                if previous != row["id"]:
+                    collisions.append([previous, row["id"]])
         summary[family] = {
             "positive_cases": len(positives),
             "positive_pass": sum(r["status"] == "pass" for r in positives),
@@ -92,9 +107,12 @@ def summarize(rows):
                 and any(r["kind"] == "probe" for r in positives)
                 and len(detected) == len(negatives)
                 and not errors
+                and not collisions
                 and all(r["status"] == "pass" for r in positives)
             ),
         }
+        if bound:
+            summary[family]["indistinguishable_probes"] = collisions
     return {
         "count": len(rows),
         "outcomes": dict(Counter(r["status"] for r in rows)),
@@ -103,9 +121,16 @@ def summarize(rows):
 
 
 def campaign(documents, root, workers=1, timeout=30.0, mesh_size=None):
-    if not 1 <= workers <= 16 or not 0 < timeout <= 600:
+    if (
+        type(workers) is not int
+        or not 1 <= workers <= 16
+        or type(timeout) not in (float, int)
+        or not 0 < timeout <= 600
+    ):
         raise ValueError("expected 1..16 workers and a timeout in (0,600] seconds")
-    if mesh_size is not None and not 0.1 <= mesh_size <= 100:
+    if mesh_size is not None and (
+        type(mesh_size) not in (float, int) or not 0.1 <= mesh_size <= 100
+    ):
         raise ValueError("mesh size must be in [0.1,100] mm")
     cases = [c for d in documents for c in variants(d)]
     if not cases or len({c["id"] for c in cases}) != len(cases):
@@ -130,9 +155,11 @@ def campaign(documents, root, workers=1, timeout=30.0, mesh_size=None):
         },
     )
     results = []
+    identity = batch_identity(cases)
     run = partial(attempt, root=root, timeout=timeout, mesh_size=mesh_size)
     with (root / "rows.jsonl").open("x") as file, ThreadPoolExecutor(workers) as pool:
         for row in pool.map(run, cases):
+            row["batch"] = identity
             print(json.dumps(row, allow_nan=False), file=file, flush=True)
             results.append(row)
     summary = summarize(results)

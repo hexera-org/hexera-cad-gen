@@ -9,7 +9,7 @@ from os import link
 from pathlib import Path
 from zipfile import ZIP_DEFLATED, ZipFile
 
-from .cases import variants
+from .cases import batch_identity, variants
 from .inspect import verdict
 from .run import summarize
 from .strict import loads
@@ -91,7 +91,10 @@ def archive(run, output):
     ):
         raise ValueError("incomplete or altered manifest")
     files = {f: None for f in ("manifest.json", "rows.jsonl", "summary.json")}
+    identity = batch_identity(cases)
     for case, row in zip(cases, rows, strict=True):
+        if row.get("batch") != identity:
+            raise ValueError("batch identity mismatch")
         if any(
             row[k] != case[k]
             for k in ("id", "family", "parent", "child", "contract", "kind", "target")
@@ -108,7 +111,9 @@ def archive(run, output):
             raise ValueError("worker input mismatch")
         if (row.get("error") or {}).get("stage") != "worker":
             observed = loads((run / name / "result.json").read_text())
-            if observed != {k: v for k, v in row.items() if k not in case}:
+            if observed != {
+                k: v for k, v in row.items() if k not in case and k != "batch"
+            }:
                 raise ValueError("worker result mismatch")
         if row.get("step_sha256"):
             files[f"{name}/part.step"] = row["step_sha256"]

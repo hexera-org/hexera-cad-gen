@@ -9,7 +9,7 @@ from pathlib import Path
 
 from designs import key
 
-from .cases import variants
+from .cases import measurement_key, variants
 from .run import attempt, write
 from .strict import loads
 
@@ -42,25 +42,28 @@ def request_for(doc):
 
 def adapter(argv, request, timeout):
     # argv comes exclusively from the operator. The response is untrusted data.
-    with tempfile.TemporaryDirectory() as tmp:
-        p = subprocess.run(
+    with tempfile.TemporaryDirectory() as tmp, tempfile.TemporaryFile() as output:
+        subprocess.run(
             argv,
-            input=json.dumps(request, allow_nan=False),
-            text=True,
-            capture_output=True,
+            input=json.dumps(request, allow_nan=False).encode(),
+            stdout=output,
+            stderr=subprocess.DEVNULL,
             cwd=tmp,
             timeout=timeout,
             check=True,
         )
-    if len(p.stdout) > 65536:
+        output.seek(0)
+        raw = output.read(65537)
+    if len(raw) > 65536:
         raise ValueError("response exceeds 64 KiB")
-    return loads(p.stdout)
+    return loads(raw.decode("utf-8"))
 
 
 def iterate(doc, root, propose, *, author, rounds=3, timeout=30):
     """Only expose non-mutated probe feedback. Hidden qualification is separate."""
     if not (1 <= rounds <= 10 and 0 < timeout <= 600 and author.strip()):
         raise ValueError("expected 1..10 rounds, bounded timeout and named author")
+    doc = deepcopy(doc)
     root.mkdir(parents=True, exist_ok=False)
     request = request_for(doc)
     write(root / "contract.json", request)
@@ -92,12 +95,23 @@ def iterate(doc, root, propose, *, author, rounds=3, timeout=30):
             )
             write(root / "history.json", ledger)
             return False
-        except (ValueError, KeyError, TypeError, OverflowError) as exc:
+        except (ValueError, KeyError, TypeError, OverflowError, RecursionError) as exc:
             feedback = {"invalid_response": str(exc)}
         else:
             write(work / "plan.json", cases)
+            observed = {}
             for case in cases:
                 row = attempt(case, work, timeout)
+                if row.get("error", {}).get("stage") == "worker":
+                    ledger.append(
+                        {
+                            "turn": turn + 1,
+                            "worker_error": row["error"],
+                            "passed_probes": False,
+                        }
+                    )
+                    write(root / "history.json", ledger)
+                    return False
                 if row["status"] != "pass":
                     feedback = {
                         "parameters": case["values"],
@@ -111,6 +125,16 @@ def iterate(doc, root, propose, *, author, rounds=3, timeout=30):
                         },
                     }
                     break
+                signature = measurement_key(row["facts"])
+                if signature in observed:
+                    feedback = {
+                        "indistinguishable_parameters": [
+                            observed[signature],
+                            case["values"],
+                        ]
+                    }
+                    break
+                observed[signature] = case["values"]
             if not feedback:
                 # No claim about hidden mutants or control programs here.
                 write(root / "candidate.json", {**draft, "edits": doc["edits"]})

@@ -1,17 +1,124 @@
 import json
+import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 from zipfile import ZipFile
 
 from forge.archive import archive
+from forge.author import adapter, iterate
 from forge.cases import variants
 from forge.run import campaign, summarize, write
+from forge.stress import challenges, search
 from forge.strict import loads
 from test_forge import brief
 
 
 class EvidenceAudit(unittest.TestCase):
+    def test_byte_limit(self):
+        with self.assertRaisesRegex(ValueError, "64 KiB"):
+            adapter(
+                [sys.executable, "-c", "print(chr(34)+chr(955)*35000+chr(34))"], {}, 5
+            )
+
+    def test_overdrill_variations_are_not_new_designs(self):
+        doc = brief("flange")
+        doc["parameters"] = {"overrun": [9, 10]}
+        doc["program"][-1]["shape"] = ["z", 9, 11, 5, 2, 1.2]
+        doc["program"][3]["shape"] = ["z", 18, 0, -1, "$overrun", 2.5]
+        doc["edits"] = doc["edits"][:2]
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            result = campaign([doc], root / "run", workers=2)
+            group = result["families"]["flange"]
+            self.assertFalse(group["qualified"])
+            self.assertEqual(len(group["indistinguishable_probes"]), 1)
+            self.assertFalse(
+                iterate(
+                    doc,
+                    root / "author",
+                    lambda _: doc["program"],
+                    author="test",
+                    rounds=1,
+                )
+            )
+            rows = list(
+                map(loads, (root / "run" / "rows.jsonl").read_text().splitlines())
+            )
+            for part in (rows[:-1], rows[1:], rows + rows[:1]):
+                with self.assertRaisesRegex(ValueError, "population"):
+                    summarize(part)
+
+    def test_failure_cannot_be_erased_by_later_rounds(self):
+        self.assertEqual(list(challenges(17)), list(challenges(17)))
+        self.assertNotEqual(list(challenges(17)), list(challenges(18)))
+
+        def fake(case, root, timeout):
+            if root.name == "round-1" and case["kind"] == "mutant":
+                return {**case, "status": "pass"}
+            if case["kind"] == "control":
+                return {**case, "status": "pass"}
+            return {
+                **case,
+                "status": "fail",
+                "checks": {case["target"]: {"status": "fail"}},
+            }
+
+        with (
+            patch("forge.stress.attempt", side_effect=fake),
+            tempfile.TemporaryDirectory() as tmp,
+        ):
+            report = search(Path(tmp) / "run", seed=1, clean=2, limit=4)
+            self.assertEqual(report["clean_streak"], 2)
+            self.assertEqual(len(report["rounds"]), 3)
+            self.assertTrue(report["findings"])
+            self.assertFalse(report["passed"])
+
+    def test_empty_or_one_sided_round_is_not_clean(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            for i, cases in enumerate(
+                ([], [{"kind": "mutant"}], [{"kind": "control"}])
+            ):
+                with (
+                    patch("forge.stress.challenges", return_value=cases),
+                    self.assertRaisesRegex(ValueError, "one-sided"),
+                ):
+                    search(Path(tmp) / str(i))
+
+    def test_real_boundary_challenges(self):
+        from forge.run import attempt
+
+        with tempfile.TemporaryDirectory() as tmp:
+            results = {
+                c["id"]: attempt(c, Path(tmp), 30)
+                for c in challenges(83)
+                if c["id"].endswith("_shift")
+            }
+            self.assertEqual(results["flange-permitted_shift"]["status"], "pass")
+            self.assertEqual(
+                results["flange-excess_shift"]["checks"]["region:east"]["status"],
+                "fail",
+            )
+
+    def test_infrastructure_does_not_spend_author_retries(self):
+        doc = brief("manifold")
+        with (
+            patch(
+                "forge.author.attempt",
+                return_value={
+                    "status": "unverified",
+                    "error": {"stage": "worker", "reason": "timeout"},
+                },
+            ),
+            tempfile.TemporaryDirectory() as tmp,
+        ):
+            root = Path(tmp) / "test"
+            self.assertFalse(
+                iterate(doc, root, lambda req: doc["program"], author="test")
+            )
+            self.assertEqual(len(loads((root / "history.json").read_text())), 1)
+
     def test_bad_json(self):
         for text in ('{"op":"add","op":"cut"}', "[NaN]", "[Infinity]", "[-1e400]"):
             with self.subTest(text=text), self.assertRaises(ValueError):

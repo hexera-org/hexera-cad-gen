@@ -31,11 +31,15 @@ def shape_facts():
     area = math.fsum(m.occ.getMass(*face) for face in faces)
     mass = volume(bodies)
     bounds = list(m.getBoundingBox(-1, -1))
+    center = list(m.occ.getCenterOfMass(*bodies[0])) if len(bodies) == 1 else None
+    if center and not all(map(math.isfinite, center)):
+        raise ValueError("non-finite center of mass")
     if not all(map(math.isfinite, [area, mass, *bounds])):
         raise ValueError("non-finite geometry")
     return {
         "solids": len(bodies),
         "volume_mm3": mass,
+        "center_mm": center,
         "area_mm2": area,
         "bounds": bounds,
         "faces": len(faces),
@@ -175,6 +179,10 @@ def inspect_step(path, spec, params, before=None):
         check(
             "roundtrip",
             before["solids"] == facts["solids"]
+            and (
+                facts["solids"] != 1
+                or bounds_close(before["center_mm"], facts["center_mm"])
+            )
             and before["shells"] == facts["shells"]
             and before["boundary_euler"] == facts["boundary_euler"]
             and all(

@@ -9,6 +9,29 @@ from .inspect import requirements
 from .program import compile_steps, identifier, number
 
 
+def batch_identity(cases):
+    """Bind the exact planned population (order independent) to every row."""
+    return key(
+        sorted(
+            (c["id"], c["parent"], c["child"], c["contract"], c["kind"], c["target"])
+            for c in cases
+        )
+    )
+
+
+def measurement_key(facts):
+    """Conservative collision screen, not a proof of geometric equivalence."""
+    return tuple(
+        round(v, 7)
+        for v in (
+            facts["volume_mm3"],
+            facts["area_mm2"],
+            *facts["center_mm"],
+            *facts["bounds"],
+        )
+    )
+
+
 def variants(document):
     """Nominal, robust parameter tests, positive controls, then faulty edits."""
     if not isinstance(document, dict) or set(document) != {
