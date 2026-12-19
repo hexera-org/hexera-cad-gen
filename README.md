@@ -12,12 +12,15 @@ Read [the research plan](docs/research.md) and [the experience contract](docs/ex
 
 **Audit revision:** [v2 campaign](data/forge-v2-summary.json) · [seeded stress report](data/forge-stress.json). The v1 ZIP is a historical snapshot, not the output of the revised briefs. Rebuild the new evidence locally with the commands below.
 
+**V3:** [research, checks and limitations](docs/validation.md) · [paired construction experiment](data/equivalence-v3.json) · [mesh fidelity results](data/fidelity-v3.json). Each new meshed run reloads its MSH file, verifies the tetrahedral boundary and flags excessive disagreement with the STEP solid.
+
 After installing the dependencies below, run from the repository root:
 
 ```sh
 python -m forge.run artifacts/check briefs/*.json --workers 4 --mesh-mm 3
 python -m forge.archive artifacts/check artifacts/check.zip
 python -m forge.stress artifacts/stress --seed 85119 --workers 6 --clean 12 --limit 15
+python -m forge.equivalence artifacts/pairs --workers 4 --all-probes
 ```
 
 This track checks reimported solids against engineering requirements and challenges the checks themselves. It does not use the structural pilot's boundary conditions on arbitrary new parts. The [author loop](docs/forge.md#author-loop) also accepts new programs through a JSON adapter.
