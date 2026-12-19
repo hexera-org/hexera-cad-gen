@@ -12,10 +12,12 @@ from zipfile import ZIP_DEFLATED, ZipFile
 from .cases import batch_identity, variants
 from .crosscheck import validate_comparison
 from .inspect import geometry_checks, legacy_region_passes, verdict
+from .invariants import qualify
 from .local import validate_screen
 from .mesh import CENTROID_LIMIT, VOLUME_LIMIT
 from .overlap import LIMIT
 from .policy import eligibility, experiment, selection
+from .recheck import verify_artifacts
 from .run import summarize
 from .strict import loads
 
@@ -257,6 +259,12 @@ def _check_evidence(case, row, mesh_size, version, research):
             check_mesh_audit(m, row["facts"])
         if version >= 4:
             validate_screen(m["audit"].get("local", {}), case, m)
+        if version >= 6 and m["audit"].get("containment", {}).get("status") not in (
+            "pass",
+            "review",
+            "unverified",
+        ):
+            raise ValueError("missing reverse containment evidence")
         if version >= 5:
             check = m["audit"]["overlap"]
             if (
@@ -297,8 +305,8 @@ def check_mesh_audit(mesh, cad):
 
 def archive(run, output):
     manifest = loads((run / "manifest.json").read_text())
-    if manifest.get("version") not in (2, 3, 4, 5, 6):
-        raise ValueError("requires a v2-v6 run with worker-recorded mesh hashes")
+    if manifest.get("version") != 6:
+        raise ValueError("only current schema 6 runs may be newly published")
     research = manifest.get("research", False)
     if type(research) is not bool or (research and manifest["mesh_size"] is None):
         raise ValueError("invalid research mode")
@@ -355,6 +363,8 @@ def archive(run, output):
             files[f"{name}/part.msh"] = row["mesh_sha256"]
     if loads((run / "summary.json").read_text()) != summarize(rows):
         raise ValueError("summary does not match rows")
+    for doc in manifest["documents"]:
+        qualify(doc)
     hashes = {}
     with tempfile.NamedTemporaryFile(dir=output.parent) as tmp:
         with ZipFile(tmp, "w", compression=ZIP_DEFLATED) as bundle:
@@ -368,6 +378,16 @@ def archive(run, output):
                 "sha256.json", json.dumps(hashes, indent=2, sort_keys=True) + "\n"
             )
         tmp.flush()
+        # Validate the actual immutable candidate bytes before publication,
+        # not a second read of potentially changing worker directories.
+        with ZipFile(tmp.name) as bundle:
+            if (
+                loads(bundle.read("manifest.json")) != manifest
+                or list(map(loads, bundle.read("rows.jsonl").splitlines())) != rows
+                or loads(bundle.read("summary.json")) != summarize(rows)
+            ):
+                raise ValueError("campaign changed while archiving")
+            verify_artifacts(cases, rows, bundle.read)
         link(tmp.name, output)
     return len(files)
 

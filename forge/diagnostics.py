@@ -9,8 +9,24 @@ from zipfile import ZipFile
 
 from .archive import check_evidence
 from .cases import batch_identity, variants
+from .invariants import qualify
+from .recheck import verify_artifacts
 from .run import summarize
 from .strict import loads
+
+# Historical algorithms cannot verify new evidence. Keep only the exact
+# published archives available for regression and historical comparison.
+FROZEN = {
+    "367bb1cd174eb982e1ac3bd4be746c3429c219ec95358c877af7c76fff9e8e69",
+    "2bc0724caf1c335aec6798e926d71a52dbf60dfaf69d7a056d01ebc6e2afb402",
+    "8ec75a2af48b4b772241c350cccc4f697cc89c03b6d8dd89ac5200aca0d1957c",
+    "1f0bb118435b979dce92961fa167f63db3db9c37186a8f3f9113825b1b3e2c75",
+    "b16439b3cb087e40289bb953b1ead72153f4beaa8386f3cf5832afa586ea19f1",
+    "be2f1a703ea09d359152465628395ae579d024c4da95e59859b5ce509aab88f2",
+    "4feba74346a6ffce184726f8736fd09eb7fbbaae836149c279b78368fd8f796e",
+    "90d3f3a5f8f0abae580337b5a6b1782be4fb075a7b7f8d9cedfbcae98ae5a1ba",
+    "f2bd22293f210a404db7a1cccef0302cb6e82ad4dc8739d16ff5af1ddd3ef973",
+}
 
 
 def read_run(root):
@@ -28,7 +44,12 @@ def read_run(root):
                         digest.update(chunk)
                 if digest.hexdigest() != expected:
                     raise ValueError(f"archive hash mismatch: {name}")
-            rows = _read_evidence(z.read)
+            legacy = loads(z.read("manifest.json")).get("version") in (4, 5)
+            if legacy and sha256(root.read_bytes()).hexdigest() not in FROZEN:
+                raise ValueError(
+                    "unrecognized legacy archive; regenerate under schema 6"
+                )
+            rows = _read_evidence(z.read, legacy=legacy)
             expected_files = {"manifest.json", "rows.jsonl", "summary.json"}
             for r in rows:
                 for field, filename in [
@@ -46,10 +67,10 @@ def read_run(root):
     return _read_evidence(lambda name: (root / name).read_bytes())
 
 
-def _read_evidence(read):
+def _read_evidence(read, *, legacy=False):
     manifest = loads(read("manifest.json"))
-    if manifest["version"] not in (4, 5, 6) or manifest["mesh_size"] is None:
-        raise ValueError("expected a v4-v6 mesh campaign")
+    if (not legacy and manifest["version"] != 6) or manifest["mesh_size"] is None:
+        raise ValueError("expected a frozen archive or current mesh campaign")
     cases = [c for d in manifest["documents"] for c in variants(d)]
     rows = [loads(line) for line in read("rows.jsonl").splitlines()]
     if not rows or cases != manifest["cases"] or len(rows) != len(cases):
@@ -66,6 +87,10 @@ def _read_evidence(read):
         )
     if summarize(rows) != loads(read("summary.json")):
         raise ValueError("inconsistent campaign summary")
+    if not legacy:
+        for doc in manifest["documents"]:
+            qualify(doc)
+        verify_artifacts(cases, rows, read)
     return rows
 
 
