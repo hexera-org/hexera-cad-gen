@@ -99,6 +99,16 @@ def export(paths, root, workers=3):
         raise ValueError("expected archives and 1..12 workers")
     jobs = []
     blobs = {}
+
+    # STEP headers can differ by timestamp. Key the graph by actual exchange
+    # payload rather than trusting that equal recipe IDs imply equal B-reps.
+    def payload_id(blob):
+        _, marker, body = blob.partition(b"\nDATA;")
+        return sha256(body if marker else blob).hexdigest()
+
+    family_payload = {}
+    child_payload = {}
+    settings = set()
     seen = set()
     owners = {}
     family_contract = {}
@@ -106,6 +116,9 @@ def export(paths, root, workers=3):
         rows = read_run(path)
         with ZipFile(path) as z:
             manifest = loads(z.read("manifest.json"))
+            settings.add((manifest["version"], manifest["research"]))
+            if len(settings) > 1:
+                raise ValueError("cannot mix selection policies or schema versions")
             parents = {
                 c["parent"]: c for c in manifest["cases"] if c["kind"] == "nominal"
             }
@@ -129,6 +142,13 @@ def export(paths, root, workers=3):
                     blob = z.read(case["id"] + "/part.step")
                     if sha256(blob).hexdigest() != row["step_sha256"]:
                         raise ValueError("unmatched STEP")
+                    digest = payload_id(blob)
+                    if child_payload.setdefault(case["child"], digest) != digest:
+                        raise ValueError("inconsistent STEP payload across runs")
+                    if family_payload.setdefault(digest, family) != family:
+                        raise ValueError(
+                            "identical STEP payload crosses a family split"
+                        )
                     blobs.setdefault(case["child"], blob)
                 jobs.append((parent, case, row, specs[family]))
     if len(family_contract) < 2:

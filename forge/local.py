@@ -13,6 +13,8 @@ METHOD = "linear-fixture-witness-v3"
 
 def bore_axis(probe):
     want, shape, holes = probe
+    if want == "void" and not holes and shape[0] == "cylinder":
+        return 2  # rotate into a local axial frame before clipping
     if want != "void" or holes or shape[0] not in ("x", "y", "z"):
         return None
     return "xyz".index(shape[0])
@@ -93,9 +95,20 @@ def closest_to_axis(vertices, axis, origin):
     return best, index, point
 
 
-def _bore(observed, vertices, probe, axis, envelope, offset, ids):
+def cylinder_frame(shape):
+    z = np.asarray(shape[4:7], dtype=float)
+    length = np.linalg.norm(z)
+    z /= length
+    x = np.cross(np.eye(3)[np.argmin(np.abs(z))], z)
+    x /= np.linalg.norm(x)
+    return np.column_stack((x, np.cross(z, x), z)), length
+
+
+def _bore(observed, vertices, probe, axis, envelope, offset, ids, frame=None):
     shape = probe[1]
-    radius, index, point = closest_to_axis(vertices, axis, shape[1:4])
+    radius, index, point = closest_to_axis(
+        vertices, axis, shape[1:4] if frame is None else 0.0
+    )
     if radius >= observed.get("minimum_radius_mm", math.inf):
         return
     intrusion = max(0.0, shape[-1] - radius)
@@ -109,6 +122,8 @@ def _bore(observed, vertices, probe, axis, envelope, offset, ids):
         0.01, intrusion / (2 * max(intrusion, float(np.linalg.norm(center - point))))
     )
     xyz = point + step * (center - point)
+    if frame is not None:
+        xyz = xyz @ frame.T + shape[1:4]
     value = float(depth(xyz, probe, envelope))
     if value > max(observed["depth_mm"], EPS_MM):
         observed.update(
@@ -215,13 +230,28 @@ def screen(points, cells, surface, spec, values):
             for name, probe in selected.items():
                 axis = bore_axis(probe)
                 if axis is not None:
-                    start = probe[1][axis + 1]
-                    lower = max(bounds[axis], start)
-                    upper = min(bounds[axis + 3], start + probe[1][4])
-                    for ids, clipped in clipped_groups(vertices, axis, lower, upper):
+                    shape = probe[1]
+                    if shape[0] == "cylinder":
+                        frame, upper = cylinder_frame(shape)
+                        local = (vertices - shape[1:4]) @ frame
+                        lower = 0.0
+                    else:
+                        frame = None
+                        local = vertices
+                        start = shape[axis + 1]
+                        lower = max(bounds[axis], start)
+                        upper = min(bounds[axis + 3], start + shape[4])
+                    for ids, clipped in clipped_groups(local, axis, lower, upper):
                         results[name]["axial_cells"] += len(ids)
                         _bore(
-                            results[name], clipped, probe, axis, envelope, offset, ids
+                            results[name],
+                            clipped,
+                            probe,
+                            axis,
+                            envelope,
+                            offset,
+                            ids,
+                            frame,
                         )
             for samples in _witness_samples(vertices, void):
                 for name, probe in selected.items():

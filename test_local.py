@@ -82,6 +82,24 @@ class LocalWitness(unittest.TestCase):
             self.assertEqual(radius, 0)
             np.testing.assert_allclose(np.delete(xyz, axis), [0, 0], atol=1e-12)
 
+    def test_oblique_projection_is_rotation_invariant(self):
+        self.case["spec"]["bounds"] = [-10, -10, -10, 10, 10, 10]
+        self.case["spec"]["regions"] = self.case["spec"]["regions"][:1]
+        self.case["spec"]["regions"][0]["shape"] = [
+            "cylinder",
+            -1.2,
+            0,
+            -1.6,
+            2.4,
+            0,
+            3.2,
+            0.708,
+        ]
+        self.points = self.points @ np.array([[0.8, 0, -0.6], [0, 1, 0], [0.6, 0, 0.8]])
+        report = self.run_screen()["regions"]["shaft"]
+        self.assertAlmostEqual(report["minimum_radius_mm"], 2**-0.5)
+        self.assertIsNotNone(report["witness"])
+
     def test_short_bore_clips_tet_at_both_caps(self):
         # Near-axis apex below the probe. At its first cap x>=0.5 and
         # material between the caps contains no original tetrahedron vertices.

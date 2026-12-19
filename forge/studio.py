@@ -65,6 +65,8 @@ def freeze(brief, propose):
     spec = deepcopy(frozen["spec"])
     if not isinstance(spec, dict):
         raise TypeError("expected specification object")
+    if "cad_only" in spec:
+        raise ValueError("functional constraints cannot be CAD-only")
     extra = spec.pop("parameter_regions", None)
     if not isinstance(extra, list) or not extra:
         raise ValueError("no parameter witnesses")
