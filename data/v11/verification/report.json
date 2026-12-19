@@ -1,0 +1,13 @@
+{
+  "compared_solves": 144,
+  "failures": [],
+  "max_relative_difference": {
+    "compliance_nmm": 1.1900924690166903e-11,
+    "energy_nmm": 2.10935713340632e-11,
+    "integrated_volume_mm3": 1.4432899320127035e-15,
+    "max_displacement_mm": 1.2010059613487556e-11
+  },
+  "measurements": "a23af34919af2f7f56af43c9f373f897bde46e98daa7fc157321a75e3da50849",
+  "physical_validation": false,
+  "status": "consistent_discrete_systems"
+}
