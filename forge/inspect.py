@@ -5,7 +5,7 @@ from collections import Counter
 
 import gmsh
 
-from . import datum
+from . import datum, taper
 from .program import identifier, number, primitive, resolve, volume
 
 
@@ -99,6 +99,7 @@ def requirements(spec, params):
         "topology",
         "cad_only",
         "rectangular_pocket",
+        "coaxial_taper",
     } != {
         "bounds",
         "regions",
@@ -131,6 +132,8 @@ def requirements(spec, params):
         raise ValueError("invalid bounds")
     if "rectangular_pocket" in spec:
         datum.validate(spec["rectangular_pocket"], bounds)
+    if "coaxial_taper" in spec:
+        taper.validate(spec["coaxial_taper"], bounds)
     if not isinstance(spec["regions"], list) or not 1 <= len(spec["regions"]) <= 64:
         raise ValueError("expected 1..64 regions")
     probes = {}
@@ -305,17 +308,17 @@ def inspect_step(path, spec, params, before=None):
     bounds, probes = requirements(spec, params)
     facts = import_step(path)
     structure, checks = geometry_checks(facts, bounds, spec, before)
-    if "rectangular_pocket" in spec:
+    for name, feature in (("rectangular_pocket", datum), ("coaxial_taper", taper)):
+        if name not in spec:
+            continue
         try:
             if structure != "pass":
                 raise ValueError("structural prerequisite")
-            checks["rectangular_pocket"] = datum.evaluate(
-                spec["rectangular_pocket"], datum.measure(bounds)
-            )
+            checks[name] = feature.evaluate(spec[name], feature.measure(bounds))
         except Exception as exc:  # noqa: BLE001 - unsupported topology cannot qualify
-            checks["rectangular_pocket"] = {
+            checks[name] = {
                 "status": "unverified",
-                "reason": str(exc) or "unmeasurable pocket",
+                "reason": str(exc) or f"unmeasurable {name}",
             }
     for side, count in spec.get("openings", {}).items():
         name = "openings:" + side

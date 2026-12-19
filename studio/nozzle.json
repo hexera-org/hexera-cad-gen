@@ -2,7 +2,7 @@
   "family":"nozzle", "source":"Original AI design, Forge V5",
   "brief":"Tapered flow restrictor in a 26 mm diameter stock, 24 mm long. The coaxial channel opens from inlet to outlet. Preserve a 3 mm minimum annulus over the full length.",
   "parameters":{"inlet":[3,4,5],"outlet":[7,9]},
-  "spec":{"bounds":[-13,-13,0,13,13,24],"topology":{"handles":1,"cavities":0},"regions":[
+  "spec":{"bounds":[-13,-13,0,13,13,24],"topology":{"handles":1,"cavities":0},"coaxial_taper":{"center_mm":[0,0]},"regions":[
     {"id":"throat","expect":"void","shape":["frustum",0,0,0,0,0,24,2.98,6.98]},
     {"id":"annulus","expect":"material","shape":["ring_z",0,0,0,24,10,13]}
   ],"parameter_regions":[

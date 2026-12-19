@@ -1,17 +1,62 @@
 """Post-hoc coverage, missing-evidence and endpoint checks. No model training."""
 
 import argparse
-from collections import Counter
+from collections import Counter, defaultdict
 from copy import deepcopy
 from hashlib import sha256
 from pathlib import Path
 
-from . import datum
+from . import datum, taper
 from .ranking import target, vector
 from .replication import PUBLISHED, decision, published_panels
 from .run import write
 from .strict import key, loads
 from .topology import signature
+
+
+def choice_coverage(rows):
+    """Compare only actions with identical public state, task and mesh settings."""
+    groups = defaultdict(dict)
+    children = {}
+    parents = {}
+    surfaces = Counter()
+    abstained = 0
+    for x, y, lineage in rows:
+        state = key({k: v for k, v in x.items() if k != "edits"})
+        action = key(x["edits"])
+        if action in groups[state]:
+            raise ValueError("repeated action in decision group")
+        groups[state][action] = y
+        abstained += y["replication"] in {
+            "unverified",
+            "placement_or_seed_sensitive",
+            "cad_unverified",
+        }
+        child = lineage["child"]
+        graph = y["graph"]
+        if child not in children:
+            surfaces.update(f["surface"] for f in graph["faces"])
+        if children.setdefault(child, key(graph)) != key(graph):
+            raise ValueError("changed child graph across resolutions")
+        parent = lineage["parent"]
+        program = x["program"]
+        if parents.setdefault(parent, program) != program:
+            raise ValueError("changed parent program across actions")
+    sizes = Counter(len(actions) for actions in groups.values())
+    multiple_pass = contrast = 0
+    for actions in groups.values():
+        valid = [y["replication"] for y in actions.values() if y["cad"] == "pass"]
+        multiple_pass += len(valid) >= 2
+        contrast += "replicated_screen" in valid and "review" in valid
+    return {
+        "groups": len(groups),
+        "groups_by_action_count": {str(n): count for n, count in sizes.items()},
+        "multiple_cad_passing_actions": multiple_pass,
+        "screen_vs_review_among_cad_passes": contrast,
+        "abstentions": abstained,
+        "faces_once_per_child": dict(surfaces),
+        "parent_steps": sorted(map(len, parents.values())),
+    }
 
 
 def audit(root):
@@ -69,6 +114,24 @@ def audit(root):
         ):
             raise ValueError("outcome differs from pinned observation")
         regions = x["constraints"]["regions"]
+        taper_required = x["constraints"].get("coaxial_taper")
+        measured = y["measurements"].get("coaxial_taper")
+        if (taper_required is None) != (baseline["taper"] is None) or key(
+            measured
+        ) != key(baseline["taper"]):
+            raise ValueError("missing or changed taper observation")
+        if taper_required is not None:
+            if taper_required["contact_mm"] != datum.DISTANCE_MM:
+                raise ValueError("changed taper tolerance")
+            taper.validate(
+                {"center_mm": taper_required["center_mm"]}, x["constraints"]["bounds"]
+            )
+            if measured["status"] != "unverified" and key(measured) != key(
+                taper.evaluate(taper_required, measured["actual"])
+            ):
+                raise ValueError("inconsistent taper observation")
+            if y["cad"] == "pass" and measured["status"] != "pass":
+                raise ValueError("unverified taper passed CAD")
         requirement = x["constraints"].get("rectangular_pocket")
         if (requirement is None) != (baseline["pocket"] is None):
             raise ValueError("missing or invented pocket requirement")
@@ -150,6 +213,7 @@ def audit(root):
     return {
         "development_only": True,
         "paid_enabled": False,
+        "fixed_task_choices": choice_coverage(zip(*tables, strict=True)),
         "public_inputs": len(raw),
         "parents": len(parents),
         "children": len(children),

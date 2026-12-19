@@ -9,7 +9,7 @@ from os import link
 from pathlib import Path
 from zipfile import ZIP_DEFLATED, ZipFile
 
-from . import datum
+from . import datum, taper
 from .cases import batch_identity, variants
 from .crosscheck import validate_comparison
 from .inspect import geometry_checks, legacy_region_passes, verdict
@@ -208,6 +208,16 @@ def _check_evidence(case, row, mesh_size, version, research):
     if "topology" in spec:
         required.add("topology")
     checks = row.get("checks", {})
+    if "coaxial_taper" in spec:
+        required.add("coaxial_taper")
+        check = checks["coaxial_taper"]
+        if check.get("status") == "unverified":
+            if not check.get("reason") or set(check) != {"status", "reason"}:
+                raise ValueError("invalid unverified taper")
+        elif key(check) != key(
+            taper.evaluate(spec["coaxial_taper"], check.get("actual"))
+        ):
+            raise ValueError("inconsistent taper observation")
     if "rectangular_pocket" in spec:
         required.add("rectangular_pocket")
         observation = checks["rectangular_pocket"]

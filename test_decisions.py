@@ -53,6 +53,11 @@ class Decisions(unittest.TestCase):
                     with self.assertRaisesRegex(ValueError, "mandatory"):
                         qualify(doc)
                     sleeve[3:5] = [0, 14]
+                if doc["family"] == "nozzle":
+                    self.assertNotIn("coaxial_taper", doc["spec"])
+                    with self.assertRaisesRegex(ValueError, "mandatory"):
+                        qualify(doc)
+                    doc["spec"]["coaxial_taper"] = {"center_mm": [0, 0]}
                 if doc["family"] == "shoe":
                     # V6 is frozen evidence from the old, undersized floor gauge.
                     self.assertEqual(doc["spec"]["regions"][0]["shape"][-1], 2.99)

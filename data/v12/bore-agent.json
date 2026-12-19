@@ -1,0 +1,2603 @@
+{
+  "development_only": true,
+  "episodes": [
+    {
+      "contract": "a4e8aff234eb0f1089eaed5eeb59d9f1d991bbe75fc564408beacd40200b3bb7",
+      "family": "carrier",
+      "gauges": {
+        "radius": "cable"
+      },
+      "permitted_radii_mm": {
+        "radius": [
+          2.04,
+          2.25,
+          2.6,
+          3.1,
+          3.8
+        ]
+      },
+      "size_mm": 3.0,
+      "trace": [
+        {
+          "action": {
+            "axis": "radius",
+            "radius_mm": 2.25
+          },
+          "branches": [
+            {
+              "action": {
+                "axis": "radius",
+                "radius_mm": 2.25
+              },
+              "observation": {
+                "cad": "pass",
+                "child": "a5495bb53a96c2b78c49930e0d8bbe30a2346f4d76ad2042bca86be0f543539f",
+                "decision": "review",
+                "elements": 2890,
+                "intrusion_mm": {
+                  "radius": 0.19092532901138726
+                },
+                "mesh_sha256": "f4bc2502e887dc6ec9e9919f928dc258a2bf6081a457047ae5948dac43275373"
+              },
+              "state": {
+                "clock": 15,
+                "radius": 2.25
+              }
+            },
+            {
+              "action": {
+                "axis": "radius",
+                "radius_mm": 2.6
+              },
+              "observation": {
+                "cad": "pass",
+                "child": "23816768c0b2990c0654222ed65a5d3ee23d0d3020d49d730a71f96b975e4024",
+                "decision": "replicated_screen",
+                "elements": 2714,
+                "intrusion_mm": {
+                  "radius": 0.0
+                },
+                "mesh_sha256": "a8b5f793dc053cda050b34d50d0b44cdabdc85605a4a172e1a8e8df23526f1e3"
+              },
+              "state": {
+                "clock": 15,
+                "radius": 2.6
+              }
+            },
+            {
+              "action": {
+                "axis": "radius",
+                "radius_mm": 3.1
+              },
+              "observation": {
+                "cad": "pass",
+                "child": "9cb86b310a169b1bdf5466cb191dbfc6ca11bada462d0362bc86908f0e21edc0",
+                "decision": "replicated_screen",
+                "elements": 2509,
+                "intrusion_mm": {
+                  "radius": 0.0
+                },
+                "mesh_sha256": "aa85d1e7ae63e33db076db80b934fc778aaa66f9681c0d539571cb005635b258"
+              },
+              "state": {
+                "clock": 15,
+                "radius": 3.1
+              }
+            },
+            {
+              "action": {
+                "axis": "radius",
+                "radius_mm": 3.8
+              },
+              "observation": {
+                "cad": "pass",
+                "child": "6401b6f59ce092355f4c6e1c2ee5c1b1dd468ab49307f1de0715945a03b8edcb",
+                "decision": "replicated_screen",
+                "elements": 2445,
+                "intrusion_mm": {
+                  "radius": 0.0
+                },
+                "mesh_sha256": "a5ab3d1a099f53b433af7b3cef48cddbd6387385f3ad2d75ceab5787cc1c09a1"
+              },
+              "state": {
+                "clock": 15,
+                "radius": 3.8
+              }
+            }
+          ],
+          "observation": {
+            "cad": "pass",
+            "child": "499a5ee6d081a013f066d532471f6c18714d7ae7c8a53b4f4b7b4880c9a6c905",
+            "decision": "review",
+            "elements": 2917,
+            "intrusion_mm": {
+              "radius": 0.49794437753814136
+            },
+            "mesh_sha256": "cc904f30599b1af35b44d3e5da28835e15a4bc38d2c351de3ffb08505b46ed69"
+          },
+          "state": {
+            "clock": 15,
+            "radius": 2.04
+          }
+        },
+        {
+          "action": {
+            "axis": "radius",
+            "radius_mm": 2.6
+          },
+          "branches": [
+            {
+              "action": {
+                "axis": "radius",
+                "radius_mm": 2.6
+              },
+              "observation": {
+                "cad": "pass",
+                "child": "23816768c0b2990c0654222ed65a5d3ee23d0d3020d49d730a71f96b975e4024",
+                "decision": "replicated_screen",
+                "elements": 2714,
+                "intrusion_mm": {
+                  "radius": 0.0
+                },
+                "mesh_sha256": "a8b5f793dc053cda050b34d50d0b44cdabdc85605a4a172e1a8e8df23526f1e3"
+              },
+              "state": {
+                "clock": 15,
+                "radius": 2.6
+              }
+            },
+            {
+              "action": {
+                "axis": "radius",
+                "radius_mm": 3.1
+              },
+              "observation": {
+                "cad": "pass",
+                "child": "9cb86b310a169b1bdf5466cb191dbfc6ca11bada462d0362bc86908f0e21edc0",
+                "decision": "replicated_screen",
+                "elements": 2509,
+                "intrusion_mm": {
+                  "radius": 0.0
+                },
+                "mesh_sha256": "aa85d1e7ae63e33db076db80b934fc778aaa66f9681c0d539571cb005635b258"
+              },
+              "state": {
+                "clock": 15,
+                "radius": 3.1
+              }
+            },
+            {
+              "action": {
+                "axis": "radius",
+                "radius_mm": 3.8
+              },
+              "observation": {
+                "cad": "pass",
+                "child": "6401b6f59ce092355f4c6e1c2ee5c1b1dd468ab49307f1de0715945a03b8edcb",
+                "decision": "replicated_screen",
+                "elements": 2445,
+                "intrusion_mm": {
+                  "radius": 0.0
+                },
+                "mesh_sha256": "a5ab3d1a099f53b433af7b3cef48cddbd6387385f3ad2d75ceab5787cc1c09a1"
+              },
+              "state": {
+                "clock": 15,
+                "radius": 3.8
+              }
+            }
+          ],
+          "observation": {
+            "cad": "pass",
+            "child": "a5495bb53a96c2b78c49930e0d8bbe30a2346f4d76ad2042bca86be0f543539f",
+            "decision": "review",
+            "elements": 2890,
+            "intrusion_mm": {
+              "radius": 0.19092532901138726
+            },
+            "mesh_sha256": "f4bc2502e887dc6ec9e9919f928dc258a2bf6081a457047ae5948dac43275373"
+          },
+          "state": {
+            "clock": 15,
+            "radius": 2.25
+          }
+        },
+        {
+          "action": null,
+          "branches": [],
+          "observation": {
+            "cad": "pass",
+            "child": "23816768c0b2990c0654222ed65a5d3ee23d0d3020d49d730a71f96b975e4024",
+            "decision": "replicated_screen",
+            "elements": 2714,
+            "intrusion_mm": {
+              "radius": 0.0
+            },
+            "mesh_sha256": "a8b5f793dc053cda050b34d50d0b44cdabdc85605a4a172e1a8e8df23526f1e3"
+          },
+          "state": {
+            "clock": 15,
+            "radius": 2.6
+          }
+        }
+      ]
+    },
+    {
+      "contract": "a4e8aff234eb0f1089eaed5eeb59d9f1d991bbe75fc564408beacd40200b3bb7",
+      "family": "carrier",
+      "gauges": {
+        "radius": "cable"
+      },
+      "permitted_radii_mm": {
+        "radius": [
+          2.04,
+          2.25,
+          2.6,
+          3.1,
+          3.8
+        ]
+      },
+      "size_mm": 6.0,
+      "trace": [
+        {
+          "action": {
+            "axis": "radius",
+            "radius_mm": 2.25
+          },
+          "branches": [
+            {
+              "action": {
+                "axis": "radius",
+                "radius_mm": 2.25
+              },
+              "observation": {
+                "cad": "pass",
+                "child": "a5495bb53a96c2b78c49930e0d8bbe30a2346f4d76ad2042bca86be0f543539f",
+                "decision": "review",
+                "elements": 761,
+                "intrusion_mm": {
+                  "radius": 0.5823431581895586
+                },
+                "mesh_sha256": "c323c8f54f06fafd0ef6ef62a0aa3faf54f71fef71e34d0ced77af7bef4aed38"
+              },
+              "state": {
+                "clock": 15,
+                "radius": 2.25
+              }
+            },
+            {
+              "action": {
+                "axis": "radius",
+                "radius_mm": 2.6
+              },
+              "observation": {
+                "cad": "pass",
+                "child": "23816768c0b2990c0654222ed65a5d3ee23d0d3020d49d730a71f96b975e4024",
+                "decision": "review",
+                "elements": 716,
+                "intrusion_mm": {
+                  "radius": 0.378926515167304
+                },
+                "mesh_sha256": "a4ba604fd8b55f6682eec187aa575dd6dddc702f99c274589a8d6795ab59b54a"
+              },
+              "state": {
+                "clock": 15,
+                "radius": 2.6
+              }
+            },
+            {
+              "action": {
+                "axis": "radius",
+                "radius_mm": 3.1
+              },
+              "observation": {
+                "cad": "pass",
+                "child": "9cb86b310a169b1bdf5466cb191dbfc6ca11bada462d0362bc86908f0e21edc0",
+                "decision": "placement_or_seed_sensitive",
+                "elements": 706,
+                "intrusion_mm": {
+                  "radius": 0.06707034967908831
+                },
+                "mesh_sha256": "709cd94d4414e4ab104562af5a79b0dca19b95b36d1e9ff6ff4af54613cf5b1d"
+              },
+              "state": {
+                "clock": 15,
+                "radius": 3.1
+              }
+            },
+            {
+              "action": {
+                "axis": "radius",
+                "radius_mm": 3.8
+              },
+              "observation": {
+                "cad": "pass",
+                "child": "6401b6f59ce092355f4c6e1c2ee5c1b1dd468ab49307f1de0715945a03b8edcb",
+                "decision": "replicated_screen",
+                "elements": 653,
+                "intrusion_mm": {
+                  "radius": 0.0
+                },
+                "mesh_sha256": "42a388883c0ccd33316540bc4ac7c08ca5ac90f88c0f86e3c46b28dfd785f599"
+              },
+              "state": {
+                "clock": 15,
+                "radius": 3.8
+              }
+            }
+          ],
+          "observation": {
+            "cad": "pass",
+            "child": "499a5ee6d081a013f066d532471f6c18714d7ae7c8a53b4f4b7b4880c9a6c905",
+            "decision": "review",
+            "elements": 700,
+            "intrusion_mm": {
+              "radius": 1.2579867578109138
+            },
+            "mesh_sha256": "4824e6ca6d0b910c50f7ab91bc66f3dbeacd8fcbb6aa2bc9b4d0c478a36377b1"
+          },
+          "state": {
+            "clock": 15,
+            "radius": 2.04
+          }
+        },
+        {
+          "action": {
+            "axis": "radius",
+            "radius_mm": 2.6
+          },
+          "branches": [
+            {
+              "action": {
+                "axis": "radius",
+                "radius_mm": 2.6
+              },
+              "observation": {
+                "cad": "pass",
+                "child": "23816768c0b2990c0654222ed65a5d3ee23d0d3020d49d730a71f96b975e4024",
+                "decision": "review",
+                "elements": 716,
+                "intrusion_mm": {
+                  "radius": 0.378926515167304
+                },
+                "mesh_sha256": "a4ba604fd8b55f6682eec187aa575dd6dddc702f99c274589a8d6795ab59b54a"
+              },
+              "state": {
+                "clock": 15,
+                "radius": 2.6
+              }
+            },
+            {
+              "action": {
+                "axis": "radius",
+                "radius_mm": 3.1
+              },
+              "observation": {
+                "cad": "pass",
+                "child": "9cb86b310a169b1bdf5466cb191dbfc6ca11bada462d0362bc86908f0e21edc0",
+                "decision": "placement_or_seed_sensitive",
+                "elements": 706,
+                "intrusion_mm": {
+                  "radius": 0.06707034967908831
+                },
+                "mesh_sha256": "709cd94d4414e4ab104562af5a79b0dca19b95b36d1e9ff6ff4af54613cf5b1d"
+              },
+              "state": {
+                "clock": 15,
+                "radius": 3.1
+              }
+            },
+            {
+              "action": {
+                "axis": "radius",
+                "radius_mm": 3.8
+              },
+              "observation": {
+                "cad": "pass",
+                "child": "6401b6f59ce092355f4c6e1c2ee5c1b1dd468ab49307f1de0715945a03b8edcb",
+                "decision": "replicated_screen",
+                "elements": 653,
+                "intrusion_mm": {
+                  "radius": 0.0
+                },
+                "mesh_sha256": "42a388883c0ccd33316540bc4ac7c08ca5ac90f88c0f86e3c46b28dfd785f599"
+              },
+              "state": {
+                "clock": 15,
+                "radius": 3.8
+              }
+            }
+          ],
+          "observation": {
+            "cad": "pass",
+            "child": "a5495bb53a96c2b78c49930e0d8bbe30a2346f4d76ad2042bca86be0f543539f",
+            "decision": "review",
+            "elements": 761,
+            "intrusion_mm": {
+              "radius": 0.5823431581895586
+            },
+            "mesh_sha256": "c323c8f54f06fafd0ef6ef62a0aa3faf54f71fef71e34d0ced77af7bef4aed38"
+          },
+          "state": {
+            "clock": 15,
+            "radius": 2.25
+          }
+        },
+        {
+          "action": {
+            "axis": "radius",
+            "radius_mm": 3.1
+          },
+          "branches": [
+            {
+              "action": {
+                "axis": "radius",
+                "radius_mm": 3.1
+              },
+              "observation": {
+                "cad": "pass",
+                "child": "9cb86b310a169b1bdf5466cb191dbfc6ca11bada462d0362bc86908f0e21edc0",
+                "decision": "placement_or_seed_sensitive",
+                "elements": 706,
+                "intrusion_mm": {
+                  "radius": 0.06707034967908831
+                },
+                "mesh_sha256": "709cd94d4414e4ab104562af5a79b0dca19b95b36d1e9ff6ff4af54613cf5b1d"
+              },
+              "state": {
+                "clock": 15,
+                "radius": 3.1
+              }
+            },
+            {
+              "action": {
+                "axis": "radius",
+                "radius_mm": 3.8
+              },
+              "observation": {
+                "cad": "pass",
+                "child": "6401b6f59ce092355f4c6e1c2ee5c1b1dd468ab49307f1de0715945a03b8edcb",
+                "decision": "replicated_screen",
+                "elements": 653,
+                "intrusion_mm": {
+                  "radius": 0.0
+                },
+                "mesh_sha256": "42a388883c0ccd33316540bc4ac7c08ca5ac90f88c0f86e3c46b28dfd785f599"
+              },
+              "state": {
+                "clock": 15,
+                "radius": 3.8
+              }
+            }
+          ],
+          "observation": {
+            "cad": "pass",
+            "child": "23816768c0b2990c0654222ed65a5d3ee23d0d3020d49d730a71f96b975e4024",
+            "decision": "review",
+            "elements": 716,
+            "intrusion_mm": {
+              "radius": 0.378926515167304
+            },
+            "mesh_sha256": "a4ba604fd8b55f6682eec187aa575dd6dddc702f99c274589a8d6795ab59b54a"
+          },
+          "state": {
+            "clock": 15,
+            "radius": 2.6
+          }
+        },
+        {
+          "action": null,
+          "branches": [],
+          "observation": {
+            "cad": "pass",
+            "child": "9cb86b310a169b1bdf5466cb191dbfc6ca11bada462d0362bc86908f0e21edc0",
+            "decision": "placement_or_seed_sensitive",
+            "elements": 706,
+            "intrusion_mm": {
+              "radius": 0.06707034967908831
+            },
+            "mesh_sha256": "709cd94d4414e4ab104562af5a79b0dca19b95b36d1e9ff6ff4af54613cf5b1d"
+          },
+          "state": {
+            "clock": 15,
+            "radius": 3.1
+          }
+        }
+      ]
+    },
+    {
+      "contract": "a4e8aff234eb0f1089eaed5eeb59d9f1d991bbe75fc564408beacd40200b3bb7",
+      "family": "carrier",
+      "gauges": {
+        "radius": "cable"
+      },
+      "permitted_radii_mm": {
+        "radius": [
+          2.04,
+          2.25,
+          2.6,
+          3.1,
+          3.8
+        ]
+      },
+      "size_mm": 15.0,
+      "trace": [
+        {
+          "action": {
+            "axis": "radius",
+            "radius_mm": 2.25
+          },
+          "branches": [
+            {
+              "action": {
+                "axis": "radius",
+                "radius_mm": 2.25
+              },
+              "observation": {
+                "cad": "pass",
+                "child": "a5495bb53a96c2b78c49930e0d8bbe30a2346f4d76ad2042bca86be0f543539f",
+                "decision": "review",
+                "elements": 345,
+                "intrusion_mm": {
+                  "radius": 0.3188813212056627
+                },
+                "mesh_sha256": "ca6020464a8d959c7c1a3d8c97826c4e507394a80c9e7bc8d7369da4feeff5e6"
+              },
+              "state": {
+                "clock": 15,
+                "radius": 2.25
+              }
+            },
+            {
+              "action": {
+                "axis": "radius",
+                "radius_mm": 2.6
+              },
+              "observation": {
+                "cad": "pass",
+                "child": "23816768c0b2990c0654222ed65a5d3ee23d0d3020d49d730a71f96b975e4024",
+                "decision": "placement_or_seed_sensitive",
+                "elements": 346,
+                "intrusion_mm": {
+                  "radius": 0.0
+                },
+                "mesh_sha256": "88ac1399c53347a2deb60afd62f5a7382b2385689269e97f50f89eaf9bae8539"
+              },
+              "state": {
+                "clock": 15,
+                "radius": 2.6
+              }
+            },
+            {
+              "action": {
+                "axis": "radius",
+                "radius_mm": 3.1
+              },
+              "observation": {
+                "cad": "pass",
+                "child": "9cb86b310a169b1bdf5466cb191dbfc6ca11bada462d0362bc86908f0e21edc0",
+                "decision": "replicated_screen",
+                "elements": 303,
+                "intrusion_mm": {
+                  "radius": 0.0
+                },
+                "mesh_sha256": "14e8f6c22cce3b5435bd2db7a7ede9596b066d72ccc749e3c8bbe3e524e145dc"
+              },
+              "state": {
+                "clock": 15,
+                "radius": 3.1
+              }
+            },
+            {
+              "action": {
+                "axis": "radius",
+                "radius_mm": 3.8
+              },
+              "observation": {
+                "cad": "pass",
+                "child": "6401b6f59ce092355f4c6e1c2ee5c1b1dd468ab49307f1de0715945a03b8edcb",
+                "decision": "replicated_screen",
+                "elements": 254,
+                "intrusion_mm": {
+                  "radius": 0.0
+                },
+                "mesh_sha256": "97ac293fc1d9e3551011d770b4f85875a33aa199626ca51a5741998a3689b675"
+              },
+              "state": {
+                "clock": 15,
+                "radius": 3.8
+              }
+            }
+          ],
+          "observation": {
+            "cad": "pass",
+            "child": "499a5ee6d081a013f066d532471f6c18714d7ae7c8a53b4f4b7b4880c9a6c905",
+            "decision": "review",
+            "elements": 392,
+            "intrusion_mm": {
+              "radius": 0.4050637757652118
+            },
+            "mesh_sha256": "d088aa0695d95f475e80380963a7d491bda5fc7a6ddde9386a5d6bef013d9bcf"
+          },
+          "state": {
+            "clock": 15,
+            "radius": 2.04
+          }
+        },
+        {
+          "action": {
+            "axis": "radius",
+            "radius_mm": 2.6
+          },
+          "branches": [
+            {
+              "action": {
+                "axis": "radius",
+                "radius_mm": 2.6
+              },
+              "observation": {
+                "cad": "pass",
+                "child": "23816768c0b2990c0654222ed65a5d3ee23d0d3020d49d730a71f96b975e4024",
+                "decision": "placement_or_seed_sensitive",
+                "elements": 346,
+                "intrusion_mm": {
+                  "radius": 0.0
+                },
+                "mesh_sha256": "88ac1399c53347a2deb60afd62f5a7382b2385689269e97f50f89eaf9bae8539"
+              },
+              "state": {
+                "clock": 15,
+                "radius": 2.6
+              }
+            },
+            {
+              "action": {
+                "axis": "radius",
+                "radius_mm": 3.1
+              },
+              "observation": {
+                "cad": "pass",
+                "child": "9cb86b310a169b1bdf5466cb191dbfc6ca11bada462d0362bc86908f0e21edc0",
+                "decision": "replicated_screen",
+                "elements": 303,
+                "intrusion_mm": {
+                  "radius": 0.0
+                },
+                "mesh_sha256": "14e8f6c22cce3b5435bd2db7a7ede9596b066d72ccc749e3c8bbe3e524e145dc"
+              },
+              "state": {
+                "clock": 15,
+                "radius": 3.1
+              }
+            },
+            {
+              "action": {
+                "axis": "radius",
+                "radius_mm": 3.8
+              },
+              "observation": {
+                "cad": "pass",
+                "child": "6401b6f59ce092355f4c6e1c2ee5c1b1dd468ab49307f1de0715945a03b8edcb",
+                "decision": "replicated_screen",
+                "elements": 254,
+                "intrusion_mm": {
+                  "radius": 0.0
+                },
+                "mesh_sha256": "97ac293fc1d9e3551011d770b4f85875a33aa199626ca51a5741998a3689b675"
+              },
+              "state": {
+                "clock": 15,
+                "radius": 3.8
+              }
+            }
+          ],
+          "observation": {
+            "cad": "pass",
+            "child": "a5495bb53a96c2b78c49930e0d8bbe30a2346f4d76ad2042bca86be0f543539f",
+            "decision": "review",
+            "elements": 345,
+            "intrusion_mm": {
+              "radius": 0.3188813212056627
+            },
+            "mesh_sha256": "ca6020464a8d959c7c1a3d8c97826c4e507394a80c9e7bc8d7369da4feeff5e6"
+          },
+          "state": {
+            "clock": 15,
+            "radius": 2.25
+          }
+        },
+        {
+          "action": null,
+          "branches": [],
+          "observation": {
+            "cad": "pass",
+            "child": "23816768c0b2990c0654222ed65a5d3ee23d0d3020d49d730a71f96b975e4024",
+            "decision": "placement_or_seed_sensitive",
+            "elements": 346,
+            "intrusion_mm": {
+              "radius": 0.0
+            },
+            "mesh_sha256": "88ac1399c53347a2deb60afd62f5a7382b2385689269e97f50f89eaf9bae8539"
+          },
+          "state": {
+            "clock": 15,
+            "radius": 2.6
+          }
+        }
+      ]
+    },
+    {
+      "contract": "2130dde95d1db27657e99381e944d9f5f167fc938885aa21108e9e1a18f527dc",
+      "family": "axle",
+      "gauges": {
+        "ream": "shaft"
+      },
+      "permitted_radii_mm": {
+        "ream": [
+          4.04,
+          4.35,
+          4.9,
+          5.5
+        ]
+      },
+      "size_mm": 3.0,
+      "trace": [
+        {
+          "action": {
+            "axis": "ream",
+            "radius_mm": 4.35
+          },
+          "branches": [
+            {
+              "action": {
+                "axis": "ream",
+                "radius_mm": 4.35
+              },
+              "observation": {
+                "cad": "pass",
+                "child": "968d059f4ca508fa0b0473c96a670d10bba3a7c46b5d0c5e67c41ce3fe4b8676",
+                "decision": "review",
+                "elements": 2989,
+                "intrusion_mm": {
+                  "ream": 0.0
+                },
+                "mesh_sha256": "a9335d54d3e088745e3fef6275916f25470341de88ce07a8b247bc3d594819ec"
+              },
+              "state": {
+                "barrel": 8,
+                "ream": 4.35
+              }
+            },
+            {
+              "action": {
+                "axis": "ream",
+                "radius_mm": 4.9
+              },
+              "observation": {
+                "cad": "pass",
+                "child": "4ee240ba3b15a3be0912971b8fe8a0bd195e6e6897def81085414fcf8844b9b7",
+                "decision": "review",
+                "elements": 2999,
+                "intrusion_mm": {
+                  "ream": 0.0
+                },
+                "mesh_sha256": "6a00aa9962e0f542e4246f0123979052f84c8a3f569fa7795ebd859446742ec0"
+              },
+              "state": {
+                "barrel": 8,
+                "ream": 4.9
+              }
+            },
+            {
+              "action": {
+                "axis": "ream",
+                "radius_mm": 5.5
+              },
+              "observation": {
+                "cad": "pass",
+                "child": "68aaa0a77505433ff5f6ba0441537553f7e256c3852fed773d2d3fadc5b58189",
+                "decision": "review",
+                "elements": 2982,
+                "intrusion_mm": {
+                  "ream": 0.0
+                },
+                "mesh_sha256": "a27c942b6caad82ff63137810bd8e00db3dec5e7035b7a4187d1a53d04031f96"
+              },
+              "state": {
+                "barrel": 8,
+                "ream": 5.5
+              }
+            }
+          ],
+          "observation": {
+            "cad": "pass",
+            "child": "d81e83da1a944b704cbf5442e183877b3d170952180889527bdfcdad56cf5c89",
+            "decision": "review",
+            "elements": 2985,
+            "intrusion_mm": {
+              "ream": 0.27571947135459496
+            },
+            "mesh_sha256": "0fb1aa59ad0398c4f4c4251c35c138b475a31959554f573dfcbd336578d2d465"
+          },
+          "state": {
+            "barrel": 8,
+            "ream": 4.04
+          }
+        },
+        {
+          "action": null,
+          "branches": [],
+          "observation": {
+            "cad": "pass",
+            "child": "968d059f4ca508fa0b0473c96a670d10bba3a7c46b5d0c5e67c41ce3fe4b8676",
+            "decision": "review",
+            "elements": 2989,
+            "intrusion_mm": {
+              "ream": 0.0
+            },
+            "mesh_sha256": "a9335d54d3e088745e3fef6275916f25470341de88ce07a8b247bc3d594819ec"
+          },
+          "state": {
+            "barrel": 8,
+            "ream": 4.35
+          }
+        }
+      ]
+    },
+    {
+      "contract": "2130dde95d1db27657e99381e944d9f5f167fc938885aa21108e9e1a18f527dc",
+      "family": "axle",
+      "gauges": {
+        "ream": "shaft"
+      },
+      "permitted_radii_mm": {
+        "ream": [
+          4.04,
+          4.35,
+          4.9,
+          5.5
+        ]
+      },
+      "size_mm": 6.0,
+      "trace": [
+        {
+          "action": {
+            "axis": "ream",
+            "radius_mm": 4.35
+          },
+          "branches": [
+            {
+              "action": {
+                "axis": "ream",
+                "radius_mm": 4.35
+              },
+              "observation": {
+                "cad": "pass",
+                "child": "968d059f4ca508fa0b0473c96a670d10bba3a7c46b5d0c5e67c41ce3fe4b8676",
+                "decision": "review",
+                "elements": 868,
+                "intrusion_mm": {
+                  "ream": 0.9088303983299251
+                },
+                "mesh_sha256": "a6be0c09ff0ecfbb7d0e98882b72d4e2f21d1a1d085fe89f50a7b73d4d171bc2"
+              },
+              "state": {
+                "barrel": 8,
+                "ream": 4.35
+              }
+            },
+            {
+              "action": {
+                "axis": "ream",
+                "radius_mm": 4.9
+              },
+              "observation": {
+                "cad": "pass",
+                "child": "4ee240ba3b15a3be0912971b8fe8a0bd195e6e6897def81085414fcf8844b9b7",
+                "decision": "review",
+                "elements": 871,
+                "intrusion_mm": {
+                  "ream": 0.0
+                },
+                "mesh_sha256": "db770ca27f167f539cff7d93d0c8e9eb435f87e5380d13ef1f5aa4a4dfad619b"
+              },
+              "state": {
+                "barrel": 8,
+                "ream": 4.9
+              }
+            },
+            {
+              "action": {
+                "axis": "ream",
+                "radius_mm": 5.5
+              },
+              "observation": {
+                "cad": "pass",
+                "child": "68aaa0a77505433ff5f6ba0441537553f7e256c3852fed773d2d3fadc5b58189",
+                "decision": "review",
+                "elements": 884,
+                "intrusion_mm": {
+                  "ream": 0.0
+                },
+                "mesh_sha256": "41f8718358d19d384d738f23b9a88c4a4abcab66af267a2293fe0222f0ced87f"
+              },
+              "state": {
+                "barrel": 8,
+                "ream": 5.5
+              }
+            }
+          ],
+          "observation": {
+            "cad": "pass",
+            "child": "d81e83da1a944b704cbf5442e183877b3d170952180889527bdfcdad56cf5c89",
+            "decision": "review",
+            "elements": 863,
+            "intrusion_mm": {
+              "ream": 1.1536430520926357
+            },
+            "mesh_sha256": "fc11f8eda6b94623250701652298f1a0f34a4915b992264bbb046d491a3dd822"
+          },
+          "state": {
+            "barrel": 8,
+            "ream": 4.04
+          }
+        },
+        {
+          "action": {
+            "axis": "ream",
+            "radius_mm": 4.9
+          },
+          "branches": [
+            {
+              "action": {
+                "axis": "ream",
+                "radius_mm": 4.9
+              },
+              "observation": {
+                "cad": "pass",
+                "child": "4ee240ba3b15a3be0912971b8fe8a0bd195e6e6897def81085414fcf8844b9b7",
+                "decision": "review",
+                "elements": 871,
+                "intrusion_mm": {
+                  "ream": 0.0
+                },
+                "mesh_sha256": "db770ca27f167f539cff7d93d0c8e9eb435f87e5380d13ef1f5aa4a4dfad619b"
+              },
+              "state": {
+                "barrel": 8,
+                "ream": 4.9
+              }
+            },
+            {
+              "action": {
+                "axis": "ream",
+                "radius_mm": 5.5
+              },
+              "observation": {
+                "cad": "pass",
+                "child": "68aaa0a77505433ff5f6ba0441537553f7e256c3852fed773d2d3fadc5b58189",
+                "decision": "review",
+                "elements": 884,
+                "intrusion_mm": {
+                  "ream": 0.0
+                },
+                "mesh_sha256": "41f8718358d19d384d738f23b9a88c4a4abcab66af267a2293fe0222f0ced87f"
+              },
+              "state": {
+                "barrel": 8,
+                "ream": 5.5
+              }
+            }
+          ],
+          "observation": {
+            "cad": "pass",
+            "child": "968d059f4ca508fa0b0473c96a670d10bba3a7c46b5d0c5e67c41ce3fe4b8676",
+            "decision": "review",
+            "elements": 868,
+            "intrusion_mm": {
+              "ream": 0.9088303983299251
+            },
+            "mesh_sha256": "a6be0c09ff0ecfbb7d0e98882b72d4e2f21d1a1d085fe89f50a7b73d4d171bc2"
+          },
+          "state": {
+            "barrel": 8,
+            "ream": 4.35
+          }
+        },
+        {
+          "action": null,
+          "branches": [],
+          "observation": {
+            "cad": "pass",
+            "child": "4ee240ba3b15a3be0912971b8fe8a0bd195e6e6897def81085414fcf8844b9b7",
+            "decision": "review",
+            "elements": 871,
+            "intrusion_mm": {
+              "ream": 0.0
+            },
+            "mesh_sha256": "db770ca27f167f539cff7d93d0c8e9eb435f87e5380d13ef1f5aa4a4dfad619b"
+          },
+          "state": {
+            "barrel": 8,
+            "ream": 4.9
+          }
+        }
+      ]
+    },
+    {
+      "contract": "2130dde95d1db27657e99381e944d9f5f167fc938885aa21108e9e1a18f527dc",
+      "family": "axle",
+      "gauges": {
+        "ream": "shaft"
+      },
+      "permitted_radii_mm": {
+        "ream": [
+          4.04,
+          4.35,
+          4.9,
+          5.5
+        ]
+      },
+      "size_mm": 15.0,
+      "trace": [
+        {
+          "action": {
+            "axis": "ream",
+            "radius_mm": 4.35
+          },
+          "branches": [
+            {
+              "action": {
+                "axis": "ream",
+                "radius_mm": 4.35
+              },
+              "observation": {
+                "cad": "pass",
+                "child": "968d059f4ca508fa0b0473c96a670d10bba3a7c46b5d0c5e67c41ce3fe4b8676",
+                "decision": "review",
+                "elements": 386,
+                "intrusion_mm": {
+                  "ream": 2.716113173549185
+                },
+                "mesh_sha256": "f3e9472bbc14e59cc3d09f8dc3af151d58f3d024a223644b6eac2b1245640984"
+              },
+              "state": {
+                "barrel": 8,
+                "ream": 4.35
+              }
+            },
+            {
+              "action": {
+                "axis": "ream",
+                "radius_mm": 4.9
+              },
+              "observation": {
+                "cad": "pass",
+                "child": "4ee240ba3b15a3be0912971b8fe8a0bd195e6e6897def81085414fcf8844b9b7",
+                "decision": "review",
+                "elements": 376,
+                "intrusion_mm": {
+                  "ream": 3.1732037825687067
+                },
+                "mesh_sha256": "b195b3df140964fe38c870a167c6a8c94801eca4670db315111a85a41c721ce4"
+              },
+              "state": {
+                "barrel": 8,
+                "ream": 4.9
+              }
+            },
+            {
+              "action": {
+                "axis": "ream",
+                "radius_mm": 5.5
+              },
+              "observation": {
+                "cad": "pass",
+                "child": "68aaa0a77505433ff5f6ba0441537553f7e256c3852fed773d2d3fadc5b58189",
+                "decision": "review",
+                "elements": 409,
+                "intrusion_mm": {
+                  "ream": 0.46665300769103935
+                },
+                "mesh_sha256": "22b0326459482856b9011d20f748d3d867e6eddd8e4e5322a63c8d815e559a52"
+              },
+              "state": {
+                "barrel": 8,
+                "ream": 5.5
+              }
+            }
+          ],
+          "observation": {
+            "cad": "pass",
+            "child": "d81e83da1a944b704cbf5442e183877b3d170952180889527bdfcdad56cf5c89",
+            "decision": "review",
+            "elements": 353,
+            "intrusion_mm": {
+              "ream": 3.542020775686914
+            },
+            "mesh_sha256": "492d7ca92a38803e2100c41079613eca9d25424b5d58528a140c9cced0ae9fdb"
+          },
+          "state": {
+            "barrel": 8,
+            "ream": 4.04
+          }
+        },
+        {
+          "action": {
+            "axis": "ream",
+            "radius_mm": 4.9
+          },
+          "branches": [
+            {
+              "action": {
+                "axis": "ream",
+                "radius_mm": 4.9
+              },
+              "observation": {
+                "cad": "pass",
+                "child": "4ee240ba3b15a3be0912971b8fe8a0bd195e6e6897def81085414fcf8844b9b7",
+                "decision": "review",
+                "elements": 376,
+                "intrusion_mm": {
+                  "ream": 3.1732037825687067
+                },
+                "mesh_sha256": "b195b3df140964fe38c870a167c6a8c94801eca4670db315111a85a41c721ce4"
+              },
+              "state": {
+                "barrel": 8,
+                "ream": 4.9
+              }
+            },
+            {
+              "action": {
+                "axis": "ream",
+                "radius_mm": 5.5
+              },
+              "observation": {
+                "cad": "pass",
+                "child": "68aaa0a77505433ff5f6ba0441537553f7e256c3852fed773d2d3fadc5b58189",
+                "decision": "review",
+                "elements": 409,
+                "intrusion_mm": {
+                  "ream": 0.46665300769103935
+                },
+                "mesh_sha256": "22b0326459482856b9011d20f748d3d867e6eddd8e4e5322a63c8d815e559a52"
+              },
+              "state": {
+                "barrel": 8,
+                "ream": 5.5
+              }
+            }
+          ],
+          "observation": {
+            "cad": "pass",
+            "child": "968d059f4ca508fa0b0473c96a670d10bba3a7c46b5d0c5e67c41ce3fe4b8676",
+            "decision": "review",
+            "elements": 386,
+            "intrusion_mm": {
+              "ream": 2.716113173549185
+            },
+            "mesh_sha256": "f3e9472bbc14e59cc3d09f8dc3af151d58f3d024a223644b6eac2b1245640984"
+          },
+          "state": {
+            "barrel": 8,
+            "ream": 4.35
+          }
+        },
+        {
+          "action": {
+            "axis": "ream",
+            "radius_mm": 5.5
+          },
+          "branches": [
+            {
+              "action": {
+                "axis": "ream",
+                "radius_mm": 5.5
+              },
+              "observation": {
+                "cad": "pass",
+                "child": "68aaa0a77505433ff5f6ba0441537553f7e256c3852fed773d2d3fadc5b58189",
+                "decision": "review",
+                "elements": 409,
+                "intrusion_mm": {
+                  "ream": 0.46665300769103935
+                },
+                "mesh_sha256": "22b0326459482856b9011d20f748d3d867e6eddd8e4e5322a63c8d815e559a52"
+              },
+              "state": {
+                "barrel": 8,
+                "ream": 5.5
+              }
+            }
+          ],
+          "observation": {
+            "cad": "pass",
+            "child": "4ee240ba3b15a3be0912971b8fe8a0bd195e6e6897def81085414fcf8844b9b7",
+            "decision": "review",
+            "elements": 376,
+            "intrusion_mm": {
+              "ream": 3.1732037825687067
+            },
+            "mesh_sha256": "b195b3df140964fe38c870a167c6a8c94801eca4670db315111a85a41c721ce4"
+          },
+          "state": {
+            "barrel": 8,
+            "ream": 4.9
+          }
+        },
+        {
+          "action": null,
+          "branches": [],
+          "observation": {
+            "cad": "pass",
+            "child": "68aaa0a77505433ff5f6ba0441537553f7e256c3852fed773d2d3fadc5b58189",
+            "decision": "review",
+            "elements": 409,
+            "intrusion_mm": {
+              "ream": 0.46665300769103935
+            },
+            "mesh_sha256": "22b0326459482856b9011d20f748d3d867e6eddd8e4e5322a63c8d815e559a52"
+          },
+          "state": {
+            "barrel": 8,
+            "ream": 5.5
+          }
+        }
+      ]
+    },
+    {
+      "contract": "a3e36ff21ca38b00462be3874ea19574b02c9b6412eb5edc620a6fbf12a9a52b",
+      "family": "bleed",
+      "gauges": {
+        "ream": "flow"
+      },
+      "permitted_radii_mm": {
+        "ream": [
+          2.05,
+          2.4,
+          2.7,
+          2.9,
+          2.99,
+          3
+        ]
+      },
+      "size_mm": 3.0,
+      "trace": [
+        {
+          "action": {
+            "axis": "ream",
+            "radius_mm": 2.4
+          },
+          "branches": [
+            {
+              "action": {
+                "axis": "ream",
+                "radius_mm": 2.4
+              },
+              "observation": {
+                "cad": "pass",
+                "child": "75839c8ffbdd521f97975858282b26f88f9d841e785cc15bcb0772ef289be5a4",
+                "decision": "placement_or_seed_sensitive",
+                "elements": 2941,
+                "intrusion_mm": {
+                  "ream": 0.07761622773463128
+                },
+                "mesh_sha256": "f94902cc5808ea65404edbfb7dcc98108c301b917f85ecab702844ef3aef6b93"
+              },
+              "state": {
+                "ream": 2.4
+              }
+            },
+            {
+              "action": {
+                "axis": "ream",
+                "radius_mm": 2.7
+              },
+              "observation": {
+                "cad": "pass",
+                "child": "750eb833e9e11e4430799590a06c593e9ec8d46c3fdc310fede2fccd915888df",
+                "decision": "replicated_screen",
+                "elements": 2794,
+                "intrusion_mm": {
+                  "ream": 0.0
+                },
+                "mesh_sha256": "e3b7917720247343e4af4b92b2e23f96e9eea9fcecd6a4703caa9111e09f6ab8"
+              },
+              "state": {
+                "ream": 2.7
+              }
+            },
+            {
+              "action": {
+                "axis": "ream",
+                "radius_mm": 2.9
+              },
+              "observation": {
+                "cad": "pass",
+                "child": "891d68078849c590102a21221c198f6730b93d7db8db9314e0ea45099471feba",
+                "decision": "replicated_screen",
+                "elements": 2617,
+                "intrusion_mm": {
+                  "ream": 0.0
+                },
+                "mesh_sha256": "7d5906a354b812492f76dbf66f040688068b37cdccba169650c98f71d783894f"
+              },
+              "state": {
+                "ream": 2.9
+              }
+            },
+            {
+              "action": {
+                "axis": "ream",
+                "radius_mm": 2.99
+              },
+              "observation": {
+                "cad": "pass",
+                "child": "e231d37ca47e8ecc1a390183310040a646a33020c8925dfd301fa74d9c978d74",
+                "decision": "replicated_screen",
+                "elements": 2649,
+                "intrusion_mm": {
+                  "ream": 0.0
+                },
+                "mesh_sha256": "17f10d375c78966f6eb74aaadd1821426fcdf330fb0b9273a7ff5500e9ac27c3"
+              },
+              "state": {
+                "ream": 2.99
+              }
+            },
+            {
+              "action": {
+                "axis": "ream",
+                "radius_mm": 3
+              },
+              "observation": {
+                "cad": "pass",
+                "child": "4e1e10f94346a3f3d05cbd3ccc237b6aaec8d0ac47061f067978621944b8fe0a",
+                "decision": "replicated_screen",
+                "elements": 2642,
+                "intrusion_mm": {
+                  "ream": 0.0
+                },
+                "mesh_sha256": "4b68e6eae101d2bace4698a036d303be0930cc5a001213adda0a1ba0d4c02519"
+              },
+              "state": {
+                "ream": 3
+              }
+            }
+          ],
+          "observation": {
+            "cad": "pass",
+            "child": "1ea7a48ff5b7dcb31b426b139cc9b671ec93c6b3a7d2daf374c2c449823b45df",
+            "decision": "review",
+            "elements": 3217,
+            "intrusion_mm": {
+              "ream": 0.41412484728551524
+            },
+            "mesh_sha256": "d795e2c8e6ef7d53da2ea07474ab225d47a55b1a822f81f30a6bedeca5119e28"
+          },
+          "state": {
+            "ream": 2.05
+          }
+        },
+        {
+          "action": null,
+          "branches": [],
+          "observation": {
+            "cad": "pass",
+            "child": "75839c8ffbdd521f97975858282b26f88f9d841e785cc15bcb0772ef289be5a4",
+            "decision": "placement_or_seed_sensitive",
+            "elements": 2941,
+            "intrusion_mm": {
+              "ream": 0.07761622773463128
+            },
+            "mesh_sha256": "f94902cc5808ea65404edbfb7dcc98108c301b917f85ecab702844ef3aef6b93"
+          },
+          "state": {
+            "ream": 2.4
+          }
+        }
+      ]
+    },
+    {
+      "contract": "a3e36ff21ca38b00462be3874ea19574b02c9b6412eb5edc620a6fbf12a9a52b",
+      "family": "bleed",
+      "gauges": {
+        "ream": "flow"
+      },
+      "permitted_radii_mm": {
+        "ream": [
+          2.05,
+          2.4,
+          2.7,
+          2.9,
+          2.99,
+          3
+        ]
+      },
+      "size_mm": 6.0,
+      "trace": [
+        {
+          "action": {
+            "axis": "ream",
+            "radius_mm": 2.4
+          },
+          "branches": [
+            {
+              "action": {
+                "axis": "ream",
+                "radius_mm": 2.4
+              },
+              "observation": {
+                "cad": "pass",
+                "child": "75839c8ffbdd521f97975858282b26f88f9d841e785cc15bcb0772ef289be5a4",
+                "decision": "placement_or_seed_sensitive",
+                "elements": 789,
+                "intrusion_mm": {
+                  "ream": 0.5028155672312031
+                },
+                "mesh_sha256": "267730a1f24771da80471db80118718fdb841f218c7e4db19d8555446fdcc0cb"
+              },
+              "state": {
+                "ream": 2.4
+              }
+            },
+            {
+              "action": {
+                "axis": "ream",
+                "radius_mm": 2.7
+              },
+              "observation": {
+                "cad": "pass",
+                "child": "750eb833e9e11e4430799590a06c593e9ec8d46c3fdc310fede2fccd915888df",
+                "decision": "review",
+                "elements": 705,
+                "intrusion_mm": {
+                  "ream": 0.31657753498126895
+                },
+                "mesh_sha256": "c9f41b33ac09b4f475ab59f0500fd2a94ee9ccd22d654115ac1eaf698cd54111"
+              },
+              "state": {
+                "ream": 2.7
+              }
+            },
+            {
+              "action": {
+                "axis": "ream",
+                "radius_mm": 2.9
+              },
+              "observation": {
+                "cad": "pass",
+                "child": "891d68078849c590102a21221c198f6730b93d7db8db9314e0ea45099471feba",
+                "decision": "unverified",
+                "elements": 755,
+                "intrusion_mm": {
+                  "ream": 0.19187957460972704
+                },
+                "mesh_sha256": "fc0ae53e358ed6a2b0ea2504810a3e801e3b74ad2b2c805c5e217b3215e04120"
+              },
+              "state": {
+                "ream": 2.9
+              }
+            },
+            {
+              "action": {
+                "axis": "ream",
+                "radius_mm": 2.99
+              },
+              "observation": {
+                "cad": "pass",
+                "child": "e231d37ca47e8ecc1a390183310040a646a33020c8925dfd301fa74d9c978d74",
+                "decision": "unverified",
+                "elements": 794,
+                "intrusion_mm": {
+                  "ream": 0.0
+                },
+                "mesh_sha256": "7513903479f2a62304d6d028769851f21a99a5ac289377c5851db83bcc4f978e"
+              },
+              "state": {
+                "ream": 2.99
+              }
+            },
+            {
+              "action": {
+                "axis": "ream",
+                "radius_mm": 3
+              },
+              "observation": {
+                "cad": "pass",
+                "child": "4e1e10f94346a3f3d05cbd3ccc237b6aaec8d0ac47061f067978621944b8fe0a",
+                "decision": "replicated_screen",
+                "elements": 781,
+                "intrusion_mm": {
+                  "ream": 0.0
+                },
+                "mesh_sha256": "a64e738753e87f2dac5d7819f02be5b9f492ee01abc8ff7f221afa79fa378283"
+              },
+              "state": {
+                "ream": 3
+              }
+            }
+          ],
+          "observation": {
+            "cad": "pass",
+            "child": "1ea7a48ff5b7dcb31b426b139cc9b671ec93c6b3a7d2daf374c2c449823b45df",
+            "decision": "review",
+            "elements": 719,
+            "intrusion_mm": {
+              "ream": 0.8897377212102366
+            },
+            "mesh_sha256": "7ed57da008827220d01cdf28c73826a03148a38cb84d0ee18defc4ee47951502"
+          },
+          "state": {
+            "ream": 2.05
+          }
+        },
+        {
+          "action": null,
+          "branches": [],
+          "observation": {
+            "cad": "pass",
+            "child": "75839c8ffbdd521f97975858282b26f88f9d841e785cc15bcb0772ef289be5a4",
+            "decision": "placement_or_seed_sensitive",
+            "elements": 789,
+            "intrusion_mm": {
+              "ream": 0.5028155672312031
+            },
+            "mesh_sha256": "267730a1f24771da80471db80118718fdb841f218c7e4db19d8555446fdcc0cb"
+          },
+          "state": {
+            "ream": 2.4
+          }
+        }
+      ]
+    },
+    {
+      "contract": "a3e36ff21ca38b00462be3874ea19574b02c9b6412eb5edc620a6fbf12a9a52b",
+      "family": "bleed",
+      "gauges": {
+        "ream": "flow"
+      },
+      "permitted_radii_mm": {
+        "ream": [
+          2.05,
+          2.4,
+          2.7,
+          2.9,
+          2.99,
+          3
+        ]
+      },
+      "size_mm": 15.0,
+      "trace": [
+        {
+          "action": {
+            "axis": "ream",
+            "radius_mm": 2.4
+          },
+          "branches": [
+            {
+              "action": {
+                "axis": "ream",
+                "radius_mm": 2.4
+              },
+              "observation": {
+                "cad": "pass",
+                "child": "75839c8ffbdd521f97975858282b26f88f9d841e785cc15bcb0772ef289be5a4",
+                "decision": "review",
+                "elements": 365,
+                "intrusion_mm": {
+                  "ream": 0.0
+                },
+                "mesh_sha256": "2f10588cdadc6901f83dd2168bd2f40c249cac7b0ab1a747e050070d522e4dd2"
+              },
+              "state": {
+                "ream": 2.4
+              }
+            },
+            {
+              "action": {
+                "axis": "ream",
+                "radius_mm": 2.7
+              },
+              "observation": {
+                "cad": "pass",
+                "child": "750eb833e9e11e4430799590a06c593e9ec8d46c3fdc310fede2fccd915888df",
+                "decision": "review",
+                "elements": 366,
+                "intrusion_mm": {
+                  "ream": 0.0
+                },
+                "mesh_sha256": "3817449c63db6b8371f98ac04a29cf9db139deb654fc3d69a85cf974eb6f0232"
+              },
+              "state": {
+                "ream": 2.7
+              }
+            },
+            {
+              "action": {
+                "axis": "ream",
+                "radius_mm": 2.9
+              },
+              "observation": {
+                "cad": "pass",
+                "child": "891d68078849c590102a21221c198f6730b93d7db8db9314e0ea45099471feba",
+                "decision": "review",
+                "elements": 370,
+                "intrusion_mm": {
+                  "ream": 0.0
+                },
+                "mesh_sha256": "a696ce76c318c404aa14cf59c870f6fdecc3825545aecacad3a018ca3b4971ee"
+              },
+              "state": {
+                "ream": 2.9
+              }
+            },
+            {
+              "action": {
+                "axis": "ream",
+                "radius_mm": 2.99
+              },
+              "observation": {
+                "cad": "pass",
+                "child": "e231d37ca47e8ecc1a390183310040a646a33020c8925dfd301fa74d9c978d74",
+                "decision": "unverified",
+                "elements": null,
+                "intrusion_mm": {
+                  "ream": null
+                },
+                "mesh_sha256": null
+              },
+              "state": {
+                "ream": 2.99
+              }
+            },
+            {
+              "action": {
+                "axis": "ream",
+                "radius_mm": 3
+              },
+              "observation": {
+                "cad": "pass",
+                "child": "4e1e10f94346a3f3d05cbd3ccc237b6aaec8d0ac47061f067978621944b8fe0a",
+                "decision": "unverified",
+                "elements": null,
+                "intrusion_mm": {
+                  "ream": null
+                },
+                "mesh_sha256": null
+              },
+              "state": {
+                "ream": 3
+              }
+            }
+          ],
+          "observation": {
+            "cad": "pass",
+            "child": "1ea7a48ff5b7dcb31b426b139cc9b671ec93c6b3a7d2daf374c2c449823b45df",
+            "decision": "review",
+            "elements": 375,
+            "intrusion_mm": {
+              "ream": 0.254705462572385
+            },
+            "mesh_sha256": "f40d1da4b8ceaf8b0463a0a66073e4bc8cf91ecc7cbe9ecdf6008bd92929977a"
+          },
+          "state": {
+            "ream": 2.05
+          }
+        },
+        {
+          "action": null,
+          "branches": [],
+          "observation": {
+            "cad": "pass",
+            "child": "75839c8ffbdd521f97975858282b26f88f9d841e785cc15bcb0772ef289be5a4",
+            "decision": "review",
+            "elements": 365,
+            "intrusion_mm": {
+              "ream": 0.0
+            },
+            "mesh_sha256": "2f10588cdadc6901f83dd2168bd2f40c249cac7b0ab1a747e050070d522e4dd2"
+          },
+          "state": {
+            "ream": 2.4
+          }
+        }
+      ]
+    },
+    {
+      "contract": "4daa92a6303f3ddebe306d858780cfe7ba23ca717d6ee5a9bcd4993489a93a76",
+      "family": "rotor",
+      "gauges": {
+        "left": "inlet",
+        "right": "outlet"
+      },
+      "permitted_radii_mm": {
+        "left": [
+          2.55,
+          2.9,
+          3.6
+        ],
+        "right": [
+          2.55,
+          3.1,
+          4.1
+        ]
+      },
+      "size_mm": 3.0,
+      "trace": [
+        {
+          "action": {
+            "axis": "right",
+            "radius_mm": 3.1
+          },
+          "branches": [
+            {
+              "action": {
+                "axis": "left",
+                "radius_mm": 2.9
+              },
+              "observation": {
+                "cad": "pass",
+                "child": "83b7296969d3709acae21d7a4c41896398935a06a7029d82a2a0eeab6e3fd888",
+                "decision": "review",
+                "elements": 3009,
+                "intrusion_mm": {
+                  "left": 0.0,
+                  "right": 0.3286903693001464
+                },
+                "mesh_sha256": "a93e0de18084be723a494018aea0d7ea32c0af64101afed52b3f68ca4cd655b8"
+              },
+              "state": {
+                "left": 2.9,
+                "right": 2.55
+              }
+            },
+            {
+              "action": {
+                "axis": "left",
+                "radius_mm": 3.6
+              },
+              "observation": {
+                "cad": "pass",
+                "child": "0ac679b39df5b60c9500158f1c392045a83f8d057910a51953f4a3464a397efc",
+                "decision": "review",
+                "elements": 2890,
+                "intrusion_mm": {
+                  "left": 0.0,
+                  "right": 0.30568917425350195
+                },
+                "mesh_sha256": "d5ace5f5705318722efb053c0cc56e7c3a1c6099e29f8489802d1f5fbdfa9ed8"
+              },
+              "state": {
+                "left": 3.6,
+                "right": 2.55
+              }
+            },
+            {
+              "action": {
+                "axis": "right",
+                "radius_mm": 3.1
+              },
+              "observation": {
+                "cad": "pass",
+                "child": "47bd8e6de824f4ea903c6f09c0c2b2bab012ce0e54a8d465a9f02ad9854e3183",
+                "decision": "review",
+                "elements": 2924,
+                "intrusion_mm": {
+                  "left": 0.32846929324968377,
+                  "right": 0.0
+                },
+                "mesh_sha256": "7c7d6d9babb10ecff10123f8e830d5ff89a177fae46671f4d611b9378981e4b8"
+              },
+              "state": {
+                "left": 2.55,
+                "right": 3.1
+              }
+            },
+            {
+              "action": {
+                "axis": "right",
+                "radius_mm": 4.1
+              },
+              "observation": {
+                "cad": "pass",
+                "child": "da4a9502f0e704b0d4db12b32a6d23b7b63c3e69e4be0d0bb3e3b58227665973",
+                "decision": "review",
+                "elements": 2809,
+                "intrusion_mm": {
+                  "left": 0.32846929324968377,
+                  "right": 0.0
+                },
+                "mesh_sha256": "b55dcf4054312f6b7e220a959cae88364c97523fba761215836fa28b1ceced08"
+              },
+              "state": {
+                "left": 2.55,
+                "right": 4.1
+              }
+            }
+          ],
+          "observation": {
+            "cad": "pass",
+            "child": "bc3a3a8e1dbfec6e1b63f00e79161310db98b73624dff0944ef06ccf9fdb2382",
+            "decision": "review",
+            "elements": 3204,
+            "intrusion_mm": {
+              "left": 0.32846929324968377,
+              "right": 0.3286903693001464
+            },
+            "mesh_sha256": "b0240ffebe7ff3cf8c4ccbe9f8e9fa1b8dc441a89e2a5fa8b2812c7eeab36f5c"
+          },
+          "state": {
+            "left": 2.55,
+            "right": 2.55
+          }
+        },
+        {
+          "action": {
+            "axis": "left",
+            "radius_mm": 2.9
+          },
+          "branches": [
+            {
+              "action": {
+                "axis": "left",
+                "radius_mm": 2.9
+              },
+              "observation": {
+                "cad": "pass",
+                "child": "0292fec4471cad85a0680ad18218dc778643854dfe5dcfc3ecafbfaf5c2bd668",
+                "decision": "replicated_screen",
+                "elements": 2739,
+                "intrusion_mm": {
+                  "left": 0.0,
+                  "right": 0.0
+                },
+                "mesh_sha256": "0096b5a12ce0e0085c14a57a476f27e206a7af44def13def2e435f3a6a668c28"
+              },
+              "state": {
+                "left": 2.9,
+                "right": 3.1
+              }
+            },
+            {
+              "action": {
+                "axis": "left",
+                "radius_mm": 3.6
+              },
+              "observation": {
+                "cad": "pass",
+                "child": "b88a91d308ac97b92ce53c4b6c8792e9f2dd6b50e061aaf2b4142609ff5b881c",
+                "decision": "replicated_screen",
+                "elements": 2634,
+                "intrusion_mm": {
+                  "left": 0.0,
+                  "right": 0.0
+                },
+                "mesh_sha256": "bca707ef9b64e6d93b63b48f348aa2b7217d9509b743eff571796aa76af870fe"
+              },
+              "state": {
+                "left": 3.6,
+                "right": 3.1
+              }
+            },
+            {
+              "action": {
+                "axis": "right",
+                "radius_mm": 4.1
+              },
+              "observation": {
+                "cad": "pass",
+                "child": "da4a9502f0e704b0d4db12b32a6d23b7b63c3e69e4be0d0bb3e3b58227665973",
+                "decision": "review",
+                "elements": 2809,
+                "intrusion_mm": {
+                  "left": 0.32846929324968377,
+                  "right": 0.0
+                },
+                "mesh_sha256": "b55dcf4054312f6b7e220a959cae88364c97523fba761215836fa28b1ceced08"
+              },
+              "state": {
+                "left": 2.55,
+                "right": 4.1
+              }
+            }
+          ],
+          "observation": {
+            "cad": "pass",
+            "child": "47bd8e6de824f4ea903c6f09c0c2b2bab012ce0e54a8d465a9f02ad9854e3183",
+            "decision": "review",
+            "elements": 2924,
+            "intrusion_mm": {
+              "left": 0.32846929324968377,
+              "right": 0.0
+            },
+            "mesh_sha256": "7c7d6d9babb10ecff10123f8e830d5ff89a177fae46671f4d611b9378981e4b8"
+          },
+          "state": {
+            "left": 2.55,
+            "right": 3.1
+          }
+        },
+        {
+          "action": null,
+          "branches": [],
+          "observation": {
+            "cad": "pass",
+            "child": "0292fec4471cad85a0680ad18218dc778643854dfe5dcfc3ecafbfaf5c2bd668",
+            "decision": "replicated_screen",
+            "elements": 2739,
+            "intrusion_mm": {
+              "left": 0.0,
+              "right": 0.0
+            },
+            "mesh_sha256": "0096b5a12ce0e0085c14a57a476f27e206a7af44def13def2e435f3a6a668c28"
+          },
+          "state": {
+            "left": 2.9,
+            "right": 3.1
+          }
+        }
+      ]
+    },
+    {
+      "contract": "4daa92a6303f3ddebe306d858780cfe7ba23ca717d6ee5a9bcd4993489a93a76",
+      "family": "rotor",
+      "gauges": {
+        "left": "inlet",
+        "right": "outlet"
+      },
+      "permitted_radii_mm": {
+        "left": [
+          2.55,
+          2.9,
+          3.6
+        ],
+        "right": [
+          2.55,
+          3.1,
+          4.1
+        ]
+      },
+      "size_mm": 6.0,
+      "trace": [
+        {
+          "action": {
+            "axis": "left",
+            "radius_mm": 2.9
+          },
+          "branches": [
+            {
+              "action": {
+                "axis": "left",
+                "radius_mm": 2.9
+              },
+              "observation": {
+                "cad": "pass",
+                "child": "83b7296969d3709acae21d7a4c41896398935a06a7029d82a2a0eeab6e3fd888",
+                "decision": "review",
+                "elements": 1186,
+                "intrusion_mm": {
+                  "left": 0.6718957641524146,
+                  "right": 0.9101010052600835
+                },
+                "mesh_sha256": "5bc512e2acd7e520356bab9d10fc39d845df3a8d5da2ff9e406ffbb47e926e13"
+              },
+              "state": {
+                "left": 2.9,
+                "right": 2.55
+              }
+            },
+            {
+              "action": {
+                "axis": "left",
+                "radius_mm": 3.6
+              },
+              "observation": {
+                "cad": "pass",
+                "child": "0ac679b39df5b60c9500158f1c392045a83f8d057910a51953f4a3464a397efc",
+                "decision": "review",
+                "elements": 999,
+                "intrusion_mm": {
+                  "left": 0.0,
+                  "right": 0.9101010052600835
+                },
+                "mesh_sha256": "d1bd30cf603d2faad7db0ca1515907531631f81fb9837f20f0610d0b88d4b7e1"
+              },
+              "state": {
+                "left": 3.6,
+                "right": 2.55
+              }
+            },
+            {
+              "action": {
+                "axis": "right",
+                "radius_mm": 3.1
+              },
+              "observation": {
+                "cad": "pass",
+                "child": "47bd8e6de824f4ea903c6f09c0c2b2bab012ce0e54a8d465a9f02ad9854e3183",
+                "decision": "review",
+                "elements": 1189,
+                "intrusion_mm": {
+                  "left": 0.9101010052600835,
+                  "right": 0.07632240434910909
+                },
+                "mesh_sha256": "12ced055dbfb1e6a006551aac74a1e709aa475240f20275fd26ceb1fac5dc5db"
+              },
+              "state": {
+                "left": 2.55,
+                "right": 3.1
+              }
+            },
+            {
+              "action": {
+                "axis": "right",
+                "radius_mm": 4.1
+              },
+              "observation": {
+                "cad": "pass",
+                "child": "da4a9502f0e704b0d4db12b32a6d23b7b63c3e69e4be0d0bb3e3b58227665973",
+                "decision": "review",
+                "elements": 881,
+                "intrusion_mm": {
+                  "left": 0.9101010052600835,
+                  "right": 0.0
+                },
+                "mesh_sha256": "67ecf28b18c6f2bd4b323e6f1690eff6e5b426071b4cd452a5de6c4db59a49f3"
+              },
+              "state": {
+                "left": 2.55,
+                "right": 4.1
+              }
+            }
+          ],
+          "observation": {
+            "cad": "pass",
+            "child": "bc3a3a8e1dbfec6e1b63f00e79161310db98b73624dff0944ef06ccf9fdb2382",
+            "decision": "review",
+            "elements": 1219,
+            "intrusion_mm": {
+              "left": 0.9101010052600835,
+              "right": 0.9101010052600831
+            },
+            "mesh_sha256": "61153664c85e31244ea64ef06a48837c0cfc2af9745b4c0c752d715daf86b210"
+          },
+          "state": {
+            "left": 2.55,
+            "right": 2.55
+          }
+        },
+        {
+          "action": {
+            "axis": "right",
+            "radius_mm": 3.1
+          },
+          "branches": [
+            {
+              "action": {
+                "axis": "left",
+                "radius_mm": 3.6
+              },
+              "observation": {
+                "cad": "pass",
+                "child": "0ac679b39df5b60c9500158f1c392045a83f8d057910a51953f4a3464a397efc",
+                "decision": "review",
+                "elements": 999,
+                "intrusion_mm": {
+                  "left": 0.0,
+                  "right": 0.9101010052600835
+                },
+                "mesh_sha256": "d1bd30cf603d2faad7db0ca1515907531631f81fb9837f20f0610d0b88d4b7e1"
+              },
+              "state": {
+                "left": 3.6,
+                "right": 2.55
+              }
+            },
+            {
+              "action": {
+                "axis": "right",
+                "radius_mm": 3.1
+              },
+              "observation": {
+                "cad": "pass",
+                "child": "0292fec4471cad85a0680ad18218dc778643854dfe5dcfc3ecafbfaf5c2bd668",
+                "decision": "review",
+                "elements": 1021,
+                "intrusion_mm": {
+                  "left": 0.6718957641524146,
+                  "right": 0.07632240434910909
+                },
+                "mesh_sha256": "d713502236a566bf4b3bc65ac0e906363efbe54a6d6c1287e58186ec185b3225"
+              },
+              "state": {
+                "left": 2.9,
+                "right": 3.1
+              }
+            },
+            {
+              "action": {
+                "axis": "right",
+                "radius_mm": 4.1
+              },
+              "observation": {
+                "cad": "pass",
+                "child": "4996c07bf356049321546437f7f0b7de31a1335d03751c52a7df91368ee02f09",
+                "decision": "review",
+                "elements": 807,
+                "intrusion_mm": {
+                  "left": 0.6718957641524146,
+                  "right": 0.0
+                },
+                "mesh_sha256": "300e4c69f1ae479cdcd9079687cee2f97df386632a1697f134e91fc333630c75"
+              },
+              "state": {
+                "left": 2.9,
+                "right": 4.1
+              }
+            }
+          ],
+          "observation": {
+            "cad": "pass",
+            "child": "83b7296969d3709acae21d7a4c41896398935a06a7029d82a2a0eeab6e3fd888",
+            "decision": "review",
+            "elements": 1186,
+            "intrusion_mm": {
+              "left": 0.6718957641524146,
+              "right": 0.9101010052600835
+            },
+            "mesh_sha256": "5bc512e2acd7e520356bab9d10fc39d845df3a8d5da2ff9e406ffbb47e926e13"
+          },
+          "state": {
+            "left": 2.9,
+            "right": 2.55
+          }
+        },
+        {
+          "action": {
+            "axis": "left",
+            "radius_mm": 3.6
+          },
+          "branches": [
+            {
+              "action": {
+                "axis": "left",
+                "radius_mm": 3.6
+              },
+              "observation": {
+                "cad": "pass",
+                "child": "b88a91d308ac97b92ce53c4b6c8792e9f2dd6b50e061aaf2b4142609ff5b881c",
+                "decision": "review",
+                "elements": 958,
+                "intrusion_mm": {
+                  "left": 0.0,
+                  "right": 0.07632240434910909
+                },
+                "mesh_sha256": "0df80484236c9dc2c047d6c50a256ac764232a46ee71985716067b5ab6715a55"
+              },
+              "state": {
+                "left": 3.6,
+                "right": 3.1
+              }
+            },
+            {
+              "action": {
+                "axis": "right",
+                "radius_mm": 4.1
+              },
+              "observation": {
+                "cad": "pass",
+                "child": "4996c07bf356049321546437f7f0b7de31a1335d03751c52a7df91368ee02f09",
+                "decision": "review",
+                "elements": 807,
+                "intrusion_mm": {
+                  "left": 0.6718957641524146,
+                  "right": 0.0
+                },
+                "mesh_sha256": "300e4c69f1ae479cdcd9079687cee2f97df386632a1697f134e91fc333630c75"
+              },
+              "state": {
+                "left": 2.9,
+                "right": 4.1
+              }
+            }
+          ],
+          "observation": {
+            "cad": "pass",
+            "child": "0292fec4471cad85a0680ad18218dc778643854dfe5dcfc3ecafbfaf5c2bd668",
+            "decision": "review",
+            "elements": 1021,
+            "intrusion_mm": {
+              "left": 0.6718957641524146,
+              "right": 0.07632240434910909
+            },
+            "mesh_sha256": "d713502236a566bf4b3bc65ac0e906363efbe54a6d6c1287e58186ec185b3225"
+          },
+          "state": {
+            "left": 2.9,
+            "right": 3.1
+          }
+        },
+        {
+          "action": {
+            "axis": "right",
+            "radius_mm": 4.1
+          },
+          "branches": [
+            {
+              "action": {
+                "axis": "right",
+                "radius_mm": 4.1
+              },
+              "observation": {
+                "cad": "pass",
+                "child": "1e4dfa65d0d713950c356dfc18ea51e4aa3343bdb464d577b1a76578abcc6f92",
+                "decision": "replicated_screen",
+                "elements": 763,
+                "intrusion_mm": {
+                  "left": 0.0,
+                  "right": 0.0
+                },
+                "mesh_sha256": "7f73479d8a0d9e017daa991177d5701186aedfdaae5b5e607023fdefe9459150"
+              },
+              "state": {
+                "left": 3.6,
+                "right": 4.1
+              }
+            }
+          ],
+          "observation": {
+            "cad": "pass",
+            "child": "b88a91d308ac97b92ce53c4b6c8792e9f2dd6b50e061aaf2b4142609ff5b881c",
+            "decision": "review",
+            "elements": 958,
+            "intrusion_mm": {
+              "left": 0.0,
+              "right": 0.07632240434910909
+            },
+            "mesh_sha256": "0df80484236c9dc2c047d6c50a256ac764232a46ee71985716067b5ab6715a55"
+          },
+          "state": {
+            "left": 3.6,
+            "right": 3.1
+          }
+        },
+        {
+          "action": null,
+          "branches": [],
+          "observation": {
+            "cad": "pass",
+            "child": "1e4dfa65d0d713950c356dfc18ea51e4aa3343bdb464d577b1a76578abcc6f92",
+            "decision": "replicated_screen",
+            "elements": 763,
+            "intrusion_mm": {
+              "left": 0.0,
+              "right": 0.0
+            },
+            "mesh_sha256": "7f73479d8a0d9e017daa991177d5701186aedfdaae5b5e607023fdefe9459150"
+          },
+          "state": {
+            "left": 3.6,
+            "right": 4.1
+          }
+        }
+      ]
+    },
+    {
+      "contract": "4daa92a6303f3ddebe306d858780cfe7ba23ca717d6ee5a9bcd4993489a93a76",
+      "family": "rotor",
+      "gauges": {
+        "left": "inlet",
+        "right": "outlet"
+      },
+      "permitted_radii_mm": {
+        "left": [
+          2.55,
+          2.9,
+          3.6
+        ],
+        "right": [
+          2.55,
+          3.1,
+          4.1
+        ]
+      },
+      "size_mm": 15.0,
+      "trace": [
+        {
+          "action": {
+            "axis": "left",
+            "radius_mm": 2.9
+          },
+          "branches": [
+            {
+              "action": {
+                "axis": "left",
+                "radius_mm": 2.9
+              },
+              "observation": {
+                "cad": "pass",
+                "child": "83b7296969d3709acae21d7a4c41896398935a06a7029d82a2a0eeab6e3fd888",
+                "decision": "review",
+                "elements": 581,
+                "intrusion_mm": {
+                  "left": 0.2627103426600912,
+                  "right": 0.4437227246874631
+                },
+                "mesh_sha256": "1d51baefa551508a108e304ba3d33b87c90bf7813d69fafb7c7d309ef9dfc1ab"
+              },
+              "state": {
+                "left": 2.9,
+                "right": 2.55
+              }
+            },
+            {
+              "action": {
+                "axis": "left",
+                "radius_mm": 3.6
+              },
+              "observation": {
+                "cad": "pass",
+                "child": "0ac679b39df5b60c9500158f1c392045a83f8d057910a51953f4a3464a397efc",
+                "decision": "review",
+                "elements": 545,
+                "intrusion_mm": {
+                  "left": 0.0,
+                  "right": 0.4437227246874631
+                },
+                "mesh_sha256": "c93801802abd8b9dab17ab412448660faec6afcf2a1455effbfd5b7c5cae8160"
+              },
+              "state": {
+                "left": 3.6,
+                "right": 2.55
+              }
+            },
+            {
+              "action": {
+                "axis": "right",
+                "radius_mm": 3.1
+              },
+              "observation": {
+                "cad": "pass",
+                "child": "47bd8e6de824f4ea903c6f09c0c2b2bab012ce0e54a8d465a9f02ad9854e3183",
+                "decision": "review",
+                "elements": 612,
+                "intrusion_mm": {
+                  "left": 0.4980897746376818,
+                  "right": 0.0
+                },
+                "mesh_sha256": "821aab34b63ec2f4c5669c41d354fe2d523664ba17545a14809cccff2ebf44ae"
+              },
+              "state": {
+                "left": 2.55,
+                "right": 3.1
+              }
+            },
+            {
+              "action": {
+                "axis": "right",
+                "radius_mm": 4.1
+              },
+              "observation": {
+                "cad": "pass",
+                "child": "da4a9502f0e704b0d4db12b32a6d23b7b63c3e69e4be0d0bb3e3b58227665973",
+                "decision": "review",
+                "elements": 474,
+                "intrusion_mm": {
+                  "left": 0.4980897746376818,
+                  "right": 0.0
+                },
+                "mesh_sha256": "977375d7a87008b6c54471462f113a506e8a183b151659787c118047be0c08da"
+              },
+              "state": {
+                "left": 2.55,
+                "right": 4.1
+              }
+            }
+          ],
+          "observation": {
+            "cad": "pass",
+            "child": "bc3a3a8e1dbfec6e1b63f00e79161310db98b73624dff0944ef06ccf9fdb2382",
+            "decision": "review",
+            "elements": 634,
+            "intrusion_mm": {
+              "left": 0.4980897746376818,
+              "right": 0.4437227246874631
+            },
+            "mesh_sha256": "0949b43dd9d3d84399a720080c3a48d088f6b8e2cab2727ffc59a61f3b3d377c"
+          },
+          "state": {
+            "left": 2.55,
+            "right": 2.55
+          }
+        },
+        {
+          "action": {
+            "axis": "right",
+            "radius_mm": 3.1
+          },
+          "branches": [
+            {
+              "action": {
+                "axis": "left",
+                "radius_mm": 3.6
+              },
+              "observation": {
+                "cad": "pass",
+                "child": "0ac679b39df5b60c9500158f1c392045a83f8d057910a51953f4a3464a397efc",
+                "decision": "review",
+                "elements": 545,
+                "intrusion_mm": {
+                  "left": 0.0,
+                  "right": 0.4437227246874631
+                },
+                "mesh_sha256": "c93801802abd8b9dab17ab412448660faec6afcf2a1455effbfd5b7c5cae8160"
+              },
+              "state": {
+                "left": 3.6,
+                "right": 2.55
+              }
+            },
+            {
+              "action": {
+                "axis": "right",
+                "radius_mm": 3.1
+              },
+              "observation": {
+                "cad": "pass",
+                "child": "0292fec4471cad85a0680ad18218dc778643854dfe5dcfc3ecafbfaf5c2bd668",
+                "decision": "review",
+                "elements": 520,
+                "intrusion_mm": {
+                  "left": 0.2627103426600912,
+                  "right": 0.0
+                },
+                "mesh_sha256": "0e59fb053ff277769b288bd90b38ca720e54f5f30cc4945bfac54f78ccc503bb"
+              },
+              "state": {
+                "left": 2.9,
+                "right": 3.1
+              }
+            },
+            {
+              "action": {
+                "axis": "right",
+                "radius_mm": 4.1
+              },
+              "observation": {
+                "cad": "pass",
+                "child": "4996c07bf356049321546437f7f0b7de31a1335d03751c52a7df91368ee02f09",
+                "decision": "review",
+                "elements": 410,
+                "intrusion_mm": {
+                  "left": 0.2627103426600912,
+                  "right": 0.0
+                },
+                "mesh_sha256": "80e581750d2cd6ecfc6a05ed675e5364851911302da2163286678c8e4f50c89b"
+              },
+              "state": {
+                "left": 2.9,
+                "right": 4.1
+              }
+            }
+          ],
+          "observation": {
+            "cad": "pass",
+            "child": "83b7296969d3709acae21d7a4c41896398935a06a7029d82a2a0eeab6e3fd888",
+            "decision": "review",
+            "elements": 581,
+            "intrusion_mm": {
+              "left": 0.2627103426600912,
+              "right": 0.4437227246874631
+            },
+            "mesh_sha256": "1d51baefa551508a108e304ba3d33b87c90bf7813d69fafb7c7d309ef9dfc1ab"
+          },
+          "state": {
+            "left": 2.9,
+            "right": 2.55
+          }
+        },
+        {
+          "action": {
+            "axis": "left",
+            "radius_mm": 3.6
+          },
+          "branches": [
+            {
+              "action": {
+                "axis": "left",
+                "radius_mm": 3.6
+              },
+              "observation": {
+                "cad": "pass",
+                "child": "b88a91d308ac97b92ce53c4b6c8792e9f2dd6b50e061aaf2b4142609ff5b881c",
+                "decision": "review",
+                "elements": 482,
+                "intrusion_mm": {
+                  "left": 0.0,
+                  "right": 0.0
+                },
+                "mesh_sha256": "4a517ca5fa88e25e63f325b9601c03a6b9e0d1e821a5f2b82c19638cda9ce54b"
+              },
+              "state": {
+                "left": 3.6,
+                "right": 3.1
+              }
+            },
+            {
+              "action": {
+                "axis": "right",
+                "radius_mm": 4.1
+              },
+              "observation": {
+                "cad": "pass",
+                "child": "4996c07bf356049321546437f7f0b7de31a1335d03751c52a7df91368ee02f09",
+                "decision": "review",
+                "elements": 410,
+                "intrusion_mm": {
+                  "left": 0.2627103426600912,
+                  "right": 0.0
+                },
+                "mesh_sha256": "80e581750d2cd6ecfc6a05ed675e5364851911302da2163286678c8e4f50c89b"
+              },
+              "state": {
+                "left": 2.9,
+                "right": 4.1
+              }
+            }
+          ],
+          "observation": {
+            "cad": "pass",
+            "child": "0292fec4471cad85a0680ad18218dc778643854dfe5dcfc3ecafbfaf5c2bd668",
+            "decision": "review",
+            "elements": 520,
+            "intrusion_mm": {
+              "left": 0.2627103426600912,
+              "right": 0.0
+            },
+            "mesh_sha256": "0e59fb053ff277769b288bd90b38ca720e54f5f30cc4945bfac54f78ccc503bb"
+          },
+          "state": {
+            "left": 2.9,
+            "right": 3.1
+          }
+        },
+        {
+          "action": null,
+          "branches": [],
+          "observation": {
+            "cad": "pass",
+            "child": "b88a91d308ac97b92ce53c4b6c8792e9f2dd6b50e061aaf2b4142609ff5b881c",
+            "decision": "review",
+            "elements": 482,
+            "intrusion_mm": {
+              "left": 0.0,
+              "right": 0.0
+            },
+            "mesh_sha256": "4a517ca5fa88e25e63f325b9601c03a6b9e0d1e821a5f2b82c19638cda9ce54b"
+          },
+          "state": {
+            "left": 3.6,
+            "right": 3.1
+          }
+        }
+      ]
+    }
+  ],
+  "paid_enabled": false,
+  "panel_sha256": "0f6da48dd9f20b7235045703037b6872278af01cf859a2bef2cde084a4449ec5",
+  "policy": "largest-intrusion-next-radius-v1",
+  "summary": {
+    "distinct_panels": 69,
+    "episodes": 12,
+    "moves": 25,
+    "multiple_cad_passing_increases": 23,
+    "screen_vs_review_increases": 6,
+    "terminal_decisions": {
+      "placement_or_seed_sensitive": 4,
+      "replicated_screen": 3,
+      "review": 5
+    }
+  }
+}

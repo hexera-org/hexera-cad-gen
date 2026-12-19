@@ -1,0 +1,58 @@
+{
+  "children": 84,
+  "development_only": true,
+  "distinct_concatenated_vectors": 252,
+  "distinct_endpoint_vectors": 243,
+  "distinct_legacy_vectors": 180,
+  "distinct_replicated_children": 25,
+  "family_and_region_count_in_sample_cad_majority_correct": 228,
+  "fixed_task_choices": {
+    "abstentions": 23,
+    "faces_once_per_child": {
+      "Cone": 10,
+      "Cylinder": 145,
+      "Plane": 609
+    },
+    "groups": 189,
+    "groups_by_action_count": {
+      "1": 165,
+      "3": 9,
+      "4": 15
+    },
+    "multiple_cad_passing_actions": 0,
+    "parent_steps": [
+      2,
+      2,
+      2,
+      3,
+      3,
+      3,
+      4,
+      4
+    ],
+    "screen_vs_review_among_cad_passes": 0
+  },
+  "input_sha256": "e62e9d89f8d6207b5f0e029a549d397c94f44c886eb6c8386b7251b73f0c47ee",
+  "invalid_endpoint_ablation_rejected": 252,
+  "legacy_endpoint_ablation_unchanged": 252,
+  "missing_measurements_rejected": 252,
+  "non_nominal_follow_on_parents": 0,
+  "paid_enabled": false,
+  "panel_sha256": "0f6da48dd9f20b7235045703037b6872278af01cf859a2bef2cde084a4449ec5",
+  "parents": 8,
+  "public_inputs": 252,
+  "replicated_by_family": {
+    "axle": 4,
+    "bleed": 5,
+    "carrier": 15,
+    "rotor": 5,
+    "shoe": 21
+  },
+  "replication": {
+    "cad_rejected": 63,
+    "placement_or_seed_sensitive": 7,
+    "replicated_screen": 50,
+    "review": 116,
+    "unverified": 16
+  }
+}

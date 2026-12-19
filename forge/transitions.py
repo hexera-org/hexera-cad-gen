@@ -65,6 +65,11 @@ def pre_edit(parent, case, graph, setup, contract, *, version=6):
     if version >= 6:
         bounds, resolved = requirements(case["spec"], case["values"])
         exact = set(case["spec"].get("cad_only", []))
+        if "coaxial_taper" in case["spec"]:
+            result["constraints"]["coaxial_taper"] = {
+                **case["spec"]["coaxial_taper"],
+                "contact_mm": datum.DISTANCE_MM,
+            }
         if "rectangular_pocket" in case["spec"]:
             result["constraints"]["rectangular_pocket"] = {
                 **case["spec"]["rectangular_pocket"],
@@ -129,6 +134,11 @@ def measurements(row, case):
         )
     return {
         "regions": gauges,
+        **(
+            {"coaxial_taper": row.get("checks", {}).get("coaxial_taper")}
+            if "coaxial_taper" in case["spec"]
+            else {}
+        ),
         **(
             {
                 "rectangular_pocket": row.get("checks", {})

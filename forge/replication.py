@@ -26,11 +26,11 @@ ROTATION = np.array([[0, -1, 0], [1, 0, 0], [0, 0, 1]])
 
 # Only these measured panels may be joined to development exports. Never
 # count an arbitrary matching case name or a restamped report as replication.
-PUBLISHED = "5fdb893343d68afa7ebeeb6f80f6aa0265a4f44c4ac891c50f0f6f06e94d1c37"
+PUBLISHED = "0f6da48dd9f20b7235045703037b6872278af01cf859a2bef2cde084a4449ec5"
 
 
 def published_panels():
-    root = ROOT / "data/v11/placements"
+    root = ROOT / "data/v12/placements"
     panels = list(map(loads, (root / "panels.jsonl").read_bytes().splitlines()))
     if key(panels) != PUBLISHED:
         raise ValueError("unexpected replication cohort")
@@ -94,6 +94,10 @@ def placed(case, arm):
         if "except" in region:
             region["except"] = list(map(move, region["except"]))
     a, b, c, d, e, f = spec["bounds"]
+    if "coaxial_taper" in spec:
+        taper = spec["coaxial_taper"]
+        x, y = taper["center_mm"]
+        taper["center_mm"] = [-y, x] if arm == "rotate_z90" else [x + 100, y]
     if "rectangular_pocket" in spec:
         pocket = spec["rectangular_pocket"]
         x, y = pocket["center_mm"]
@@ -145,6 +149,7 @@ def observe(case, size, arm, row):
     return {
         "arm": arm,
         "pocket": row.get("checks", {}).get("rectangular_pocket"),
+        "taper": row.get("checks", {}).get("coaxial_taper"),
         "patches": audit.get("containment", {}).get("rectangular_pocket"),
         "cad": row["status"],
         "geometry": canonical,

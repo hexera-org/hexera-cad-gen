@@ -79,6 +79,7 @@ def verify(doc, policy, *, challenges=False):
     if (
         any(spec.get(k) != policy[k] for k in ("bounds", "topology"))
         or spec.get("rectangular_pocket") != policy.get("rectangular_pocket")
+        or spec.get("coaxial_taper") != policy.get("coaxial_taper")
         or not policy.get("openings", {}).items() <= spec.get("openings", {}).items()
     ):
         raise ValueError("missing mandatory envelope, topology or opening")
