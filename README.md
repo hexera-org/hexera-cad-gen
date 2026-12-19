@@ -6,6 +6,19 @@ Can an agent choose a better CAD edit **before** it spends time meshing it? This
 
 Read [the research plan](docs/research.md) and [the experience contract](docs/experience.md). Numerical outputs are synthetic experiments, not engineering certification.
 
+## Forge: qualify a CAD generator before scaling it
+
+[Protocol and results](docs/forge.md) · [Example designs](briefs) · [Measured comparison](data/forge-v1-summary.json) · [STEP, meshes and evidence](data/forge-v1.zip)
+
+After installing the dependencies below, run from the repository root:
+
+```sh
+python -m forge.run artifacts/check briefs/*.json --workers 4 --mesh-mm 3
+python -m forge.archive artifacts/check artifacts/check.zip
+```
+
+This track checks reimported solids against engineering requirements and challenges the checks themselves. It does not use the structural pilot's boundary conditions on arbitrary new parts. The [author loop](docs/forge.md#author-loop) also accepts new programs through a JSON adapter.
+
 ## First batch
 
 [Findings and next experiment](docs/pilot.md) · [36 measured transitions](data/batch1.jsonl) · [fold predictions](data/evaluation.json) · [STEP and mesh archive](data/batch1.zip)
