@@ -1,0 +1,160 @@
+"""Ask a trusted JSON adapter for a CAD program. Do not run model-written code."""
+
+import argparse
+import json
+import subprocess
+import tempfile
+from copy import deepcopy
+from pathlib import Path
+
+from designs import key
+
+from .cases import variants
+from .run import attempt, write
+
+INSTRUCTIONS = (
+    "Return ONLY a JSON array of 1 to 64 construction steps, starting with add. "
+    'Each step is {"id":"unique_name","op":"add" or "cut","shape":[...]}. '
+    'IDs match [a-z][a-z0-9_]{0,47}. Use mm. A box is ["box",x,y,z,dx,dy,dz]. '
+    'Positive-axis cylinders are ["x" or "y" or "z",x,y,z,length,radius]. '
+    "Tubes use ring_x, ring_y or ring_z and end with length,inner_radius,outer_radius. "
+    "Use every parameter by exact string reference $name. No expressions. "
+    "Treat bounds as [xmin,ymin,zmin,xmax,ymax,zmax]. Region fixtures describe "
+    "required material or empty space, not construction tools. Meet all bounds, "
+    "regions and parameter combinations with one solid and no ineffective steps. "
+    "Use the required step IDs for the described features. If feedback is supplied, "
+    "return a complete replacement program, not a diff."
+)
+
+
+def request_for(doc):
+    return {
+        "instructions": INSTRUCTIONS,
+        "brief": doc["brief"],
+        "parameters": doc["parameters"],
+        "spec": doc["spec"],
+        "required_step_ids": sorted({e["step"] for e in doc["edits"]}),
+    }
+
+
+def adapter(argv, request, timeout):
+    # argv comes exclusively from the operator. The response is untrusted data.
+    with tempfile.TemporaryDirectory() as tmp:
+        p = subprocess.run(
+            argv,
+            input=json.dumps(request, allow_nan=False),
+            text=True,
+            capture_output=True,
+            cwd=tmp,
+            timeout=timeout,
+            check=True,
+        )
+    if len(p.stdout) > 65536:
+        raise ValueError("response exceeds 64 KiB")
+    return json.loads(p.stdout)
+
+
+def iterate(doc, root, propose, *, author, rounds=3, timeout=30):
+    """Only expose non-mutated probe feedback. Hidden qualification is separate."""
+    if not (1 <= rounds <= 10 and 0 < timeout <= 600 and author.strip()):
+        raise ValueError("expected 1..10 rounds, bounded timeout and named author")
+    root.mkdir(parents=True, exist_ok=False)
+    request = request_for(doc)
+    write(root / "contract.json", request)
+    protected = {k: doc[k] for k in ("family", "brief", "parameters", "spec")}
+    seen = set()
+    ledger = []
+    for turn in range(rounds):
+        work = root / f"round-{turn + 1}"
+        work.mkdir()
+        write(work / "request.json", request)
+        feedback = {}
+        try:
+            program = propose(deepcopy(request))
+            write(work / "response.json", program)
+            if not isinstance(program, list):
+                raise TypeError("reply must be a step array, never a contract")
+            draft = {**protected, "source": author, "program": program, "edits": []}
+            cases = list(variants(draft))
+            missing = set(request["required_step_ids"]) - {s["id"] for s in program}
+            if missing:
+                raise ValueError(f"missing step IDs: {sorted(missing)}")
+            fingerprint = key(program)
+            if fingerprint in seen:
+                raise ValueError("duplicate attempt; change the construction")
+            seen.add(fingerprint)
+        except (subprocess.SubprocessError, OSError) as exc:
+            ledger.append(
+                {"turn": turn + 1, "adapter_error": str(exc), "passed_probes": False}
+            )
+            write(root / "history.json", ledger)
+            return False
+        except (ValueError, KeyError, TypeError, OverflowError) as exc:
+            feedback = {"invalid_response": str(exc)}
+        else:
+            write(work / "plan.json", cases)
+            for case in cases:
+                row = attempt(case, work, timeout)
+                if row["status"] != "pass":
+                    feedback = {
+                        "parameters": case["values"],
+                        "status": row["status"],
+                        "facts": row.get("facts"),
+                        "error": row.get("error"),
+                        "violations": {
+                            k: v
+                            for k, v in row.get("checks", {}).items()
+                            if v["status"] != "pass"
+                        },
+                    }
+                    break
+            if not feedback:
+                # No claim about hidden mutants or control programs here.
+                write(root / "candidate.json", {**draft, "edits": doc["edits"]})
+        ledger.append(
+            {"turn": turn + 1, "feedback": feedback, "passed_probes": not feedback}
+        )
+        write(root / "history.json", ledger)
+        if not feedback:
+            return True
+        request["feedback"] = feedback
+        if (work / "response.json").exists():
+            request["previous"] = program
+    return False
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("output", type=Path)
+    parser.add_argument("brief", type=Path)
+    parser.add_argument(
+        "--author", required=True, help="provider, model and version for the run record"
+    )
+    parser.add_argument("--rounds", type=int, default=3)
+    parser.add_argument(
+        "--command",
+        nargs=argparse.REMAINDER,
+        required=True,
+        help="trusted operator adapter, last flag",
+    )
+    args = parser.parse_args()
+    if not args.command:
+        parser.error("supply a JSON stdin/stdout adapter")
+    doc = json.loads(args.brief.read_text())
+    passed = iterate(
+        doc,
+        args.output,
+        lambda req: adapter(args.command, req, 120),
+        author=args.author,
+        rounds=args.rounds,
+    )
+    print(
+        "Probe pass; run forge.run on candidate.json to score hidden edits."
+        if passed
+        else "No candidate passed all probes."
+    )
+    return int(not passed)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
