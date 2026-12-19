@@ -1,4 +1,4 @@
-"""Small-strain isotropic 3-D elasticity on linear tetrahedra, mm and N."""
+"""Small-strain isotropic 3-D elasticity on straight tetrahedra, mm and N."""
 
 import math
 
@@ -6,7 +6,9 @@ import numpy as np
 from scipy.sparse import coo_matrix
 from scipy.sparse.linalg import spsolve
 
+from forge import quadratic
 from forge.mesh import tetra_boundary
+from forge.overlap import check_overlap
 
 
 def stiffness(points, cells, young, poisson):
@@ -46,10 +48,19 @@ def stiffness(points, cells, young, poisson):
 
 
 def solve(points, cells, surface, length, end_area, setup):
+    degree = setup.get("displacement_degree", 1)
+    if type(degree) is not int or degree not in (1, 2) or setup.get("order", 1) != 1:
+        raise ValueError("use linear geometry and displacement degree 1 or 2")
+    if (
+        setup.get("support", "clamp x=0") != "clamp x=0"
+        or setup.get("load", "uniform traction x=length") != "uniform traction x=length"
+    ):
+        raise ValueError("unsupported structural boundary conditions")
     points = np.asarray(points, dtype=float)
     cells = np.asarray(cells)
     surface = np.asarray(surface)
     skin, _ = tetra_boundary(points, cells, surface)
+    check_overlap(points, cells)
     force = np.asarray(setup["force"], dtype=float)
     if not (
         force.shape == (3,)
@@ -69,6 +80,8 @@ def solve(points, cells, surface, length, end_area, setup):
             np.all(np.isclose(points[table, 0], side, atol=1e-8, rtol=0), axis=1)
         ]
 
+    if degree == 2:
+        points, cells, mid_faces = quadratic.enrich(points, cells, surface)
     loads = np.zeros_like(points, dtype=float)
     for side in (0, length):
         faces = end_faces(surface, side)
@@ -83,16 +96,28 @@ def solve(points, cells, surface, length, end_area, setup):
         areas = np.linalg.norm(np.cross(b - a, c - a), axis=1) / 2
         if not np.isclose(areas.sum(), end_area, rtol=1e-7, atol=0):
             raise ValueError("end face missing or changed")
+        if degree == 2:
+            # Quadratic triangle: corner functions integrate to zero, edge
+            # functions to A/3. The clamp must constrain both types of DOF.
+            mids = mid_faces[
+                np.all(np.isclose(points[surface, 0], side, atol=1e-8, rtol=0), axis=1)
+            ]
+            faces = np.column_stack((faces, mids)) if side == 0 else mids
         if side == 0:
             fixed = np.unique(faces)
         else:
             np.add.at(loads, faces, (areas[:, None, None] / (3 * end_area)) * force)
-    k, volume = stiffness(points, cells, setup["young"], setup["poisson"])
+    assemble = quadratic.stiffness if degree == 2 else stiffness
+    k, volume = assemble(points, cells, setup["young"], setup["poisson"])
     free = np.ones(len(points), dtype=bool)
     free[fixed] = False
     dof = np.repeat(free, 3)
     u = np.zeros(3 * len(points))
-    u[dof] = spsolve(k[dof][:, dof], loads.ravel()[dof])
+    u[dof] = spsolve(
+        k[dof][:, dof],
+        loads.ravel()[dof],
+        permc_spec="MMD_AT_PLUS_A" if degree == 2 else "COLAMD",
+    )
     residual = (k @ u).reshape(-1, 3) - loads
     ratio = np.linalg.norm(residual[free]) / np.linalg.norm(force)
     balance = np.linalg.norm(residual[fixed].sum(axis=0) + force) / np.linalg.norm(
