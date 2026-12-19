@@ -1,0 +1,32 @@
+{
+  "children": 84,
+  "development_only": true,
+  "distinct_concatenated_vectors": 252,
+  "distinct_endpoint_vectors": 243,
+  "distinct_legacy_vectors": 180,
+  "distinct_replicated_children": 25,
+  "family_and_region_count_in_sample_cad_majority_correct": 228,
+  "input_sha256": "53d258e3d63db07a15d1eb61308bc7729931f505d2f112fe5e546494036785fc",
+  "invalid_endpoint_ablation_rejected": 252,
+  "legacy_endpoint_ablation_unchanged": 252,
+  "missing_measurements_rejected": 252,
+  "non_nominal_follow_on_parents": 0,
+  "paid_enabled": false,
+  "panel_sha256": "a6a76d0914352827a54dae5fdf6e4e1ff064a4b096d9e778401e65663a145b43",
+  "parents": 8,
+  "public_inputs": 252,
+  "replicated_by_family": {
+    "axle": 4,
+    "bleed": 5,
+    "carrier": 15,
+    "rotor": 5,
+    "shoe": 21
+  },
+  "replication": {
+    "cad_rejected": 63,
+    "placement_or_seed_sensitive": 7,
+    "replicated_screen": 50,
+    "review": 116,
+    "unverified": 16
+  }
+}

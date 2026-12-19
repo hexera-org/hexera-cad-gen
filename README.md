@@ -8,6 +8,8 @@ Read [the research plan](docs/research.md) and [the experience contract](docs/ex
 
 ## Forge: qualify a CAD generator before scaling it
 
+**V10:** [adversarial audit, offline spending recovery and remaining gates](docs/audit-v10.md) · [updated placement evidence](data/v10/placements) · [cohort diagnostics](data/v10/cohort-audit.json). The full carrier gauge now includes both mouths. Current labels require replication evidence. No live provider transport or paid generation.
+
 **V9:** [placement sensitivity, mesh-only recovery and matched structural comparisons](docs/numerics.md) · [offline evidence](data/v9). Four of 54 mesh passes did not replicate at the original size. These are development screens, not permission for paid generation or simulation training labels.
 
 **V8:** [engineering label checks and OpenAI-format offline rehearsal](docs/reliability.md). New runs require schema 6 and fresh evidence replay. A screened mesh is not a converged simulation. Paid generation and dataset scaling remain **NO-GO**.
