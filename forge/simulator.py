@@ -5,6 +5,7 @@ import re
 import secrets
 from hashlib import sha256
 
+from . import responses
 from .ledger import checkpoint, restore
 
 MODEL = "forge-scripted-v1"
@@ -17,6 +18,10 @@ def tokens(text):
 
 def encode(value):
     return json.dumps(value, allow_nan=False, sort_keys=True, separators=(",", ":"))
+
+
+def input_tokens(envelope):
+    return tokens(encode(envelope["body"]) if "body" in envelope else envelope["input"])
 
 
 def register(storage, credential):
@@ -35,7 +40,7 @@ def complete(envelope, credential, storage, fixture):
     if path.exists():
         raise ValueError("duplicate dispatch")
     role = envelope["role"]
-    request = json.loads(envelope["input"])
+    request = json.loads(envelope.get("body", envelope)["input"])
     if role == "author":
         value = fixture["program"]
         if "feedback" not in request:
@@ -46,10 +51,10 @@ def complete(envelope, credential, storage, fixture):
         value = fixture["edits"]
     else:
         raise ValueError("unsupported role")
-    output = encode(value)
+    output = encode(responses.wrap(role, value) if "body" in envelope else value)
     if tokens(output) > envelope["max_output_tokens"]:
         raise ValueError("response would exceed cap")
-    incoming, outgoing = tokens(envelope["input"]), tokens(output)
+    incoming, outgoing = input_tokens(envelope), tokens(output)
     receipt = {
         "id": identity,
         "model": MODEL,
@@ -61,6 +66,26 @@ def complete(envelope, credential, storage, fixture):
             "total_tokens": incoming + outgoing,
         },
     }
+    if "body" in envelope:
+        receipt.update(
+            object="response",
+            id="resp_" + identity,
+            metadata=envelope["body"]["metadata"],
+            error=None,
+            incomplete_details=None,
+            output=[
+                {
+                    "type": "message",
+                    "status": "completed",
+                    "role": "assistant",
+                    "content": [{"type": "output_text", "text": output}],
+                }
+            ],
+        )
+        receipt["usage"].update(
+            input_tokens_details={"cached_tokens": 0},
+            output_tokens_details={"reasoning_tokens": 0},
+        )
     checkpoint(path, receipt)
     return receipt
 

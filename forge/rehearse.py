@@ -26,7 +26,7 @@ def exchange(account, message, fixture=None):
     private_location(account)
     if account.is_symlink() or not account.is_dir() or account.stat().st_mode & 0o077:
         raise Halt("expected a private broker directory")
-    names = ("__init__", "broker", "strict", "ledger", "simulator")
+    names = ("__init__", "broker", "strict", "ledger", "simulator", "responses")
     files = [(ROOT / "forge" / f"{name}.py", f"/src/forge/{name}.py") for name in names]
     if fixture is not None:
         files.append((fixture, "/fixture.json"))
@@ -56,11 +56,11 @@ def exchange(account, message, fixture=None):
     return reply["value"]
 
 
-def provision(account, limits):
+def provision(account, limits, *, wire=False):
     validate(limits)
     private_location(account)
     account.mkdir(mode=0o700, parents=True, exist_ok=False)
-    return exchange(account, {"op": "initialize", "limits": limits})
+    return exchange(account, {"op": "initialize", "limits": limits, "wire": wire})
 
 
 def rehearse(account, fixtures, root, *, resume=False, workers=2, rounds=3):
@@ -146,6 +146,7 @@ def rehearse(account, fixtures, root, *, resume=False, workers=2, rounds=3):
                 "evidence_hash": evidence_hash(root / name),
                 "simulated_billing": bill,
                 "paid_enabled": False,
+                "wire_format": "openai-responses" if policy["wire"] else "fixture",
             }
             checkpoint(ledger.path, state)
         result = state["result"]
@@ -165,11 +166,16 @@ def rehearse(account, fixtures, root, *, resume=False, workers=2, rounds=3):
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     commands = p.add_subparsers(dest="action", required=True)
-    for op in ("init", "status", "reconcile", "run"):
+    for op in ("init", "status", "reconcile", "run", "pause", "unpause"):
         sub = commands.add_parser(op)
         sub.add_argument("account", type=Path)
         if op == "init":
             sub.add_argument("limits", type=Path)
+            sub.add_argument(
+                "--responses",
+                action="store_true",
+                help="offline OpenAI Responses wire rehearsal only",
+            )
         if op == "run":
             sub.add_argument("fixtures", type=Path)
             sub.add_argument("output", type=Path)
@@ -183,7 +189,9 @@ def main():
 
 def execute(args):
     if args.action == "init":
-        result = provision(args.account, loads(args.limits.read_bytes()))
+        result = provision(
+            args.account, loads(args.limits.read_bytes()), wire=args.responses
+        )
     elif args.action == "run":
         result = rehearse(args.account, args.fixtures, args.output, resume=args.resume)
     else:
