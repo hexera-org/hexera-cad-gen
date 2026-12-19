@@ -37,6 +37,10 @@ class DiagnosticTests(unittest.TestCase):
                 runs.append(read_run(root))
             report = analyze(runs)
             self.assertEqual(report["attempts"], 4)
+            self.assertIn(
+                "cad: perfect in-sample shortcut via target_present",
+                report["trainability_warnings"],
+            )
             self.assertEqual(report["sizes_coarse_to_fine_mm"], [6, 3])
             self.assertEqual(report["coverage"][0]["rejected_but_meshed"], 1)
             self.assertEqual(

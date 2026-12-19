@@ -171,7 +171,31 @@ def analyze(runs):
         },
         "sizes_coarse_to_fine_mm": sorted(sizes, reverse=True),
         "witness_sensitivity": trends,
+        "trainability_warnings": warnings_for(targets),
     }
+
+
+def warnings_for(targets):
+    warnings = []
+    for name, records in targets.items():
+        report = shortcuts(records)
+        if report["constant_or_empty"]:
+            warnings.append(f"{name}: no label contrast")
+            continue
+        for key in (
+            "kind_only",
+            "target_present",
+            "family_only",
+            "size_only",
+            "family_and_size",
+        ):
+            shortcut = report[key]
+            if (
+                shortcut["correct_in_sample"] == len(records)
+                and not shortcut["singleton_bins"]
+            ):
+                warnings.append(f"{name}: perfect in-sample shortcut via {key}")
+    return warnings
 
 
 if __name__ == "__main__":

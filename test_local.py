@@ -3,7 +3,7 @@ from copy import deepcopy
 
 import numpy as np
 
-from forge.local import closest_to_axis, margin, screen, validate_screen
+from forge.local import clipped_groups, closest_to_axis, margin, screen, validate_screen
 
 
 class LocalWitness(unittest.TestCase):
@@ -66,6 +66,11 @@ class LocalWitness(unittest.TestCase):
         self.assertAlmostEqual(r["minimum_radius_mm"], 2**-0.5)
         self.assertGreater(r["radial_intrusion_mm"], 0.0)
         self.assertIsNotNone(r["witness"])
+        self.assertEqual(r["axial_cells"], 1)
+        result = self.run_screen()
+        del result["regions"]["shaft"]["minimum_radius_mm"]
+        with self.assertRaises(ValueError):
+            validate_screen(result, self.case, self.mesh)
 
     def test_axis_crosses_face_interior(self):
         p = np.array([[[-1, -1, 0], [1, -1, 0], [0, 2, 0], [1, 1, 2]]], dtype=float)
@@ -76,3 +81,14 @@ class LocalWitness(unittest.TestCase):
             self.assertEqual(index, 0)
             self.assertEqual(radius, 0)
             np.testing.assert_allclose(np.delete(xyz, axis), [0, 0], atol=1e-12)
+
+    def test_short_bore_clips_tet_at_both_caps(self):
+        # Near-axis apex below the probe. At its first cap x>=0.5 and
+        # material between the caps contains no original tetrahedron vertices.
+        t = np.array([[[0.0, 0, 0], [1, -1, 1], [1, 1, 1], [2, 0, 1]]])
+        ids, clipped = next(clipped_groups(t, 2, 0.5, 0.6))
+        self.assertEqual(ids.tolist(), [0])
+        r, _, p = closest_to_axis(clipped, 2, [0, 0, 0])
+        self.assertAlmostEqual(r, 0.5)
+        np.testing.assert_allclose(p, [0.5, 0, 0.5])
+        self.assertEqual(list(clipped_groups(t, 2, 1.0, 2.0)), [])

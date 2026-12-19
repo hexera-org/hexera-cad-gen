@@ -1,24 +1,53 @@
 """Local geometry witnesses on the reloaded linear mesh, independent of OCC."""
 
 import math
+from itertools import combinations
 
 import numpy as np
 
 from .inspect import requirements
 
 EPS_MM = 1e-7  # numerical contact band, not a manufacturing tolerance
-METHOD = "linear-fixture-witness-v2"
+METHOD = "linear-fixture-witness-v3"
 
 
-def through_axis(probe, bounds):
+def bore_axis(probe):
     want, shape, holes = probe
     if want != "void" or holes or shape[0] not in ("x", "y", "z"):
         return None
-    axis = "xyz".index(shape[0])
-    start = shape[axis + 1]
-    return (
-        axis if start <= bounds[axis] and start + shape[4] >= bounds[axis + 3] else None
-    )
+    return "xyz".index(shape[0])
+
+
+def clipped_groups(vertices, axis, lower, upper):
+    """Vertices of convex tet/slab intersections grouped by clipping pattern.
+
+    Only original vertices and edge/cap intersections can be extrema. Exclude
+    cap-only touches. Indices refer to the original, not the clipped array.
+    """
+    if lower >= upper:
+        return
+    z = vertices[:, :, axis]
+    active = (z.max(1) > lower) & (z.min(1) < upper)
+    inside = (z >= lower) & (z <= upper)
+    full = active & inside.all(1)
+    if full.any():
+        yield np.flatnonzero(full), vertices[full]
+    indices = np.flatnonzero(active & ~full)
+    if not len(indices):
+        return
+    codes = np.where(z[indices] < lower, -1, np.where(z[indices] > upper, 1, 0))
+    patterns, labels = np.unique(codes, axis=0, return_inverse=True)
+    for n, pattern in enumerate(patterns):
+        ids = indices[labels.ravel() == n]
+        v = vertices[ids]
+        corners = [v[:, i] for i in np.flatnonzero(pattern == 0)]
+        for i, j in combinations(range(4), 2):
+            for sign, cap in ((-1, lower), (1, upper)):
+                if (pattern[i] == sign) != (pattern[j] == sign):
+                    edge = v[:, j] - v[:, i]
+                    t = (cap - v[:, i, axis]) / edge[:, axis]
+                    corners.append(v[:, i] + t[:, None] * edge)
+        yield ids, np.stack(corners, axis=1)
 
 
 def closest_to_axis(vertices, axis, origin):
@@ -33,7 +62,7 @@ def closest_to_axis(vertices, axis, origin):
     def cross(a, b):
         return a[:, 0] * b[:, 1] - a[:, 1] * b[:, 0]
 
-    for i, j, k in ((0, 1, 2), (0, 1, 3), (0, 2, 3), (1, 2, 3)):
+    for i, j, k in combinations(range(vertices.shape[1]), 3):
         a, b, c = xy[:, i], xy[:, j], xy[:, k]
         weights = np.column_stack((cross(b, c), cross(c, a), cross(a, b)))
         inside = (np.all(weights >= 0, axis=1) | np.all(weights <= 0, axis=1)) & (
@@ -45,7 +74,7 @@ def closest_to_axis(vertices, axis, origin):
             point = (w / w.sum()) @ vertices[index, [i, j, k]]
             return 0.0, index, point
     best = math.inf
-    for i, j in zip(*np.triu_indices(4, 1), strict=True):
+    for i, j in combinations(range(vertices.shape[1]), 2):
         start = xy[:, i]
         vector = xy[:, j] - start
         length = (vector * vector).sum(1)
@@ -64,7 +93,7 @@ def closest_to_axis(vertices, axis, origin):
     return best, index, point
 
 
-def _bore(observed, vertices, probe, axis, envelope, offset):
+def _bore(observed, vertices, probe, axis, envelope, offset, ids):
     shape = probe[1]
     radius, index, point = closest_to_axis(vertices, axis, shape[1:4])
     if radius >= observed.get("minimum_radius_mm", math.inf):
@@ -85,7 +114,7 @@ def _bore(observed, vertices, probe, axis, envelope, offset):
         observed.update(
             depth_mm=value,
             witness={
-                "index": offset + index,
+                "index": offset + int(ids[index]),
                 "xyz_mm": xyz.tolist(),
                 "entity": "tetrahedron",
             },
@@ -152,14 +181,23 @@ def screen(points, cells, surface, spec, values):
                 "witness": None,
                 "samples": 0,
             }
+            if bore_axis(p) is not None:
+                results[name]["axial_cells"] = 0
         if not selected:
             continue
         for offset in range(0, len(table), 8192):
             vertices = points[table[offset : offset + 8192]]
             for name, probe in selected.items():
-                axis = through_axis(probe, bounds)
+                axis = bore_axis(probe)
                 if axis is not None:
-                    _bore(results[name], vertices, probe, axis, envelope, offset)
+                    start = probe[1][axis + 1]
+                    lower = max(bounds[axis], start)
+                    upper = min(bounds[axis + 3], start + probe[1][4])
+                    for ids, clipped in clipped_groups(vertices, axis, lower, upper):
+                        results[name]["axial_cells"] += len(ids)
+                        _bore(
+                            results[name], clipped, probe, axis, envelope, offset, ids
+                        )
             for samples in _witness_samples(vertices, void):
                 for name, probe in selected.items():
                     observed = results[name]
@@ -200,7 +238,17 @@ def validate_screen(report, case, mesh):
         count = mesh["elements"] if void else mesh["audit"]["boundary_triangles"]
         if r["expect"] != probe[0] or r["samples"] != count * (11 if void else 7):
             raise ValueError("invalid local sample coverage")
-        if through_axis(probe, bounds) is not None:
+        if bore_axis(probe) is not None:
+            n = r.get("axial_cells")
+            if (
+                type(n) is not int
+                or not 0 <= n <= count
+                or (n > 0) != ("minimum_radius_mm" in r)
+            ):
+                raise ValueError("incomplete bore coverage")
+        elif "axial_cells" in r:
+            raise ValueError("unexpected axial coverage")
+        if bore_axis(probe) is not None and "minimum_radius_mm" in r:
             radius = r.get("minimum_radius_mm")
             if (
                 type(radius) not in (int, float)
@@ -208,9 +256,9 @@ def validate_screen(report, case, mesh):
                 or radius < 0
                 or r.get("radial_intrusion_mm") != max(0.0, probe[1][-1] - radius)
             ):
-                raise ValueError("invalid through-bore evidence")
+                raise ValueError("invalid bore evidence")
         elif "radial_intrusion_mm" in r or "minimum_radius_mm" in r:
-            raise ValueError("unexpected through-bore evidence")
+            raise ValueError("unexpected bore evidence")
         w = r["witness"]
         if w is None:
             if r["depth_mm"] != 0:
