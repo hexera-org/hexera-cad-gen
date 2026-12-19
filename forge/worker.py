@@ -17,7 +17,7 @@ from .policy import eligibility, experiment, selection
 from .program import build
 
 
-def measure(case, directory, mesh_size=None, research=False):
+def measure(case, directory, mesh_size=None, research=False, *, seed=1):
     path = directory / "part.step"
     row = {
         "status": "unverified",
@@ -25,7 +25,7 @@ def measure(case, directory, mesh_size=None, research=False):
         "seconds": {},
         "mesh": None,
         "gmsh": gmsh.__version__,
-        "experiment": experiment(mesh_size, research),
+        "experiment": {**experiment(mesh_size, research), "seed": seed},
         "mesh_outcome": "unverified_cad",
     }
     stage = "build"
@@ -107,7 +107,11 @@ if __name__ == "__main__":
     try:
         gmsh.option.setNumber("General.Terminal", 0)
         result = measure(
-            payload["case"], work, payload["mesh_size"], payload["research"]
+            payload["case"],
+            work,
+            payload["mesh_size"],
+            payload["research"],
+            seed=payload.get("seed", 1),
         )
     finally:
         gmsh.finalize()

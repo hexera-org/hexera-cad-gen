@@ -19,15 +19,17 @@ def write(path, data):
     path.write_text(json.dumps(data, indent=2, allow_nan=False, sort_keys=True) + "\n")
 
 
-def attempt(case, root, timeout, mesh_size=None, research=False):
+def attempt(case, root, timeout, mesh_size=None, research=False, *, seed=1):
+    if type(seed) is not int or not 1 <= seed < 2**31:
+        raise ValueError("invalid mesher seed")
     work = root / case["id"]
     work.mkdir()
     # The kernel never receives the mutation label, intended failed check or brief.
     payload = {k: case[k] for k in ("steps", "spec", "values")}
-    write(
-        work / "input.json",
-        {"case": payload, "mesh_size": mesh_size, "research": research},
-    )
+    request = {"case": payload, "mesh_size": mesh_size, "research": research}
+    if seed != 1:
+        request["seed"] = seed
+    write(work / "input.json", request)
     row = {
         k: case[k]
         for k in ("id", "family", "kind", "target", "parent", "child", "contract")
@@ -55,7 +57,7 @@ def attempt(case, root, timeout, mesh_size=None, research=False):
         row.update(
             status="unverified",
             mesh_outcome="worker_error",
-            experiment=experiment(mesh_size, research),
+            experiment={**experiment(mesh_size, research), "seed": seed},
         )
         checkpoint = work / "cad.json"
         if checkpoint.exists():
