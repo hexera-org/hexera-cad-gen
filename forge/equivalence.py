@@ -3,7 +3,6 @@
 import argparse
 import math
 import subprocess
-import sys
 from concurrent.futures import ThreadPoolExecutor
 from copy import deepcopy
 from functools import partial
@@ -14,6 +13,7 @@ import gmsh
 from designs import key
 
 from .cases import variants
+from .isolation import ENV, kernel
 from .program import volume
 from .run import attempt, write
 from .stress import BRIEFS
@@ -119,14 +119,9 @@ def run_parent(parent, root):
     try:
         with (directory / "compare.log").open("w") as log:
             subprocess.run(
-                [
-                    sys.executable,
-                    "-m",
-                    "forge.equivalence",
-                    str(directory.resolve()),
-                    "--compare",
-                ],
-                cwd=Path(__file__).resolve().parents[1],
+                kernel(directory, "equivalence", "/work", "--compare"),
+                env=ENV,
+                stdin=subprocess.DEVNULL,
                 check=True,
                 timeout=30,
                 stdout=log,

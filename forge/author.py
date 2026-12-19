@@ -2,6 +2,7 @@
 
 import argparse
 import json
+import os
 import subprocess
 import tempfile
 from copy import deepcopy
@@ -10,6 +11,7 @@ from pathlib import Path
 from designs import key
 
 from .cases import measurement_key, variants
+from .isolation import ENV, sandbox
 from .run import attempt, write
 from .strict import loads
 
@@ -50,20 +52,33 @@ def request_for(doc):
 
 def adapter(argv, request, timeout):
     # argv comes exclusively from the operator. The response is untrusted data.
+    if not argv or not Path(argv[0]).is_absolute():
+        raise ValueError("absolute adapter executable required")
+    files = [
+        (Path(p), p) for p in argv[1:] if Path(p).is_absolute() and Path(p).is_file()
+    ]
     with tempfile.TemporaryDirectory() as tmp, tempfile.TemporaryFile() as output:
-        subprocess.run(
-            argv,
+        process = subprocess.run(
+            [
+                *sandbox(Path(tmp), files=files, output_limit=65537),
+                "--",
+                os.path.normpath(argv[0]),
+                *argv[1:],
+            ],
+            env=ENV,
+            check=False,
             input=json.dumps(request, allow_nan=False).encode(),
             stdout=output,
             stderr=subprocess.DEVNULL,
             cwd=tmp,
             timeout=timeout,
-            check=True,
         )
         output.seek(0)
         raw = output.read(65537)
     if len(raw) > 65536:
         raise ValueError("response exceeds 64 KiB")
+    if process.returncode:
+        raise subprocess.CalledProcessError(process.returncode, "isolated adapter")
     return loads(raw.decode("utf-8"))
 
 

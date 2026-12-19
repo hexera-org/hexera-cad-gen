@@ -5,10 +5,7 @@ import sys
 from pathlib import Path
 
 
-def replay(role, request):
-    example = json.loads(
-        (Path(__file__).resolve().parents[1] / "studio" / "guide.json").read_text()
-    )
+def replay(role, request, example):
     if role == "requirements":
         return {"spec": example["spec"], "interfaces": ["block", "corner", "channel"]}
     if role == "author":
@@ -25,19 +22,37 @@ if __name__ == "__main__":
     if role == "setup":
         root = Path(sys.argv[2])
         root.mkdir(parents=True, exist_ok=False)
-        config = {
-            r: {
-                "identity": "scripted " + r,
-                "command": [sys.executable, str(Path(__file__).resolve()), r],
-            }
-            for r in ("requirements", "author", "challenger")
-        }
         doc = json.loads(
             (Path(__file__).resolve().parents[1] / "studio" / "guide.json").read_text()
         )
+        config = {}
+        for r, field in [
+            ("requirements", "spec"),
+            ("author", "program"),
+            ("challenger", "edits"),
+        ]:
+            fixture = (root / (r + ".json")).resolve()
+            fixture.write_text(json.dumps({field: doc[field]}))
+            config[r] = {
+                "identity": "scripted " + r,
+                "command": [
+                    sys.executable,
+                    str(Path(__file__).resolve()),
+                    r,
+                    str(fixture),
+                ],
+            }
         (root / "config.json").write_text(json.dumps(config))
         (root / "brief.json").write_text(
             json.dumps({k: doc[k] for k in ("family", "parameters", "brief")})
         )
     else:
-        print(json.dumps(replay(role, json.load(sys.stdin))))
+        print(
+            json.dumps(
+                replay(
+                    role,
+                    json.load(sys.stdin),
+                    json.loads(Path(sys.argv[2]).read_text()),
+                )
+            )
+        )

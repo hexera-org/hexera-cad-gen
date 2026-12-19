@@ -2,15 +2,14 @@
 
 import argparse
 import json
-import os
 import subprocess
-import sys
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from functools import partial
 from pathlib import Path
 
 from .cases import batch_identity, measurement_key, variants
+from .isolation import ENV, kernel
 from .policy import eligibility, experiment, over_budget
 from .strict import loads
 
@@ -28,7 +27,6 @@ def attempt(case, root, timeout, mesh_size=None, research=False):
         work / "input.json",
         {"case": payload, "mesh_size": mesh_size, "research": research},
     )
-    env = {**os.environ, "OPENBLAS_NUM_THREADS": "1", "OMP_NUM_THREADS": "1"}
     row = {
         k: case[k]
         for k in ("id", "family", "kind", "target", "parent", "child", "contract")
@@ -36,13 +34,13 @@ def attempt(case, root, timeout, mesh_size=None, research=False):
     try:
         with (work / "kernel.log").open("w") as log:
             subprocess.run(
-                [sys.executable, "-m", "forge.worker", str(work.resolve())],
-                cwd=Path(__file__).resolve().parents[1],
+                kernel(work, "worker", "/work"),
+                stdin=subprocess.DEVNULL,
                 timeout=timeout,
                 check=True,
                 stdout=log,
                 stderr=subprocess.STDOUT,
-                env=env,
+                env=ENV,
             )
         result = loads((work / "result.json").read_text())
         if (

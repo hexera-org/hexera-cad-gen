@@ -3,9 +3,7 @@
 import argparse
 import json
 import math
-import os
 import subprocess
-import sys
 import tempfile
 from concurrent.futures import ThreadPoolExecutor
 from hashlib import sha256
@@ -16,6 +14,7 @@ from designs import key
 
 from .diagnostics import read_run
 from .inspect import requirements
+from .isolation import ENV, kernel
 from .run import write
 from .strict import loads
 
@@ -67,9 +66,9 @@ def extract(blob):
         path.write_bytes(blob)
         out = path.with_suffix(".json")
         subprocess.run(
-            [sys.executable, "-m", "forge.graph", str(path), str(out)],
-            env={**os.environ, "OPENBLAS_NUM_THREADS": "1", "OMP_NUM_THREADS": "1"},
-            cwd=Path(__file__).resolve().parents[1],
+            kernel(path.parent, "graph", "/work/input.step", "/work/input.json"),
+            env=ENV,
+            stdin=subprocess.DEVNULL,
             timeout=30,
             check=True,
             stdout=subprocess.DEVNULL,
