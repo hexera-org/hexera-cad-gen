@@ -1,5 +1,7 @@
 # Forge V6: offline pilot rehearsal
 
+For the newer shared-account simulator, corrected control diversity screen and unconditional benchmark, see [V7](rehearsal.md). The V6 byte-meter CLI remains a separate regression harness.
+
 **No live inference or paid authorization.** All examples are original AI-authored constructions and synthetic measurements. No external parts, production code or inherited labels. Use the environment from the README. Run from the checkout root. Linux needs working user, mount, PID and network namespaces, `/usr/bin/bwrap`, `/usr/bin/prlimit`, merged `/usr` libraries and the dynamic linker cache. There is no unrestricted fallback.
 
 ## Rehearse and resume

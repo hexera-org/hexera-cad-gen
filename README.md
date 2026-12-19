@@ -8,6 +8,8 @@ Read [the research plan](docs/research.md) and [the experience contract](docs/ex
 
 ## Forge: qualify a CAD generator before scaling it
 
+**V7:** [offline broker rehearsal and evaluation](docs/rehearsal.md) · [frozen development protocol](data/protocol-v7.json) · [all-action results](data/ranking-v7.json). The graph-summary model did **not** beat the DSL-only model. The simulator accepts no API credentials. Start with the Linux requirements below.
+
 **V6 offline pilot:** [contract checks, isolated rehearsal, recovery and acceptance gates](docs/preflight.md) · [development transitions](data/transitions-v6) · [action baselines](data/decisions-v6.json). No paid inference. The current subprocess tools require Linux with working unprivileged user namespaces, Bubblewrap and `prlimit`; see the pilot guide before running earlier examples.
 
 **V5:** [generation, verification and graph export](docs/studio.md) · [four new families](studio) · [diagnostics](data/diagnostics-v5.json) · [132 transitions](data/transitions-v5) · [adaptive search](data/exploration-v5.json). Start with the V5 guide to replay the separate roles without inference credentials.
