@@ -1,0 +1,181 @@
+"""Audit matched campaigns for selective observation, trivial labels and resolution drift."""
+
+import argparse
+import json
+from collections import Counter, defaultdict
+from pathlib import Path
+
+from .archive import check_evidence
+from .cases import batch_identity, variants
+from .run import summarize
+from .strict import loads
+
+
+def read_run(root):
+    manifest = loads((root / "manifest.json").read_text())
+    if manifest["version"] != 4 or manifest["mesh_size"] is None:
+        raise ValueError("expected a v4 mesh campaign")
+    cases = [c for d in manifest["documents"] for c in variants(d)]
+    rows = [loads(line) for line in (root / "rows.jsonl").read_text().splitlines()]
+    if not rows or cases != manifest["cases"] or len(rows) != len(cases):
+        raise ValueError("incomplete or inconsistent plan")
+    population = batch_identity(cases)
+    for row, case in zip(rows, cases, strict=True):
+        if row["batch"] != population or any(
+            row[k] != case[k]
+            for k in ("family", "id", "parent", "child", "target", "contract", "kind")
+        ):
+            raise ValueError("unplanned observation")
+        check_evidence(case, row, manifest["mesh_size"], 4, manifest["research"])
+    if summarize(rows) != loads((root / "summary.json").read_text()):
+        raise ValueError("inconsistent campaign summary")
+    return rows
+
+
+def shortcuts(records):
+    """Descriptive partition purity is an optimistic leakage diagnostic, not accuracy."""
+
+    def purity(keys):
+        bins = defaultdict(Counter)
+        for r in records:
+            bins[tuple(r[k] for k in keys)][r["label"]] += 1
+        return {
+            "bins": len(bins),
+            "correct_in_sample": sum(max(c.values()) for c in bins.values()),
+            "singleton_bins": sum(sum(c.values()) == 1 for c in bins.values()),
+        }
+
+    labels = Counter(r["label"] for r in records)
+    output = {
+        "n": len(records),
+        "counts": dict(labels),
+        "constant_or_empty": len(labels) < 2,
+        "majority": purity([]),
+        "family_only": purity(["family"]),
+        "size_only": purity(["size"]),
+        "family_and_size": purity(["family", "size"]),
+        "kind_only": purity(["kind"]),
+        "target_present": purity(["has_target"]),
+    }
+    # Cross-family comparator. Never use a held-out outcome or break ties in its favor.
+    folds = {}
+    for family in sorted({r["family"] for r in records}):
+        training = [r for r in records if r["family"] != family]
+        if not training:
+            continue
+        test = [r for r in records if r["family"] == family]
+        by_size = defaultdict(Counter)
+        all_counts = Counter()
+        for r in training:
+            by_size[r["size"]][r["label"]] += 1
+            all_counts[r["label"]] += 1
+
+        def predict(size, by_size=by_size, all_counts=all_counts):
+            c = by_size.get(size, all_counts)
+            return min(c, key=lambda v: (-c[v], v))
+
+        folds[family] = {
+            "n": len(test),
+            "correct": sum(predict(r["size"]) == r["label"] for r in test),
+        }
+    output["size_leave_family_out"] = folds
+    return output
+
+
+def analyze(runs):
+    if len(runs) < 2 or any(not run for run in runs):
+        raise ValueError("need two or more matched runs")
+    sizes = [run[0]["experiment"]["size_mm"] for run in runs]
+    if len(set(sizes)) != len(sizes):
+        raise ValueError("duplicate resolution")
+    rows = [r for run in runs for r in run]
+    if (
+        len({r["batch"] for r in rows}) != 1
+        or len({r["experiment"]["selection"] for r in rows}) != 1
+    ):
+        raise ValueError("cannot pool unmatched populations or policies")
+    versions = {r["gmsh"] for r in rows if "gmsh" in r}
+    if len(versions) > 1:
+        raise ValueError("different mesher versions")
+    targets = defaultdict(list)
+    coverage = []
+    groups = defaultdict(list)
+    for run in runs:
+        if (
+            len({r["experiment"]["size_mm"] for r in run}) != 1
+            or batch_identity(run) != rows[0]["batch"]
+        ):
+            raise ValueError("mixed or incomplete run")
+        approved = [r for r in run if r["status"] == "pass"]
+        rejected = [r for r in run if r["status"] == "fail"]
+        coverage.append(
+            {
+                "size_mm": run[0]["experiment"]["size_mm"],
+                "by_cad": {
+                    s: dict(Counter(r["mesh_outcome"] for r in run if r["status"] == s))
+                    for s in ("pass", "fail", "unverified")
+                },
+                "rejected_but_meshed": sum(bool(r.get("mesh")) for r in rejected),
+                "approved_with_local_witness": sum(
+                    r["mesh_outcome"] == "measured"
+                    and r["mesh"]["audit"]["local"]["status"] == "review"
+                    for r in approved
+                ),
+            }
+        )
+        for r in run:
+            meta = {
+                "family": r["family"],
+                "kind": r["kind"],
+                "has_target": r["target"] is not None,
+                "size": r["experiment"]["size_mm"],
+            }
+            if r["status"] != "unverified":
+                targets["cad"].append({**meta, "label": r["status"]})
+            groups[r["child"]].append(r)
+            if r["mesh_outcome"] != "measured" or r["status"] != "pass":
+                continue
+            audit = r["mesh"]["audit"]
+            targets["approved_global"].append({**meta, "label": audit["status"]})
+            targets["approved_local"].append(
+                {**meta, "label": audit["local"]["status"]}
+            )
+
+    trends = []
+    for child, group in sorted(groups.items()):
+        ordered = sorted(group, key=lambda r: r["experiment"]["size_mm"], reverse=True)
+        values = [
+            r["mesh"]["audit"]["local"]["max_depth_mm"]
+            if r["mesh_outcome"] == "measured"
+            else None
+            for r in ordered
+        ]
+        trends.append(
+            {
+                "child": child,
+                "case": ordered[0]["id"],
+                "depth_mm": values,
+                "range_mm": None if None in values else max(values) - min(values),
+            }
+        )
+    return {
+        "batch": rows[0]["batch"],
+        "selection": rows[0]["experiment"]["selection"],
+        "gmsh": sorted(versions),
+        "parents": len({r["parent"] for r in rows}),
+        "attempts": len(rows),
+        "coverage": sorted(coverage, key=lambda c: c["size_mm"], reverse=True),
+        "shortcuts": {
+            k: shortcuts(targets[k])
+            for k in ("cad", "approved_global", "approved_local")
+        },
+        "sizes_coarse_to_fine_mm": sorted(sizes, reverse=True),
+        "witness_sensitivity": trends,
+    }
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("runs", type=Path, nargs="+")
+    report = analyze([read_run(r) for r in parser.parse_args().runs])
+    print(json.dumps(report, allow_nan=False, indent=2, sort_keys=True))
