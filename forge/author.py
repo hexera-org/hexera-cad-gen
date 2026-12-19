@@ -13,17 +13,22 @@ from .cases import measurement_key, variants
 from .run import attempt, write
 from .strict import loads
 
-INSTRUCTIONS = (
-    "Return ONLY a JSON array of 1 to 64 construction steps, starting with add. "
-    'Each step is {"id":"unique_name","op":"add" or "cut","shape":[...]}. '
-    'IDs match [a-z][a-z0-9_]{0,47}. Use mm. A box is ["box",x,y,z,dx,dy,dz]. '
+PRIMITIVES = (
+    'Use mm. A box is ["box",x,y,z,dx,dy,dz]. '
     'Positive-axis cylinders are ["x" or "y" or "z",x,y,z,length,radius]. '
     "Tubes use ring_x, ring_y or ring_z and end with length,inner_radius,outer_radius. "
     "Use [cylinder,x,y,z,dx,dy,dz,r] for an arbitrary axis vector, or frustum with two "
     "distinct positive end radii instead of r. [rotbox,cx,cy,z,w,h,depth,degrees] "
     "rotates about the base centre around Z (degrees from -180 to 180). "
     "Use every parameter by exact string reference $name. No expressions. "
-    "Treat bounds as [xmin,ymin,zmin,xmax,ymax,zmax]. Region fixtures describe "
+)
+
+INSTRUCTIONS = (
+    "Return ONLY a JSON array of 1 to 64 construction steps, starting with add. "
+    'Each step is {"id":"unique_name","op":"add" or "cut","shape":[...]}. '
+    "IDs match [a-z][a-z0-9_]{0,47}. "
+    + PRIMITIVES
+    + "Treat bounds as [xmin,ymin,zmin,xmax,ymax,zmax]. Region fixtures describe "
     "required volumes. Topology specifies enclosed cavities and total boundary handles. "
     "Openings count interior loops on a single planar envelope face. Fixtures are "
     "required material or empty space minus any listed 'except' shapes, not construction tools. Meet all bounds, "
@@ -62,13 +67,15 @@ def adapter(argv, request, timeout):
     return loads(raw.decode("utf-8"))
 
 
-def iterate(doc, root, propose, *, author, rounds=3, timeout=30):
+def iterate(doc, root, propose, *, author, rounds=3, timeout=30, required_ids=None):
     """Only expose non-mutated probe feedback. Hidden qualification is separate."""
     if not (1 <= rounds <= 10 and 0 < timeout <= 600 and author.strip()):
         raise ValueError("expected 1..10 rounds, bounded timeout and named author")
     doc = deepcopy(doc)
     root.mkdir(parents=True, exist_ok=False)
     request = request_for(doc)
+    if required_ids is not None:
+        request["required_step_ids"] = list(required_ids)
     write(root / "contract.json", request)
     protected = {k: doc[k] for k in ("family", "brief", "parameters", "spec")}
     seen = set()
