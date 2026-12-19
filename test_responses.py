@@ -98,6 +98,56 @@ class ResponsesTests(unittest.TestCase):
         with self.assertRaisesRegex(Halt, "storage identity"):
             exchange(other, self.msg, self.fixture)
 
+    def test_wire_failures_after_debit_are_never_retried(self):
+        original = simulator.dispatch
+        for i, fault in enumerate(
+            (
+                301,
+                401,
+                408,
+                409,
+                429,
+                500,
+                503,
+                "truncated",
+                "wrong_id",
+                "duplicate",
+                "timeout",
+            )
+        ):
+            account = self.root / f"fault{i}"
+            policy = provision(account, self.limits, wire=True)
+            msg = {**self.msg, "account": policy["account"]}
+
+            def interrupted(*args, mode=fault):
+                status, headers, body = original(*args)
+                if mode == "timeout":
+                    raise TimeoutError
+                if mode == "truncated":
+                    body = body[:-2]
+                elif mode == "wrong_id":
+                    headers["x-request-id"] = "other"
+                elif mode == "duplicate":
+                    body = b'{"id":"a","id":"b"}'
+                else:
+                    status = mode
+                return status, headers, body
+
+            with (
+                self.subTest(fault=fault),
+                patch.object(simulator, "dispatch", side_effect=interrupted) as sender,
+            ):
+                with self.assertRaises((Halt, TimeoutError)):
+                    broker.transact(account / "account", msg, self.fixture)
+                with self.assertRaisesRegex(Halt, "reservation"):
+                    broker.transact(account / "account", msg, self.fixture)
+                bill = broker.transact(account / "account", {"op": "reconcile"})
+                self.assertEqual((bill["calls"], bill["unknown"]), (1, 0))
+                self.assertIsInstance(
+                    broker.transact(account / "account", msg, self.fixture), list
+                )
+                sender.assert_called_once()
+
     def test_underreported_visible_tokens_freeze_dispatch(self):
         original = simulator.complete
 

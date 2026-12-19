@@ -244,7 +244,8 @@ def transact(root, message, fixture_path=None):
             }
             calls.append(entry)
             persist(root, book)
-            receipt = simulator.complete(
+            send = simulator.exchange_once if policy["wire"] else simulator.complete
+            receipt = send(
                 envelope, (root / "simulator.key").read_text(), storage, fixture
             )
             if key(receipt) != key(simulator.lookup(identity, storage)):

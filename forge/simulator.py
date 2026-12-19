@@ -6,7 +6,8 @@ import secrets
 from hashlib import sha256
 
 from . import responses
-from .ledger import checkpoint, restore
+from .ledger import Halt, checkpoint, restore
+from .strict import loads
 
 MODEL = "forge-scripted-v1"
 
@@ -110,3 +111,32 @@ def complete(envelope, credential, storage, fixture):
 
 def lookup(identity, storage):
     return restore(storage / (identity + ".json"))
+
+
+def exchange_once(envelope, credential, storage, fixture):
+    """Local wire drill only: exactly one send, no redirects or blind retries."""
+    status, headers, body = dispatch(envelope, credential, storage, fixture)
+    if (
+        type(status) is not int
+        or status != 200
+        or not isinstance(headers, dict)
+        or headers.get("x-request-id") != "sim_" + envelope["id"]
+        or headers.get("content-type") != "application/json"
+        or type(body) is not bytes
+        or len(body) > 262144
+    ):
+        raise Halt("unconfirmed simulated transport; reservation retained")
+    try:
+        return loads(body.decode("utf-8"))
+    except (ValueError, RecursionError):
+        raise Halt("invalid simulated response; reservation retained") from None
+
+
+def dispatch(envelope, credential, storage, fixture):
+    """In-memory status, headers and bytes, not a client or a provider contract."""
+    result = complete(envelope, credential, storage, fixture)
+    return (
+        200,
+        {"x-request-id": "sim_" + envelope["id"], "content-type": "application/json"},
+        encode(result).encode(),
+    )
