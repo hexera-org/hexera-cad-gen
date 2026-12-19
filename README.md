@@ -8,6 +8,8 @@ Read [the research plan](docs/research.md) and [the experience contract](docs/ex
 
 ## Forge: qualify a CAD generator before scaling it
 
+**V6 offline pilot:** [contract checks, isolated rehearsal, recovery and acceptance gates](docs/preflight.md) · [development transitions](data/transitions-v6) · [action baselines](data/decisions-v6.json). No paid inference. The current subprocess tools require Linux with working unprivileged user namespaces, Bubblewrap and `prlimit`; see the pilot guide before running earlier examples.
+
 **V5:** [generation, verification and graph export](docs/studio.md) · [four new families](studio) · [diagnostics](data/diagnostics-v5.json) · [132 transitions](data/transitions-v5) · [adaptive search](data/exploration-v5.json). Start with the V5 guide to replay the separate roles without inference credentials.
 
 [Protocol and results](docs/forge.md) · [Example designs](briefs) · [Measured comparison](data/forge-v1-summary.json) · [STEP, meshes and evidence](data/forge-v1.zip)

@@ -49,7 +49,7 @@ python -m forge.run artifacts/judge artifacts/draft/candidate.json --workers 4
 
 Replace the final command with a trusted operator-provided adapter for an actual model. The `--command` flag must be last; executable paths should be absolute because the working directory is temporary. One JSON request arrives on stdin: `instructions`, `brief`, `spec`, `parameters`, `required_step_ids`, and on retries `feedback` and optionally `previous`. Return only a JSON array of construction steps on stdout. The reference program, edit list and expected failure targets are withheld. The agent may revise steps, not the frozen contract. The input brief can omit `program`; the grader still needs named interventions compatible with the proposal. A probe pass is not a qualification; run the hidden challenges separately. Do not give an external author access to the grading files in a blind evaluation.
 
-Each adapter call has a 120-second timeout. Default three attempts, maximum ten. Invalid replies and the first failed parameter case feed the next round; adapter process errors stop the session. The operator chooses the provider, billing and permissions. No model or network connection is required for replay. Launching a trusted adapter is not a sandbox; use external isolation for untrusted workloads.
+Each adapter call has a 120-second timeout. Default three attempts, maximum ten. Invalid replies and the first failed parameter case feed the next round; adapter process errors stop the session. This historical author-only protocol is not a paid interface. Current commands run offline in Linux namespaces; see [V6](preflight.md) for required dependencies, file access and accounting in the studio CLI.
 
 ## Evidence and limits
 

@@ -12,7 +12,7 @@ python -m forge.adversary artifacts/challenge studio/guide.json examples/guide_h
   --budget 2 --command "$(command -v python)" "$PWD/examples/challenge_replay.py"
 ```
 
-The adapter config is an operator-owned object with `requirements`, `author` and `challenger` entries. Each entry has an `identity` and a `command` argv array with an absolute executable. Use absolute paths: adapters run in temporary directories. Each takes one JSON object on stdin, responds only with JSON on stdout, and has a 120-second timeout. Supply only trusted commands. This separates information in messages, **not** filesystem access, network access, weights, billing or permissions. Run external authors in separately restricted environments for a genuine blind trial. No paid agent was launched.
+The published V5 experiment separated messages only. Current checkout: follow [V6 setup](preflight.md) for required Linux isolation, `roles` and `limits` configuration, mandatory fixtures and the execution subdirectory. The example above generates current-format fixtures; the guide now enforces the full 3 mm radius. The historical ZIPs retain their original contracts. No paid agent was launched.
 
 1. The brief has `family`, `brief` and `parameters`. The requirements author receives the text and axes, never the construction. It returns `spec` and `interfaces` (required editable step IDs). Require both material and void fixtures, and parameter witnesses for each axis. Store the frozen contract before the first design attempt.
 2. The author sees that fixed spec. Only replacement programs are accepted. On the scripted guide the first, vertical hole failed; the corrected inclined hole passed the grid. Qualification is still pending at this point.
