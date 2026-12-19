@@ -1,0 +1,263 @@
+{
+  "comparisons": {
+    "notch": {
+      "all_feature_pass": true,
+      "all_global_pass": true,
+      "feature": [
+        {
+          "radius_error": 0.00535911761309027,
+          "volume_error": 0.004013530707330792
+        },
+        {
+          "radius_error": 0.00535911761309027,
+          "volume_error": 0.004013530707325241
+        },
+        {
+          "radius_error": 0.00535911761309027,
+          "volume_error": 0.004013530707330792
+        }
+      ],
+      "max_order_gap": 0.0034595855996136793,
+      "p1": {
+        "delta": [
+          -0.041027007455782694,
+          -0.03888124897462353,
+          -0.03989598163159003
+        ],
+        "last_pair_drift": 0.06049115265693546,
+        "range": 0.0021457584811591657,
+        "sign_reversal": false,
+        "status": "ambiguous"
+      },
+      "p2": {
+        "delta": [
+          -0.04232320763871544,
+          -0.04234083457423721,
+          -0.042362713589606305
+        ],
+        "last_pair_drift": 0.007875791412430265,
+        "range": 3.9505950890861286e-05,
+        "sign_reversal": false,
+        "status": "stable_screen"
+      },
+      "status": "ambiguous"
+    },
+    "pocket": {
+      "all_feature_pass": true,
+      "all_global_pass": true,
+      "feature": [
+        {
+          "radius_error": 0.006643653848194098,
+          "volume_error": 0.004066499780383204
+        },
+        {
+          "radius_error": 0.006643653848194098,
+          "volume_error": 0.004066499780372879
+        },
+        {
+          "radius_error": 0.006643653848194098,
+          "volume_error": 0.004066499780372879
+        }
+      ],
+      "max_order_gap": 0.005693100827003472,
+      "p1": {
+        "delta": [
+          -0.04232707213668285,
+          -0.04210105383289986,
+          -0.04207322869343311
+        ],
+        "last_pair_drift": 0.03244855820543956,
+        "range": 0.00025384344324974606,
+        "sign_reversal": false,
+        "status": "stable_screen"
+      },
+      "p2": {
+        "delta": [
+          -0.047721542637458536,
+          -0.04774100186286678,
+          -0.04776632952043658
+        ],
+        "last_pair_drift": 0.0042608206445657265,
+        "range": 4.47868829780429e-05,
+        "sign_reversal": false,
+        "status": "stable_screen"
+      },
+      "status": "stable_screen"
+    },
+    "rail": {
+      "all_feature_pass": true,
+      "all_global_pass": true,
+      "feature": [
+        {
+          "radius_error": 0.00538769534315775,
+          "volume_error": 0.003998555788211067
+        },
+        {
+          "radius_error": 0.00538769534315775,
+          "volume_error": 0.00399855578818864
+        },
+        {
+          "radius_error": 0.00538769534315775,
+          "volume_error": 0.003998555788211067
+        }
+      ],
+      "max_order_gap": 0.001602757528297083,
+      "p1": {
+        "delta": [
+          -0.00349097982308888,
+          -0.0036479216784309765,
+          -0.0026237945448591704
+        ],
+        "last_pair_drift": 0.658330857348438,
+        "range": 0.001024127133571806,
+        "sign_reversal": false,
+        "status": "ambiguous"
+      },
+      "p2": {
+        "delta": [
+          -0.0020542930886888744,
+          -0.0020451641501338935,
+          -0.0020333704619113213
+        ],
+        "last_pair_drift": 0.024683473328241657,
+        "range": 2.0922626777553077e-05,
+        "sign_reversal": false,
+        "status": "ambiguous"
+      },
+      "status": "ambiguous"
+    },
+    "rib": {
+      "all_feature_pass": true,
+      "all_global_pass": true,
+      "feature": [
+        {
+          "radius_error": 0.005412883409001923,
+          "volume_error": 0.00400771802762645
+        },
+        {
+          "radius_error": 0.005412883409001923,
+          "volume_error": 0.004007718027581264
+        },
+        {
+          "radius_error": 0.005412883409001923,
+          "volume_error": 0.004007718027603802
+        }
+      ],
+      "max_order_gap": 0.002017539898814591,
+      "p1": {
+        "delta": [
+          -0.008359197021964637,
+          -0.007978306377606104,
+          -0.007262135089434962
+        ],
+        "last_pair_drift": 0.10607523860697392,
+        "range": 0.0010970619325296749,
+        "sign_reversal": false,
+        "status": "ambiguous"
+      },
+      "p2": {
+        "delta": [
+          -0.006341657123150046,
+          -0.006345506062529149,
+          -0.0063392625115340495
+        ],
+        "last_pair_drift": 0.0017432226262362278,
+        "range": 6.243550995099767e-06,
+        "sign_reversal": false,
+        "status": "stable_screen"
+      },
+      "status": "ambiguous"
+    },
+    "strap": {
+      "all_feature_pass": true,
+      "all_global_pass": true,
+      "feature": [
+        {
+          "radius_error": 0.005376765726066934,
+          "volume_error": 0.004066061090229889
+        },
+        {
+          "radius_error": 0.005376765726066934,
+          "volume_error": 0.004066061090229889
+        },
+        {
+          "radius_error": 0.005376765726066934,
+          "volume_error": 0.004066061090229889
+        }
+      ],
+      "max_order_gap": 0.014333169564694659,
+      "p1": {
+        "delta": [
+          -0.08080671823281027,
+          -0.08131325239495124,
+          -0.0819451625643528
+        ],
+        "last_pair_drift": 0.0027404897876813212,
+        "range": 0.0011384443315425319,
+        "sign_reversal": false,
+        "status": "stable_screen"
+      },
+      "p2": {
+        "delta": [
+          -0.09513988779750493,
+          -0.09512684839416341,
+          -0.09522839586139309
+        ],
+        "last_pair_drift": 0.00040199569771818834,
+        "range": 0.000101547467229679,
+        "sign_reversal": false,
+        "status": "stable_screen"
+      },
+      "status": "stable_screen"
+    },
+    "window": {
+      "all_feature_pass": true,
+      "all_global_pass": true,
+      "feature": [
+        {
+          "radius_error": 0.005435380825928204,
+          "volume_error": 0.00407132563221746
+        },
+        {
+          "radius_error": 0.005435380825928204,
+          "volume_error": 0.00407132563221746
+        },
+        {
+          "radius_error": 0.005435380825928204,
+          "volume_error": 0.00407132563221746
+        }
+      ],
+      "max_order_gap": 0.013476457042727041,
+      "p1": {
+        "delta": [
+          -0.055903362538415546,
+          -0.05729485976905335,
+          -0.05822554904265809
+        ],
+        "last_pair_drift": 0.020579573116324638,
+        "range": 0.0023221865042425405,
+        "sign_reversal": false,
+        "status": "stable_screen"
+      },
+      "p2": {
+        "delta": [
+          -0.06937981958114259,
+          -0.06945314815900971,
+          -0.06954495458917509
+        ],
+        "last_pair_drift": 0.001198876889375834,
+        "range": 0.00016513500803250203,
+        "sign_reversal": false,
+        "status": "stable_screen"
+      },
+      "status": "stable_screen"
+    }
+  },
+  "levels_mm": [
+    3.0,
+    2.5,
+    2.0
+  ],
+  "pairs": "5fcc6c374c449282020bdb9010ced83681a6abcfdbaa8c4fa92f6d1507fcecb7",
+  "plan": "43f6a85bda96cb19a01993ec08726a647a789db3929ca61436028196ce7859f7"
+}

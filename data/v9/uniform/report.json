@@ -1,0 +1,263 @@
+{
+  "comparisons": {
+    "notch": {
+      "all_feature_pass": false,
+      "all_global_pass": true,
+      "feature": [
+        {
+          "radius_error": 0.12839381235219038,
+          "volume_error": 0.09579239652114191
+        },
+        {
+          "radius_error": 0.12839381235222203,
+          "volume_error": 0.0950565555928925
+        },
+        {
+          "radius_error": 0.08359504062410583,
+          "volume_error": 0.06448317205289422
+        }
+      ],
+      "max_order_gap": 0.007628673825590515,
+      "p1": {
+        "delta": [
+          -0.026181006485603175,
+          -0.02738467872905448,
+          -0.02853619923402928
+        ],
+        "last_pair_drift": 0.11206399320838936,
+        "range": 0.002355192748426105,
+        "sign_reversal": false,
+        "status": "ambiguous"
+      },
+      "p2": {
+        "delta": [
+          -0.03363212377917457,
+          -0.03372522007384693,
+          -0.036164873059619795
+        ],
+        "last_pair_drift": 0.013954059117481923,
+        "range": 0.0025327492804452234,
+        "sign_reversal": false,
+        "status": "stable_screen"
+      },
+      "status": "ambiguous"
+    },
+    "pocket": {
+      "all_feature_pass": false,
+      "all_global_pass": true,
+      "feature": [
+        {
+          "radius_error": 0.14746849410254004,
+          "volume_error": 0.10443980868335134
+        },
+        {
+          "radius_error": 0.1369868676161905,
+          "volume_error": 0.09738894397871434
+        },
+        {
+          "radius_error": 0.10119913145485449,
+          "volume_error": 0.08993407639962503
+        }
+      ],
+      "max_order_gap": 0.01119613129642072,
+      "p1": {
+        "delta": [
+          -0.027217405447302112,
+          -0.028551812746775096,
+          -0.029879922179394725
+        ],
+        "last_pair_drift": 0.03325983058247936,
+        "range": 0.0026625167320926124,
+        "sign_reversal": false,
+        "status": "ambiguous"
+      },
+      "p2": {
+        "delta": [
+          -0.03841353674372283,
+          -0.03934775149072345,
+          -0.040534961916402046
+        ],
+        "last_pair_drift": 0.005647763668037059,
+        "range": 0.0021214251726792144,
+        "sign_reversal": false,
+        "status": "stable_screen"
+      },
+      "status": "ambiguous"
+    },
+    "rail": {
+      "all_feature_pass": false,
+      "all_global_pass": true,
+      "feature": [
+        {
+          "radius_error": 0.09903113209758252,
+          "volume_error": 0.09614831346434649
+        },
+        {
+          "radius_error": 0.09903113209758274,
+          "volume_error": 0.09605634095903204
+        },
+        {
+          "radius_error": 0.09903113209758263,
+          "volume_error": 0.09605634095903204
+        }
+      ],
+      "max_order_gap": 0.0016060888434136222,
+      "p1": {
+        "delta": [
+          -0.0032222082817469078,
+          -0.0033583981005747,
+          -0.0023040980723094684
+        ],
+        "last_pair_drift": 0.6344233420507076,
+        "range": 0.0010543000282652315,
+        "sign_reversal": false,
+        "status": "ambiguous"
+      },
+      "p2": {
+        "delta": [
+          -0.0017294959546034772,
+          -0.0017523092571610777,
+          -0.0017543666229724586
+        ],
+        "last_pair_drift": 0.018502104579229996,
+        "range": 2.487066836898144e-05,
+        "sign_reversal": false,
+        "status": "ambiguous"
+      },
+      "status": "ambiguous"
+    },
+    "rib": {
+      "all_feature_pass": false,
+      "all_global_pass": true,
+      "feature": [
+        {
+          "radius_error": 0.3680456768990169,
+          "volume_error": 0.18176333445474946
+        },
+        {
+          "radius_error": 0.37651019814125,
+          "volume_error": 0.1822034928328683
+        },
+        {
+          "radius_error": 0.11126434506106775,
+          "volume_error": 0.0931215603235428
+        }
+      ],
+      "max_order_gap": 0.0041278667707430605,
+      "p1": {
+        "delta": [
+          -0.00924453435950956,
+          -0.005669553513600212,
+          -0.006293754931265272
+        ],
+        "last_pair_drift": 0.02664286189546744,
+        "range": 0.003574980845909348,
+        "sign_reversal": false,
+        "status": "ambiguous"
+      },
+      "p2": {
+        "delta": [
+          -0.005116667588766499,
+          -0.0051804775556067995,
+          -0.005446837387367509
+        ],
+        "last_pair_drift": 0.003696051726468498,
+        "range": 0.0003301697986010099,
+        "sign_reversal": false,
+        "status": "stable_screen"
+      },
+      "status": "ambiguous"
+    },
+    "strap": {
+      "all_feature_pass": false,
+      "all_global_pass": true,
+      "feature": [
+        {
+          "radius_error": 0.10671189172938456,
+          "volume_error": 0.08792824564055302
+        },
+        {
+          "radius_error": 0.10671189172937623,
+          "volume_error": 0.08962803676726228
+        },
+        {
+          "radius_error": 0.13706465401272172,
+          "volume_error": 0.08844915476124693
+        }
+      ],
+      "max_order_gap": 0.022086572202792754,
+      "p1": {
+        "delta": [
+          -0.05763973077736795,
+          -0.05856413499986868,
+          -0.05843755437136977
+        ],
+        "last_pair_drift": 0.0008037066756530874,
+        "range": 0.0009244042225007298,
+        "sign_reversal": false,
+        "status": "stable_screen"
+      },
+      "p2": {
+        "delta": [
+          -0.0797263029801607,
+          -0.07963136990126873,
+          -0.07928764516803899
+        ],
+        "last_pair_drift": 0.0003633421627614083,
+        "range": 0.0004386578121217122,
+        "sign_reversal": false,
+        "status": "stable_screen"
+      },
+      "status": "ambiguous"
+    },
+    "window": {
+      "all_feature_pass": false,
+      "all_global_pass": true,
+      "feature": [
+        {
+          "radius_error": 0.1218264932821802,
+          "volume_error": 0.09695781831733474
+        },
+        {
+          "radius_error": 0.11002830643305772,
+          "volume_error": 0.09578244898803534
+        },
+        {
+          "radius_error": 0.08147367128147509,
+          "volume_error": 0.05806272649293254
+        }
+      ],
+      "max_order_gap": 0.019474243421414683,
+      "p1": {
+        "delta": [
+          -0.038117904475690634,
+          -0.037595750638704906,
+          -0.04526703748595362
+        ],
+        "last_pair_drift": 0.028666334313045053,
+        "range": 0.007671286847248715,
+        "sign_reversal": false,
+        "status": "stable_screen"
+      },
+      "p2": {
+        "delta": [
+          -0.057194636815293465,
+          -0.05706999406011959,
+          -0.06168819657085667
+        ],
+        "last_pair_drift": 0.005704316690795037,
+        "range": 0.0046182025107370794,
+        "sign_reversal": false,
+        "status": "stable_screen"
+      },
+      "status": "ambiguous"
+    }
+  },
+  "levels_mm": [
+    3.0,
+    2.5,
+    2.0
+  ],
+  "pairs": "c32e4afcd8903a17b480d97071be7334fd544b7b192fe15af89f86776b32dd1f",
+  "plan": "381f18cf4028fdb34e6949a307e09c2a0badd85153e7aec0de0ae04383c51cd0"
+}
