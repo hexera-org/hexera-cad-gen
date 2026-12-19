@@ -112,6 +112,23 @@ def summarize(rows):
                 previous = seen.setdefault(signature, row["id"])
                 if previous != row["id"]:
                     collisions.append([previous, row["id"]])
+        # A longer tool outside the stock is a useful equivalence check, but
+        # cannot be the only positive alternative. Do not count the same fault
+        # twice just because two replacement tools have different dimensions.
+        novel_control = False
+        duplicate_faults = []
+        if bound:
+            for row in positives:
+                if row["kind"] == "control" and row["status"] == "pass":
+                    novel_control |= measurement_key(row["facts"]) not in seen
+            faults = {}
+            for row in negatives:
+                facts = row.get("facts", {})
+                if facts.get("center_mm") is None:
+                    continue
+                previous = faults.setdefault(measurement_key(facts), row["id"])
+                if previous != row["id"]:
+                    duplicate_faults.append([previous, row["id"]])
         summary[family] = {
             "positive_cases": len(positives),
             "positive_pass": sum(r["status"] == "pass" for r in positives),
@@ -133,6 +150,8 @@ def summarize(rows):
                 and len({r["child"] for r in group}) == len(group)
                 and len({(r["parent"], r["contract"]) for r in group}) == 1
                 and any(r["kind"] == "control" for r in positives)
+                and (not bound or novel_control)
+                and not duplicate_faults
                 and any(r["kind"] == "probe" for r in positives)
                 and len(detected) == len(negatives)
                 and not any(
@@ -147,6 +166,10 @@ def summarize(rows):
             ),
         }
         if bound:
+            if duplicate_faults:
+                summary[family]["indistinguishable_faults"] = duplicate_faults
+            if not novel_control and any(r["kind"] == "control" for r in positives):
+                summary[family]["no_distinct_control"] = True
             summary[family]["indistinguishable_probes"] = collisions
             if all("mesh_outcome" in r for r in group):
                 summary[family]["mesh_outcomes"] = dict(

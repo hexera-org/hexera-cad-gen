@@ -103,9 +103,10 @@ def studio(brief, root, agents, identities, *, rounds=3, workers=1):
         required_ids=frozen["interfaces"],
     )
     if not passed:
-        if "worker_error" in loads((root / "design" / "history.json").read_bytes())[-1]:
+        last = loads((root / "design" / "history.json").read_bytes())[-1]
+        if "adapter_error" in last or "worker_error" in last:
             raise Halt(
-                "probe worker failed; resume without redispatching settled calls"
+                "adapter or probe worker failed; resume without redispatching settled calls"
             )
         return {"status": "no_candidate"}
     candidate = loads((root / "design" / "candidate.json").read_text())
@@ -118,7 +119,8 @@ def studio(brief, root, agents, identities, *, rounds=3, workers=1):
         'Each object: {"id":name,"kind":"control" or "mutant","step":existing id, '
         '"replace":primitive array or null to remove step,"target":null for control or '
         '"region:<id>" for a violated functional region}. Do not target parameter_regions. '
-        "Include two distinct target requirements. Do not change the spec or program.",
+        "Include two distinct mandatory targets, physically distinct faults and at least one "
+        "control different from every parameter case. Do not change the spec or program.",
     }
     write(root / "challenge.json", challenge)
     edits = agents["challenger"](deepcopy(challenge))

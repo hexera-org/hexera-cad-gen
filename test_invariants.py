@@ -11,6 +11,29 @@ from test_studio import studio
 
 
 class EngineeringContract(unittest.TestCase):
+    def test_control_and_fault_need_distinct_measured_geometry(self):
+        doc = studio("guide")
+        doc["edits"][0]["replace"] = ["box", 26, 0, "$offset", 15, "$width", 15]
+        doc["edits"].append(
+            {
+                **doc["edits"][1],
+                "id": "long_parallel",
+                "replace": ["cylinder", 10, 12, -6, 0, 0, 28, 3],
+            }
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            group = campaign([doc], Path(tmp) / "replay", workers=4)["families"][
+                "guide"
+            ]
+        self.assertEqual(group["positive_pass"], 7)
+        self.assertEqual(group["target_detected"], 4)
+        self.assertTrue(group["no_distinct_control"])
+        self.assertEqual(
+            group["indistinguishable_faults"],
+            [["guide-parallel", "guide-long_parallel"]],
+        )
+        self.assertFalse(group["qualified"])
+
     def test_blocked_guide_full_legacy_qualification(self):
         doc = studio("guide")
         doc["program"][1]["shape"] = doc["edits"].pop()["replace"]
