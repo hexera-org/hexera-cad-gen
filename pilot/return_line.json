@@ -1,0 +1,27 @@
+{
+  "family":"return_line", "source":"Original AI design, Forge V6",
+  "brief":"Two-circuit return-line extrusion along X, 34 mm long with an integral foot on the first 11 mm. Keep a 5 mm return clearance at y=-2,z=12, a 1.8 mm feed clearance at y=4.11057,z=18.232401 and a continuous separating web. The feed radius is exact for CAD only. Retain the bottom 5 mm of the foot.",
+  "parameters":{"feed_r":[1,1.4,1.8,2]},
+  "spec":{"bounds":[0,-10,0,34,10,22],"topology":{"handles":2,"cavities":0},"openings":{"xmin":2,"xmax":2},
+    "regions":[
+      {"id":"feed","expect":"void","shape":["x",0,4.11057,18.232401,34,0.9]},
+      {"id":"return_path","expect":"void","shape":["x",0,-2,12,34,2.5]},
+      {"id":"web","expect":"material","shape":["box",0,0,15,34,2,1]},
+      {"id":"foot","expect":"material","shape":["box",0,-10,0,11,20,5]}
+    ],"parameter_regions":[
+      {"id":"ream","cad_only":true,"expect":"void","shape":["x",0,4.11057,18.232401,34,"$feed_r"]},
+      {"id":"body","cad_only":true,"expect":"material","shape":["x",0,0,14,34,8],"except":[["x",0,-2,12,34,3],["x",0,4.11057,18.232401,34,"$feed_r"]]}
+    ]
+  },
+  "program":[
+    {"id":"trunk","op":"add","shape":["x",0,0,14,34,8]},
+    {"id":"pad","op":"add","shape":["box",0,-10,0,11,20,12]},
+    {"id":"return_path","op":"cut","shape":["x",-1,-2,12,36,3]},
+    {"id":"feed","op":"cut","shape":["x",-1,4.11057,18.232401,36,"$feed_r"]}
+  ],
+  "edits":[
+    {"id":"offset","kind":"control","step":"return_path","replace":["x",-1,-2.2,12,36,3],"target":null},
+    {"id":"restricted","kind":"mutant","step":"feed","replace":["x",-1,4.11057,18.232401,36,0.8],"target":"region:feed"},
+    {"id":"blind","kind":"mutant","step":"return_path","replace":["x",-1,-2,12,32,3],"target":"region:return_path"}
+  ]
+}

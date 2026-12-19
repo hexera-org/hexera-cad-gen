@@ -1,0 +1,14 @@
+{
+  "brief_sha256":"0aef02058dd4ecdc2c0624638cbc93fdb675201c4576e1afa23075b960f068d6",
+  "bounds":[0,-12,0,34,12,24],"topology":{"handles":1,"cavities":0},
+  "regions":[
+    {"expect":"void","shape":["x",-1,0,14,36,4]},
+    {"expect":"material","shape":["ring_x",0,0,14,34,6,8]},
+    {"expect":"material","shape":["box",0,-12,0,34,24,6]}
+  ],
+  "parameter_regions":[
+    {"cad_only":true,"expect":"void","shape":["x",0,0,14,34,"$ream"]},
+    {"cad_only":true,"expect":"material","shape":["ring_x",0,0,14,34,"$ream","$barrel"]},
+    {"cad_only":true,"expect":"void","shape":["box",0,-12,8,34,24,16],"except":[["x",-1,0,14,36,"$barrel"],["box",14,-11,7,6,22,18]]}
+  ]
+}

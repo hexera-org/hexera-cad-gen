@@ -1,0 +1,25 @@
+{
+  "family":"axle", "source":"Original AI design, Forge V6",
+  "brief":"Horizontal axle saddle. A 34 mm long barrel on a 24 mm wide mounting foot must pass a straight 8 mm shaft at height 14 mm. Maintain a 2 mm bearing wall and preserve the base. The ream radius and barrel radius are exact CAD dimensions, not mesh tolerances.",
+  "parameters":{"ream":[4.04,4.35,4.9,5.5],"barrel":[8,9]},
+  "spec":{"bounds":[0,-12,0,34,12,24],"topology":{"handles":1,"cavities":0},"regions":[
+    {"id":"shaft","expect":"void","shape":["x",-1,0,14,36,4]},
+    {"id":"wall","expect":"material","shape":["ring_x",0,0,14,34,6,8]},
+    {"id":"base","expect":"material","shape":["box",0,-12,0,34,24,6]}
+  ],"parameter_regions":[
+    {"id":"ream","cad_only":true,"expect":"void","shape":["x",0,0,14,34,"$ream"]},
+    {"id":"rim","cad_only":true,"expect":"material","shape":["ring_x",0,0,14,34,"$ream","$barrel"]},
+    {"id":"outside","cad_only":true,"expect":"void","shape":["box",0,-12,8,34,24,16],"except":[["x",-1,0,14,36,"$barrel"],["box",14,-11,7,6,22,18]]}
+  ]},
+  "program":[
+    {"id":"foot","op":"add","shape":["box",0,-12,0,34,24,7]},
+    {"id":"barrel","op":"add","shape":["x",0,0,14,34,"$barrel"]},
+    {"id":"rib","op":"add","shape":["box",14,-11,6,6,22,18]},
+    {"id":"ream","op":"cut","shape":["x",-1,0,14,36,"$ream"]}
+  ],
+  "edits":[
+    {"id":"offset","kind":"control","step":"ream","replace":["x",-1,0.7,14,36,4.8],"target":null},
+    {"id":"eccentric","kind":"mutant","step":"ream","replace":["x",-1,1,14,36,4.5],"target":"region:shaft"},
+    {"id":"thin","kind":"mutant","step":"ream","replace":["x",-1,0,14,36,6.6],"target":"region:wall"}
+  ]
+}

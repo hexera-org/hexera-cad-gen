@@ -1,0 +1,26 @@
+{
+  "family":"rotor", "source":"Original AI design, Forge V6",
+  "brief":"Twin-port index rotor. A 40 mm diameter, 9 mm thick disc has two independent vertical ports at x=-9 and +9 mm, each passing a 5 mm gauge. Keep the outer band and a central drive land. Port radii are exact for CAD only.",
+  "parameters":{"left":[2.55,2.9,3.6],"right":[2.55,3.1,4.1]},
+  "spec":{"bounds":[-20,-20,0,20,20,9],"topology":{"handles":2,"cavities":0},"openings":{"zmin":2,"zmax":2},"regions":[
+    {"id":"inlet","expect":"void","shape":["z",-9,0,-1,11,2.5]},
+    {"id":"outlet","expect":"void","shape":["z",9,0,-1,11,2.5]},
+    {"id":"band","expect":"material","shape":["ring_z",0,0,0,9,15,19]},
+    {"id":"hub","expect":"material","shape":["z",0,0,0,9,4]}
+  ],"parameter_regions":[
+    {"id":"drill_a","cad_only":true,"expect":"void","shape":["z",-9,0,0,9,"$left"]},
+    {"id":"drill_b","cad_only":true,"expect":"void","shape":["z",9,0,0,9,"$right"]},
+    {"id":"stock","cad_only":true,"expect":"material","shape":["z",0,0,0,9,20],"except":[["z",-9,0,0,9,"$left"],["z",9,0,0,9,"$right"]]}
+  ]},
+  "program":[
+    {"id":"disc","op":"add","shape":["z",0,0,0,9,20]},
+    {"id":"left","op":"cut","shape":["z",-9,0,-1,11,"$left"]},
+    {"id":"right","op":"cut","shape":["z",9,0,-1,11,"$right"]}
+  ],
+  "edits":[
+    {"id":"shift","kind":"control","step":"left","replace":["z",-9,1,-1,11,3.6],"target":null},
+    {"id":"partial","kind":"mutant","step":"left","replace":["z",-9,0,-1,9,3.6],"target":"region:inlet"},
+    {"id":"drift","kind":"mutant","step":"right","replace":["z",9,-1,-1,11,2.9],"target":"region:outlet"},
+    {"id":"breakout_risk","kind":"mutant","step":"right","replace":["z",16.799221,2.538954,-1,11,3],"target":"region:band"}
+  ]
+}

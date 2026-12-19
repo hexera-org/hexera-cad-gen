@@ -1,0 +1,76 @@
+{
+  "approved_generation_errors": {},
+  "attempts": 132,
+  "batch": "36a8d6d069844170aee17b11e6e0cbf733cea4f8da5d4e8abde73d23ed52e6f5",
+  "coverage_gate": {
+    "at_least_four_contrast_families": false,
+    "at_least_three_families_with_feasible_and_infeasible_actions": false,
+    "at_least_two_approved_failure_families": false
+  },
+  "decisions": [
+    {
+      "choices": 11,
+      "family": "carrier",
+      "feasible": 7,
+      "gap_excess_elements": 18,
+      "gap_feasible_ties": 2,
+      "gap_ties": 2,
+      "largest_excess_elements": 18,
+      "largest_feasible_ties": 2,
+      "largest_ties": 2,
+      "minimum_elements": 2427,
+      "size_mm": 3.0
+    },
+    {
+      "choices": 11,
+      "family": "carrier",
+      "feasible": 3,
+      "gap_excess_elements": 1,
+      "gap_feasible_ties": 2,
+      "gap_ties": 2,
+      "largest_excess_elements": 1,
+      "largest_feasible_ties": 2,
+      "largest_ties": 2,
+      "minimum_elements": 652,
+      "size_mm": 6.0
+    },
+    {
+      "choices": 11,
+      "family": "carrier",
+      "feasible": 7,
+      "gap_excess_elements": 0,
+      "gap_feasible_ties": 2,
+      "gap_ties": 2,
+      "largest_excess_elements": 0,
+      "largest_feasible_ties": 2,
+      "largest_ties": 2,
+      "minimum_elements": 254,
+      "size_mm": 15.0
+    }
+  ],
+  "local_leave_family_out": {
+    "carrier": {
+      "correct": 17,
+      "n": 33,
+      "v5_posthoc_correct": 33
+    },
+    "guide": {
+      "correct": 21,
+      "n": 21,
+      "v5_posthoc_correct": 21
+    },
+    "nozzle": {
+      "correct": 21,
+      "n": 21,
+      "v5_posthoc_correct": 21
+    },
+    "shoe": {
+      "correct": 0,
+      "n": 21,
+      "v5_posthoc_correct": 21
+    }
+  },
+  "mixed_local_bins": {
+    "carrier": 3
+  }
+}

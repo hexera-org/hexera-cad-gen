@@ -1,0 +1,181 @@
+{
+  "approved_generation_errors": {
+    "bleed": 2,
+    "return_line": 10
+  },
+  "attempts": 252,
+  "batch": "f7d3123862f0bab3d809b6d6d870f9a069884aeceeeeeed7ec53234682ad5895",
+  "coverage_gate": {
+    "at_least_four_contrast_families": true,
+    "at_least_three_families_with_feasible_and_infeasible_actions": true,
+    "at_least_two_approved_failure_families": true
+  },
+  "decisions": [
+    {
+      "choices": 9,
+      "family": "axle",
+      "feasible": 3,
+      "gap_excess_elements": null,
+      "gap_feasible_ties": 1,
+      "gap_ties": 2,
+      "largest_excess_elements": null,
+      "largest_feasible_ties": 1,
+      "largest_ties": 2,
+      "minimum_elements": 3052,
+      "size_mm": 3.0
+    },
+    {
+      "choices": 9,
+      "family": "axle",
+      "feasible": 2,
+      "gap_excess_elements": null,
+      "gap_feasible_ties": 1,
+      "gap_ties": 2,
+      "largest_excess_elements": null,
+      "largest_feasible_ties": 1,
+      "largest_ties": 2,
+      "minimum_elements": 826,
+      "size_mm": 6.0
+    },
+    {
+      "choices": 7,
+      "family": "bleed",
+      "feasible": 4,
+      "gap_excess_elements": 25,
+      "gap_feasible_ties": 1,
+      "gap_ties": 1,
+      "largest_excess_elements": 25,
+      "largest_feasible_ties": 1,
+      "largest_ties": 1,
+      "minimum_elements": 2617,
+      "size_mm": 3.0
+    },
+    {
+      "choices": 7,
+      "family": "bleed",
+      "feasible": 2,
+      "gap_excess_elements": 0,
+      "gap_feasible_ties": 1,
+      "gap_ties": 1,
+      "largest_excess_elements": 0,
+      "largest_feasible_ties": 1,
+      "largest_ties": 1,
+      "minimum_elements": 781,
+      "size_mm": 6.0
+    },
+    {
+      "choices": 11,
+      "family": "carrier",
+      "feasible": 7,
+      "gap_excess_elements": 18,
+      "gap_feasible_ties": 2,
+      "gap_ties": 2,
+      "largest_excess_elements": 18,
+      "largest_feasible_ties": 2,
+      "largest_ties": 2,
+      "minimum_elements": 2427,
+      "size_mm": 3.0
+    },
+    {
+      "choices": 11,
+      "family": "carrier",
+      "feasible": 3,
+      "gap_excess_elements": 1,
+      "gap_feasible_ties": 2,
+      "gap_ties": 2,
+      "largest_excess_elements": 1,
+      "largest_feasible_ties": 2,
+      "largest_ties": 2,
+      "minimum_elements": 652,
+      "size_mm": 6.0
+    },
+    {
+      "choices": 11,
+      "family": "carrier",
+      "feasible": 7,
+      "gap_excess_elements": 0,
+      "gap_feasible_ties": 2,
+      "gap_ties": 2,
+      "largest_excess_elements": 0,
+      "largest_feasible_ties": 2,
+      "largest_ties": 2,
+      "minimum_elements": 254,
+      "size_mm": 15.0
+    },
+    {
+      "choices": 10,
+      "family": "rotor",
+      "feasible": 4,
+      "gap_excess_elements": 0,
+      "gap_feasible_ties": 1,
+      "gap_ties": 1,
+      "largest_excess_elements": null,
+      "largest_feasible_ties": 2,
+      "largest_ties": 3,
+      "minimum_elements": 2530,
+      "size_mm": 3.0
+    },
+    {
+      "choices": 10,
+      "family": "rotor",
+      "feasible": 1,
+      "gap_excess_elements": 0,
+      "gap_feasible_ties": 1,
+      "gap_ties": 1,
+      "largest_excess_elements": null,
+      "largest_feasible_ties": 1,
+      "largest_ties": 3,
+      "minimum_elements": 763,
+      "size_mm": 6.0
+    }
+  ],
+  "local_leave_family_out": {
+    "axle": {
+      "correct": 18,
+      "n": 27,
+      "v5_posthoc_correct": 5
+    },
+    "bleed": {
+      "correct": 10,
+      "n": 19,
+      "v5_posthoc_correct": 16
+    },
+    "carrier": {
+      "correct": 16,
+      "n": 33,
+      "v5_posthoc_correct": 33
+    },
+    "guide": {
+      "correct": 21,
+      "n": 21,
+      "v5_posthoc_correct": 21
+    },
+    "nozzle": {
+      "correct": 21,
+      "n": 21,
+      "v5_posthoc_correct": 21
+    },
+    "return_line": {
+      "correct": 1,
+      "n": 3,
+      "v5_posthoc_correct": 2
+    },
+    "rotor": {
+      "correct": 23,
+      "n": 30,
+      "v5_posthoc_correct": 11
+    },
+    "shoe": {
+      "correct": 0,
+      "n": 21,
+      "v5_posthoc_correct": 21
+    }
+  },
+  "mixed_local_bins": {
+    "axle": 2,
+    "bleed": 3,
+    "carrier": 3,
+    "return_line": 1,
+    "rotor": 3
+  }
+}
