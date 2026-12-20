@@ -1,0 +1,2526 @@
+{
+  "cases_sha256": "b857b73dcbc0b2aa9c0f460bdb89a8c9ec3b0dc5c97af522e36af0d942f3cc5f",
+  "conditions": [
+    [
+      "baseline",
+      1
+    ],
+    [
+      "translate_x100",
+      1
+    ],
+    [
+      "rotate_z90",
+      1
+    ],
+    [
+      "seed_73",
+      73
+    ]
+  ],
+  "development_only": true,
+  "documents": [
+    {
+      "brief": "Polygonal relief on a hexagonal tooling plate; keep both side lands and the central witness hole.",
+      "edits": [
+        {
+          "id": "suppress",
+          "kind": "control",
+          "replace": null,
+          "step": "relief",
+          "target": null
+        },
+        {
+          "id": "blocked_0",
+          "kind": "mutant",
+          "replace": [
+            "prism",
+            -14,
+            7,
+            4,
+            5,
+            6,
+            5,
+            13
+          ],
+          "step": "feature",
+          "target": "region:regions_0"
+        },
+        {
+          "id": "blocked_1",
+          "kind": "mutant",
+          "replace": [
+            "prism",
+            14,
+            7,
+            4,
+            5,
+            6,
+            5,
+            13
+          ],
+          "step": "feature",
+          "target": "region:regions_1"
+        }
+      ],
+      "family": "broach",
+      "parameters": {
+        "angle": [
+          0,
+          -28,
+          42
+        ],
+        "x": [
+          0,
+          -4,
+          4
+        ]
+      },
+      "program": [
+        {
+          "id": "plate",
+          "op": "add",
+          "shape": [
+            "prism",
+            0,
+            0,
+            0,
+            28,
+            10,
+            6,
+            0
+          ]
+        },
+        {
+          "id": "locator",
+          "op": "cut",
+          "shape": [
+            "z",
+            0,
+            -14,
+            0,
+            10,
+            3.8
+          ]
+        },
+        {
+          "id": "feature",
+          "op": "cut",
+          "shape": [
+            "prism",
+            "$x",
+            7,
+            4,
+            5,
+            6,
+            5,
+            13
+          ]
+        },
+        {
+          "id": "relief",
+          "op": "cut",
+          "shape": [
+            "rotbox",
+            0,
+            -3,
+            0,
+            9,
+            3,
+            2,
+            "$angle"
+          ]
+        }
+      ],
+      "source": "Original AI-authored Forge V14 feature transfer",
+      "spec": {
+        "bounds": [
+          -28,
+          -24.24871130596428,
+          0,
+          28,
+          24.24871130596428,
+          10
+        ],
+        "parameter_regions": [],
+        "regions": [
+          {
+            "expect": "material",
+            "id": "regions_0",
+            "shape": [
+              "box",
+              -17,
+              4,
+              0,
+              6,
+              6,
+              10
+            ]
+          },
+          {
+            "expect": "material",
+            "id": "regions_1",
+            "shape": [
+              "box",
+              11,
+              4,
+              0,
+              6,
+              6,
+              10
+            ]
+          },
+          {
+            "expect": "void",
+            "id": "regions_2",
+            "shape": [
+              "z",
+              0,
+              -14,
+              0,
+              10,
+              3
+            ]
+          },
+          {
+            "expect": "material",
+            "id": "regions_3",
+            "shape": [
+              "box",
+              -9,
+              2,
+              0,
+              18,
+              11,
+              4
+            ]
+          }
+        ],
+        "topology": {
+          "cavities": 0,
+          "handles": 1
+        }
+      }
+    },
+    {
+      "brief": "Hex drive lug on a stepped bed; keep the side approach spaces clear and retain the raised stop.",
+      "edits": [
+        {
+          "id": "suppress",
+          "kind": "control",
+          "replace": null,
+          "step": "relief",
+          "target": null
+        },
+        {
+          "id": "blocked_0",
+          "kind": "mutant",
+          "replace": [
+            "prism",
+            -15,
+            2,
+            7,
+            5,
+            5,
+            6,
+            7
+          ],
+          "step": "feature",
+          "target": "region:regions_0"
+        },
+        {
+          "id": "blocked_1",
+          "kind": "mutant",
+          "replace": [
+            "prism",
+            15,
+            2,
+            7,
+            5,
+            5,
+            6,
+            7
+          ],
+          "step": "feature",
+          "target": "region:regions_1"
+        }
+      ],
+      "family": "dog",
+      "parameters": {
+        "angle": [
+          0,
+          -28,
+          42
+        ],
+        "x": [
+          0,
+          -4,
+          4
+        ]
+      },
+      "program": [
+        {
+          "id": "bed",
+          "op": "add",
+          "shape": [
+            "box",
+            -24,
+            -12,
+            0,
+            48,
+            24,
+            7
+          ]
+        },
+        {
+          "id": "stop",
+          "op": "add",
+          "shape": [
+            "box",
+            -24,
+            -12,
+            7,
+            48,
+            3,
+            6
+          ]
+        },
+        {
+          "id": "step",
+          "op": "cut",
+          "shape": [
+            "box",
+            -12,
+            9,
+            4,
+            24,
+            3,
+            3
+          ]
+        },
+        {
+          "id": "feature",
+          "op": "add",
+          "shape": [
+            "prism",
+            "$x",
+            2,
+            7,
+            5,
+            5,
+            6,
+            7
+          ]
+        },
+        {
+          "id": "relief",
+          "op": "cut",
+          "shape": [
+            "rotbox",
+            0,
+            -2,
+            0,
+            8,
+            3,
+            2,
+            "$angle"
+          ]
+        }
+      ],
+      "source": "Original AI-authored Forge V14 feature transfer",
+      "spec": {
+        "bounds": [
+          -24,
+          -12,
+          0,
+          24,
+          12,
+          13
+        ],
+        "parameter_regions": [],
+        "regions": [
+          {
+            "expect": "void",
+            "id": "regions_0",
+            "shape": [
+              "box",
+              -18,
+              -1,
+              7,
+              6,
+              6,
+              6
+            ]
+          },
+          {
+            "expect": "void",
+            "id": "regions_1",
+            "shape": [
+              "box",
+              12,
+              -1,
+              7,
+              6,
+              6,
+              6
+            ]
+          },
+          {
+            "expect": "material",
+            "id": "regions_2",
+            "shape": [
+              "box",
+              -24,
+              -12,
+              0,
+              48,
+              3,
+              13
+            ]
+          },
+          {
+            "expect": "material",
+            "id": "regions_3",
+            "shape": [
+              "box",
+              -10,
+              -5,
+              2,
+              20,
+              13,
+              5
+            ]
+          }
+        ],
+        "topology": {
+          "cavities": 0,
+          "handles": 0
+        }
+      }
+    },
+    {
+      "brief": "Spherical detent recess in the side of a slide. Preserve the two guide lands and top rail.",
+      "edits": [
+        {
+          "id": "suppress",
+          "kind": "control",
+          "replace": null,
+          "step": "relief",
+          "target": null
+        },
+        {
+          "id": "blocked_0",
+          "kind": "mutant",
+          "replace": [
+            "sphere",
+            -14,
+            -11,
+            7,
+            5
+          ],
+          "step": "feature",
+          "target": "region:regions_0"
+        },
+        {
+          "id": "blocked_1",
+          "kind": "mutant",
+          "replace": [
+            "sphere",
+            14,
+            -11,
+            7,
+            5
+          ],
+          "step": "feature",
+          "target": "region:regions_1"
+        }
+      ],
+      "family": "detent",
+      "parameters": {
+        "angle": [
+          0,
+          -28,
+          42
+        ],
+        "x": [
+          0,
+          -4,
+          4
+        ]
+      },
+      "program": [
+        {
+          "id": "slide",
+          "op": "add",
+          "shape": [
+            "box",
+            -23,
+            -9,
+            0,
+            46,
+            18,
+            14
+          ]
+        },
+        {
+          "id": "rail",
+          "op": "add",
+          "shape": [
+            "box",
+            -20,
+            4,
+            14,
+            40,
+            4,
+            3
+          ]
+        },
+        {
+          "id": "keyway",
+          "op": "cut",
+          "shape": [
+            "box",
+            -18,
+            5,
+            7,
+            36,
+            4,
+            3
+          ]
+        },
+        {
+          "id": "feature",
+          "op": "cut",
+          "shape": [
+            "sphere",
+            "$x",
+            -11,
+            7,
+            5
+          ]
+        },
+        {
+          "id": "relief",
+          "op": "cut",
+          "shape": [
+            "rotbox",
+            0,
+            1,
+            0,
+            10,
+            3,
+            2,
+            "$angle"
+          ]
+        }
+      ],
+      "source": "Original AI-authored Forge V14 feature transfer",
+      "spec": {
+        "bounds": [
+          -23,
+          -9,
+          0,
+          23,
+          9,
+          17
+        ],
+        "parameter_regions": [],
+        "regions": [
+          {
+            "expect": "material",
+            "id": "regions_0",
+            "shape": [
+              "box",
+              -17,
+              -9,
+              2,
+              6,
+              4,
+              10
+            ]
+          },
+          {
+            "expect": "material",
+            "id": "regions_1",
+            "shape": [
+              "box",
+              11,
+              -9,
+              2,
+              6,
+              4,
+              10
+            ]
+          },
+          {
+            "expect": "material",
+            "id": "regions_2",
+            "shape": [
+              "box",
+              -20,
+              4,
+              14,
+              40,
+              4,
+              3
+            ]
+          },
+          {
+            "expect": "void",
+            "id": "regions_3",
+            "shape": [
+              "box",
+              -18,
+              5,
+              7,
+              36,
+              4,
+              3
+            ]
+          }
+        ],
+        "topology": {
+          "cavities": 0,
+          "handles": 0
+        }
+      }
+    },
+    {
+      "brief": "Rounded contact on the side of a carriage. Preserve side clearances and rear end stops.",
+      "edits": [
+        {
+          "id": "suppress",
+          "kind": "control",
+          "replace": null,
+          "step": "relief",
+          "target": null
+        },
+        {
+          "id": "blocked_0",
+          "kind": "mutant",
+          "replace": [
+            "sphere",
+            -13,
+            8,
+            6,
+            5
+          ],
+          "step": "feature",
+          "target": "region:regions_0"
+        },
+        {
+          "id": "blocked_1",
+          "kind": "mutant",
+          "replace": [
+            "sphere",
+            13,
+            8,
+            6,
+            5
+          ],
+          "step": "feature",
+          "target": "region:regions_1"
+        }
+      ],
+      "family": "bumper",
+      "parameters": {
+        "angle": [
+          0,
+          -28,
+          42
+        ],
+        "x": [
+          0,
+          -4,
+          4
+        ]
+      },
+      "program": [
+        {
+          "id": "carriage",
+          "op": "add",
+          "shape": [
+            "box",
+            -22,
+            -10,
+            0,
+            44,
+            20,
+            12
+          ]
+        },
+        {
+          "id": "left",
+          "op": "add",
+          "shape": [
+            "box",
+            -22,
+            10,
+            0,
+            4,
+            4,
+            12
+          ]
+        },
+        {
+          "id": "right",
+          "op": "add",
+          "shape": [
+            "box",
+            18,
+            10,
+            0,
+            4,
+            4,
+            12
+          ]
+        },
+        {
+          "id": "hook",
+          "op": "cut",
+          "shape": [
+            "box",
+            -8,
+            -10,
+            5,
+            16,
+            3,
+            7
+          ]
+        },
+        {
+          "id": "feature",
+          "op": "add",
+          "shape": [
+            "sphere",
+            "$x",
+            8,
+            6,
+            5
+          ]
+        },
+        {
+          "id": "relief",
+          "op": "cut",
+          "shape": [
+            "rotbox",
+            0,
+            0,
+            0,
+            9,
+            4,
+            2,
+            "$angle"
+          ]
+        }
+      ],
+      "source": "Original AI-authored Forge V14 feature transfer",
+      "spec": {
+        "bounds": [
+          -22,
+          -10,
+          0,
+          22,
+          14,
+          12
+        ],
+        "parameter_regions": [],
+        "regions": [
+          {
+            "expect": "void",
+            "id": "regions_0",
+            "shape": [
+              "box",
+              -16,
+              10,
+              1,
+              6,
+              4,
+              10
+            ]
+          },
+          {
+            "expect": "void",
+            "id": "regions_1",
+            "shape": [
+              "box",
+              10,
+              10,
+              1,
+              6,
+              4,
+              10
+            ]
+          },
+          {
+            "expect": "material",
+            "id": "regions_2",
+            "shape": [
+              "box",
+              -22,
+              10,
+              0,
+              4,
+              4,
+              12
+            ]
+          },
+          {
+            "expect": "material",
+            "id": "regions_3",
+            "shape": [
+              "box",
+              18,
+              10,
+              0,
+              4,
+              4,
+              12
+            ]
+          }
+        ],
+        "topology": {
+          "cavities": 0,
+          "handles": 0
+        }
+      }
+    },
+    {
+      "brief": "Semicircular race on a circular flange. Preserve index holes and opposed radial lands.",
+      "edits": [
+        {
+          "id": "suppress",
+          "kind": "control",
+          "replace": null,
+          "step": "relief",
+          "target": null
+        },
+        {
+          "id": "blocked_0",
+          "kind": "mutant",
+          "replace": [
+            "torus",
+            -14,
+            0,
+            8,
+            6,
+            2
+          ],
+          "step": "feature",
+          "target": "region:regions_0"
+        },
+        {
+          "id": "blocked_1",
+          "kind": "mutant",
+          "replace": [
+            "torus",
+            14,
+            0,
+            8,
+            6,
+            2
+          ],
+          "step": "feature",
+          "target": "region:regions_1"
+        }
+      ],
+      "family": "race",
+      "parameters": {
+        "angle": [
+          0,
+          -28,
+          42
+        ],
+        "x": [
+          0,
+          -4,
+          4
+        ]
+      },
+      "program": [
+        {
+          "id": "flange",
+          "op": "add",
+          "shape": [
+            "z",
+            0,
+            0,
+            0,
+            8,
+            24
+          ]
+        },
+        {
+          "id": "pin_a",
+          "op": "cut",
+          "shape": [
+            "z",
+            0,
+            -17,
+            0,
+            8,
+            3.2
+          ]
+        },
+        {
+          "id": "pin_b",
+          "op": "cut",
+          "shape": [
+            "z",
+            0,
+            17,
+            0,
+            8,
+            3.2
+          ]
+        },
+        {
+          "id": "feature",
+          "op": "cut",
+          "shape": [
+            "torus",
+            "$x",
+            0,
+            8,
+            6,
+            2
+          ]
+        },
+        {
+          "id": "relief",
+          "op": "cut",
+          "shape": [
+            "rotbox",
+            0,
+            0,
+            0,
+            8,
+            4,
+            2,
+            "$angle"
+          ]
+        }
+      ],
+      "source": "Original AI-authored Forge V14 feature transfer",
+      "spec": {
+        "bounds": [
+          -24,
+          -24,
+          0,
+          24,
+          24,
+          8
+        ],
+        "parameter_regions": [],
+        "regions": [
+          {
+            "expect": "material",
+            "id": "regions_0",
+            "shape": [
+              "box",
+              -17,
+              4,
+              0,
+              4,
+              4,
+              8
+            ]
+          },
+          {
+            "expect": "material",
+            "id": "regions_1",
+            "shape": [
+              "box",
+              13,
+              4,
+              0,
+              4,
+              4,
+              8
+            ]
+          },
+          {
+            "expect": "void",
+            "id": "regions_2",
+            "shape": [
+              "z",
+              0,
+              -17,
+              0,
+              8,
+              2.5
+            ]
+          },
+          {
+            "expect": "void",
+            "id": "regions_3",
+            "shape": [
+              "z",
+              0,
+              17,
+              0,
+              8,
+              2.5
+            ]
+          }
+        ],
+        "topology": {
+          "cavities": 0,
+          "handles": 2
+        }
+      }
+    },
+    {
+      "brief": "Raised annular bead between two transverse fences. Keep clamp approaches open at the sides.",
+      "edits": [
+        {
+          "id": "suppress",
+          "kind": "control",
+          "replace": null,
+          "step": "relief",
+          "target": null
+        },
+        {
+          "id": "blocked_0",
+          "kind": "mutant",
+          "replace": [
+            "torus",
+            -15,
+            0,
+            5,
+            5,
+            1.8
+          ],
+          "step": "feature",
+          "target": "region:regions_0"
+        },
+        {
+          "id": "blocked_1",
+          "kind": "mutant",
+          "replace": [
+            "torus",
+            15,
+            0,
+            5,
+            5,
+            1.8
+          ],
+          "step": "feature",
+          "target": "region:regions_1"
+        }
+      ],
+      "family": "bead",
+      "parameters": {
+        "angle": [
+          0,
+          -28,
+          42
+        ],
+        "x": [
+          0,
+          -4,
+          4
+        ]
+      },
+      "program": [
+        {
+          "id": "plate",
+          "op": "add",
+          "shape": [
+            "box",
+            -25,
+            -14,
+            0,
+            50,
+            28,
+            5
+          ]
+        },
+        {
+          "id": "rear",
+          "op": "add",
+          "shape": [
+            "box",
+            -19,
+            11,
+            5,
+            38,
+            3,
+            4
+          ]
+        },
+        {
+          "id": "front",
+          "op": "add",
+          "shape": [
+            "box",
+            -19,
+            -14,
+            5,
+            38,
+            3,
+            4
+          ]
+        },
+        {
+          "id": "feature",
+          "op": "add",
+          "shape": [
+            "torus",
+            "$x",
+            0,
+            5,
+            5,
+            1.8
+          ]
+        },
+        {
+          "id": "relief",
+          "op": "cut",
+          "shape": [
+            "rotbox",
+            0,
+            0,
+            0,
+            9,
+            3,
+            2,
+            "$angle"
+          ]
+        }
+      ],
+      "source": "Original AI-authored Forge V14 feature transfer",
+      "spec": {
+        "bounds": [
+          -25,
+          -14,
+          0,
+          25,
+          14,
+          9
+        ],
+        "parameter_regions": [],
+        "regions": [
+          {
+            "expect": "void",
+            "id": "regions_0",
+            "shape": [
+              "box",
+              -18,
+              3,
+              5,
+              6,
+              4,
+              4
+            ]
+          },
+          {
+            "expect": "void",
+            "id": "regions_1",
+            "shape": [
+              "box",
+              12,
+              3,
+              5,
+              6,
+              4,
+              4
+            ]
+          },
+          {
+            "expect": "material",
+            "id": "regions_2",
+            "shape": [
+              "box",
+              -19,
+              11,
+              0,
+              38,
+              3,
+              9
+            ]
+          },
+          {
+            "expect": "material",
+            "id": "regions_3",
+            "shape": [
+              "box",
+              -19,
+              -14,
+              0,
+              38,
+              3,
+              9
+            ]
+          }
+        ],
+        "topology": {
+          "cavities": 0,
+          "handles": 0
+        }
+      }
+    },
+    {
+      "brief": "Blind tapered inlet in octagonal stock with opposed lands and a flat-bottom depth stop.",
+      "edits": [
+        {
+          "id": "suppress",
+          "kind": "control",
+          "replace": null,
+          "step": "relief",
+          "target": null
+        },
+        {
+          "id": "blocked_0",
+          "kind": "mutant",
+          "replace": [
+            "frustum",
+            -13,
+            1,
+            5,
+            0,
+            0,
+            7,
+            2,
+            5
+          ],
+          "step": "feature",
+          "target": "region:regions_0"
+        },
+        {
+          "id": "blocked_1",
+          "kind": "mutant",
+          "replace": [
+            "frustum",
+            13,
+            1,
+            5,
+            0,
+            0,
+            7,
+            2,
+            5
+          ],
+          "step": "feature",
+          "target": "region:regions_1"
+        }
+      ],
+      "family": "funnel",
+      "parameters": {
+        "angle": [
+          0,
+          -28,
+          42
+        ],
+        "x": [
+          0,
+          -4,
+          4
+        ]
+      },
+      "program": [
+        {
+          "id": "stock",
+          "op": "add",
+          "shape": [
+            "prism",
+            0,
+            0,
+            0,
+            23,
+            12,
+            8,
+            0
+          ]
+        },
+        {
+          "id": "trough",
+          "op": "cut",
+          "shape": [
+            "box",
+            -8,
+            -17,
+            8,
+            16,
+            4,
+            4
+          ]
+        },
+        {
+          "id": "feature",
+          "op": "cut",
+          "shape": [
+            "frustum",
+            "$x",
+            1,
+            5,
+            0,
+            0,
+            7,
+            2,
+            5
+          ]
+        },
+        {
+          "id": "relief",
+          "op": "cut",
+          "shape": [
+            "rotbox",
+            0,
+            0,
+            0,
+            10,
+            3,
+            2,
+            "$angle"
+          ]
+        }
+      ],
+      "source": "Original AI-authored Forge V14 feature transfer",
+      "spec": {
+        "bounds": [
+          -23,
+          -23,
+          0,
+          23,
+          23,
+          12
+        ],
+        "parameter_regions": [],
+        "regions": [
+          {
+            "expect": "material",
+            "id": "regions_0",
+            "shape": [
+              "box",
+              -16,
+              -2,
+              0,
+              6,
+              6,
+              12
+            ]
+          },
+          {
+            "expect": "material",
+            "id": "regions_1",
+            "shape": [
+              "box",
+              10,
+              -2,
+              0,
+              6,
+              6,
+              12
+            ]
+          },
+          {
+            "expect": "void",
+            "id": "regions_2",
+            "shape": [
+              "box",
+              -8,
+              -17,
+              8,
+              16,
+              4,
+              4
+            ]
+          },
+          {
+            "expect": "material",
+            "id": "regions_3",
+            "shape": [
+              "box",
+              -9,
+              -5,
+              2,
+              18,
+              12,
+              3
+            ]
+          }
+        ],
+        "topology": {
+          "cavities": 0,
+          "handles": 0
+        }
+      }
+    },
+    {
+      "brief": "Tapered locating stud on a channel shoe. Keep tool clearances at the sides and both raised rails.",
+      "edits": [
+        {
+          "id": "suppress",
+          "kind": "control",
+          "replace": null,
+          "step": "relief",
+          "target": null
+        },
+        {
+          "id": "blocked_0",
+          "kind": "mutant",
+          "replace": [
+            "frustum",
+            -13,
+            0,
+            6,
+            0,
+            0,
+            6,
+            5,
+            2.5
+          ],
+          "step": "feature",
+          "target": "region:regions_0"
+        },
+        {
+          "id": "blocked_1",
+          "kind": "mutant",
+          "replace": [
+            "frustum",
+            13,
+            0,
+            6,
+            0,
+            0,
+            6,
+            5,
+            2.5
+          ],
+          "step": "feature",
+          "target": "region:regions_1"
+        }
+      ],
+      "family": "stud",
+      "parameters": {
+        "angle": [
+          0,
+          -28,
+          42
+        ],
+        "x": [
+          0,
+          -4,
+          4
+        ]
+      },
+      "program": [
+        {
+          "id": "web",
+          "op": "add",
+          "shape": [
+            "box",
+            -21,
+            -11,
+            0,
+            42,
+            22,
+            6
+          ]
+        },
+        {
+          "id": "cap_a",
+          "op": "add",
+          "shape": [
+            "box",
+            -21,
+            8,
+            6,
+            42,
+            3,
+            7
+          ]
+        },
+        {
+          "id": "cap_b",
+          "op": "add",
+          "shape": [
+            "box",
+            -21,
+            -11,
+            6,
+            42,
+            3,
+            7
+          ]
+        },
+        {
+          "id": "feature",
+          "op": "add",
+          "shape": [
+            "frustum",
+            "$x",
+            0,
+            6,
+            0,
+            0,
+            6,
+            5,
+            2.5
+          ]
+        },
+        {
+          "id": "relief",
+          "op": "cut",
+          "shape": [
+            "rotbox",
+            0,
+            0,
+            0,
+            8,
+            3,
+            2,
+            "$angle"
+          ]
+        }
+      ],
+      "source": "Original AI-authored Forge V14 feature transfer",
+      "spec": {
+        "bounds": [
+          -21,
+          -11,
+          0,
+          21,
+          11,
+          13
+        ],
+        "parameter_regions": [],
+        "regions": [
+          {
+            "expect": "void",
+            "id": "regions_0",
+            "shape": [
+              "box",
+              -16,
+              -3,
+              6,
+              6,
+              6,
+              7
+            ]
+          },
+          {
+            "expect": "void",
+            "id": "regions_1",
+            "shape": [
+              "box",
+              10,
+              -3,
+              6,
+              6,
+              6,
+              7
+            ]
+          },
+          {
+            "expect": "material",
+            "id": "regions_2",
+            "shape": [
+              "box",
+              -21,
+              8,
+              0,
+              42,
+              3,
+              13
+            ]
+          },
+          {
+            "expect": "material",
+            "id": "regions_3",
+            "shape": [
+              "box",
+              -21,
+              -11,
+              0,
+              42,
+              3,
+              13
+            ]
+          }
+        ],
+        "topology": {
+          "cavities": 0,
+          "handles": 0
+        }
+      }
+    }
+  ],
+  "edges": [
+    [
+      "prism",
+      "rotate",
+      "7f4e4c872ca935abbda2f10d9bfa0ee4414fe7f2bcf0aa22d1c682477c01016f",
+      "fc90c40142322e21efd9ec9d8ff7fb331c5fd976e9c0ba88f80c66551aff386d"
+    ],
+    [
+      "prism",
+      "translate",
+      "7f4e4c872ca935abbda2f10d9bfa0ee4414fe7f2bcf0aa22d1c682477c01016f",
+      "06ef43b7fb74e64025f5572557c50a808408bc35ff3bfca092eb2c763f4e3387"
+    ],
+    [
+      "prism",
+      "translate",
+      "7f4e4c872ca935abbda2f10d9bfa0ee4414fe7f2bcf0aa22d1c682477c01016f",
+      "016cb4f1bb34121c97976a29db49cf24104ac34c98c45858ed4d3b835196f86e"
+    ],
+    [
+      "prism",
+      "keep",
+      "7f4e4c872ca935abbda2f10d9bfa0ee4414fe7f2bcf0aa22d1c682477c01016f",
+      "7f4e4c872ca935abbda2f10d9bfa0ee4414fe7f2bcf0aa22d1c682477c01016f"
+    ],
+    [
+      "prism",
+      "rotate",
+      "7f4e4c872ca935abbda2f10d9bfa0ee4414fe7f2bcf0aa22d1c682477c01016f",
+      "d8e957118c0968b32a37d977a67d20d3fde6f8a4ea7bd4ae32da096cc1032fa7"
+    ],
+    [
+      "prism",
+      "translate",
+      "7f4e4c872ca935abbda2f10d9bfa0ee4414fe7f2bcf0aa22d1c682477c01016f",
+      "66f8644d35aa15688017e01af8414235c295125181c3de7255b458582d68ce43"
+    ],
+    [
+      "prism",
+      "translate",
+      "7f4e4c872ca935abbda2f10d9bfa0ee4414fe7f2bcf0aa22d1c682477c01016f",
+      "e76d2baea44fe5ba35a4ed49fd11477bf8048674909fab1f735fd86be8f2e5c4"
+    ],
+    [
+      "prism",
+      "suppress",
+      "7f4e4c872ca935abbda2f10d9bfa0ee4414fe7f2bcf0aa22d1c682477c01016f",
+      "fa8e49b506a42e09550ed3b5b9979b42fe4e14a23163bd874e2230ed3c36d266"
+    ],
+    [
+      "prism",
+      "rotate",
+      "66f8644d35aa15688017e01af8414235c295125181c3de7255b458582d68ce43",
+      "9da46375077715db775e954b8a803225278a2ed764786e4f4b5cf92474a480b5"
+    ],
+    [
+      "prism",
+      "rotate",
+      "66f8644d35aa15688017e01af8414235c295125181c3de7255b458582d68ce43",
+      "492a607e9b67458e253ea08dd82208a169c8779645d4339c8fc214717794e6a8"
+    ],
+    [
+      "prism",
+      "keep",
+      "66f8644d35aa15688017e01af8414235c295125181c3de7255b458582d68ce43",
+      "66f8644d35aa15688017e01af8414235c295125181c3de7255b458582d68ce43"
+    ],
+    [
+      "prism",
+      "rotate",
+      "016cb4f1bb34121c97976a29db49cf24104ac34c98c45858ed4d3b835196f86e",
+      "4b3c1d43c576a14e354b9a65a41dd19ea8f3cb47bb4d657fc8f595b0fb5afb26"
+    ],
+    [
+      "prism",
+      "keep",
+      "016cb4f1bb34121c97976a29db49cf24104ac34c98c45858ed4d3b835196f86e",
+      "016cb4f1bb34121c97976a29db49cf24104ac34c98c45858ed4d3b835196f86e"
+    ],
+    [
+      "prism",
+      "rotate",
+      "016cb4f1bb34121c97976a29db49cf24104ac34c98c45858ed4d3b835196f86e",
+      "df136b3628c5b95de8e1d35d5e2c589c43ab2c68406e9da025fef59f5eedaf8d"
+    ],
+    [
+      "prism",
+      "translate",
+      "d8e957118c0968b32a37d977a67d20d3fde6f8a4ea7bd4ae32da096cc1032fa7",
+      "4b3c1d43c576a14e354b9a65a41dd19ea8f3cb47bb4d657fc8f595b0fb5afb26"
+    ],
+    [
+      "prism",
+      "keep",
+      "d8e957118c0968b32a37d977a67d20d3fde6f8a4ea7bd4ae32da096cc1032fa7",
+      "d8e957118c0968b32a37d977a67d20d3fde6f8a4ea7bd4ae32da096cc1032fa7"
+    ],
+    [
+      "prism",
+      "translate",
+      "d8e957118c0968b32a37d977a67d20d3fde6f8a4ea7bd4ae32da096cc1032fa7",
+      "492a607e9b67458e253ea08dd82208a169c8779645d4339c8fc214717794e6a8"
+    ],
+    [
+      "prism",
+      "keep",
+      "fc90c40142322e21efd9ec9d8ff7fb331c5fd976e9c0ba88f80c66551aff386d",
+      "fc90c40142322e21efd9ec9d8ff7fb331c5fd976e9c0ba88f80c66551aff386d"
+    ],
+    [
+      "prism",
+      "translate",
+      "fc90c40142322e21efd9ec9d8ff7fb331c5fd976e9c0ba88f80c66551aff386d",
+      "9da46375077715db775e954b8a803225278a2ed764786e4f4b5cf92474a480b5"
+    ],
+    [
+      "prism",
+      "translate",
+      "fc90c40142322e21efd9ec9d8ff7fb331c5fd976e9c0ba88f80c66551aff386d",
+      "df136b3628c5b95de8e1d35d5e2c589c43ab2c68406e9da025fef59f5eedaf8d"
+    ],
+    [
+      "prism",
+      "keep",
+      "09f01b81006b607d4294057eac80efed7b16174934e51059ea088a7236bd2be9",
+      "09f01b81006b607d4294057eac80efed7b16174934e51059ea088a7236bd2be9"
+    ],
+    [
+      "prism",
+      "translate",
+      "09f01b81006b607d4294057eac80efed7b16174934e51059ea088a7236bd2be9",
+      "31e449b8e380d2e3810d4cdc5b076e4a88cf4b449aee424320fdd2112d4443e3"
+    ],
+    [
+      "prism",
+      "translate",
+      "09f01b81006b607d4294057eac80efed7b16174934e51059ea088a7236bd2be9",
+      "aaac7ad8dee54b90b9f0a1f161b2cc6ee1019fbc1709652479558beeaa92c2c0"
+    ],
+    [
+      "prism",
+      "suppress",
+      "09f01b81006b607d4294057eac80efed7b16174934e51059ea088a7236bd2be9",
+      "dcd6ec17e6a1f1adeb43c67ae5a54b28c89729a5c34909fb22b84a97e533a71c"
+    ],
+    [
+      "prism",
+      "rotate",
+      "09f01b81006b607d4294057eac80efed7b16174934e51059ea088a7236bd2be9",
+      "5570cf956f74b7c5dc951e547bb216427f890270baf9dd1818e9ecbc9fb16507"
+    ],
+    [
+      "prism",
+      "translate",
+      "09f01b81006b607d4294057eac80efed7b16174934e51059ea088a7236bd2be9",
+      "b37c0c3fb69cdd67d75c9d91cb2e3bbc18feb4abc6ce684def27eba91fb6fc83"
+    ],
+    [
+      "prism",
+      "translate",
+      "09f01b81006b607d4294057eac80efed7b16174934e51059ea088a7236bd2be9",
+      "afeb2d0124f36de96c9a40edf91b1b9551aaa3b2ce5560914004e137603e50a8"
+    ],
+    [
+      "prism",
+      "rotate",
+      "09f01b81006b607d4294057eac80efed7b16174934e51059ea088a7236bd2be9",
+      "d30180d0bbd2100d921cf35ecb21297dd039e64a24912d0c763dae67ce1f5694"
+    ],
+    [
+      "prism",
+      "keep",
+      "aaac7ad8dee54b90b9f0a1f161b2cc6ee1019fbc1709652479558beeaa92c2c0",
+      "aaac7ad8dee54b90b9f0a1f161b2cc6ee1019fbc1709652479558beeaa92c2c0"
+    ],
+    [
+      "prism",
+      "rotate",
+      "aaac7ad8dee54b90b9f0a1f161b2cc6ee1019fbc1709652479558beeaa92c2c0",
+      "c01804e927644ac26e90ea25c705033c00562e4b9b3a9fdc52db7e6eaaf44e7c"
+    ],
+    [
+      "prism",
+      "rotate",
+      "aaac7ad8dee54b90b9f0a1f161b2cc6ee1019fbc1709652479558beeaa92c2c0",
+      "255b64a9c6ab3690f37ff9c156b3327365b365eec9db2d59489e8c3f0db70c5b"
+    ],
+    [
+      "prism",
+      "rotate",
+      "afeb2d0124f36de96c9a40edf91b1b9551aaa3b2ce5560914004e137603e50a8",
+      "6de631b8c7d3d6bdd78002374526391c3f033032f43e759972a74171bb073c95"
+    ],
+    [
+      "prism",
+      "rotate",
+      "afeb2d0124f36de96c9a40edf91b1b9551aaa3b2ce5560914004e137603e50a8",
+      "938b7ea4f54938f80bc799ce5d7defa9fb0074e5e3e205a23b0237fb943d7bd0"
+    ],
+    [
+      "prism",
+      "keep",
+      "afeb2d0124f36de96c9a40edf91b1b9551aaa3b2ce5560914004e137603e50a8",
+      "afeb2d0124f36de96c9a40edf91b1b9551aaa3b2ce5560914004e137603e50a8"
+    ],
+    [
+      "prism",
+      "translate",
+      "d30180d0bbd2100d921cf35ecb21297dd039e64a24912d0c763dae67ce1f5694",
+      "6de631b8c7d3d6bdd78002374526391c3f033032f43e759972a74171bb073c95"
+    ],
+    [
+      "prism",
+      "keep",
+      "d30180d0bbd2100d921cf35ecb21297dd039e64a24912d0c763dae67ce1f5694",
+      "d30180d0bbd2100d921cf35ecb21297dd039e64a24912d0c763dae67ce1f5694"
+    ],
+    [
+      "prism",
+      "translate",
+      "d30180d0bbd2100d921cf35ecb21297dd039e64a24912d0c763dae67ce1f5694",
+      "c01804e927644ac26e90ea25c705033c00562e4b9b3a9fdc52db7e6eaaf44e7c"
+    ],
+    [
+      "prism",
+      "keep",
+      "5570cf956f74b7c5dc951e547bb216427f890270baf9dd1818e9ecbc9fb16507",
+      "5570cf956f74b7c5dc951e547bb216427f890270baf9dd1818e9ecbc9fb16507"
+    ],
+    [
+      "prism",
+      "translate",
+      "5570cf956f74b7c5dc951e547bb216427f890270baf9dd1818e9ecbc9fb16507",
+      "938b7ea4f54938f80bc799ce5d7defa9fb0074e5e3e205a23b0237fb943d7bd0"
+    ],
+    [
+      "prism",
+      "translate",
+      "5570cf956f74b7c5dc951e547bb216427f890270baf9dd1818e9ecbc9fb16507",
+      "255b64a9c6ab3690f37ff9c156b3327365b365eec9db2d59489e8c3f0db70c5b"
+    ],
+    [
+      "sphere",
+      "translate",
+      "7b77d8ca8f9aa771b7075ef306915dc5d3423a254f5ac3b806ea58409d1d723d",
+      "81426624b917c161d758dc6dc3a201f754e4fd5504e31d882ce80f206f5735d1"
+    ],
+    [
+      "sphere",
+      "translate",
+      "7b77d8ca8f9aa771b7075ef306915dc5d3423a254f5ac3b806ea58409d1d723d",
+      "8302e8c6f1ca549f230a3f8260dcfc26f31cf2796080c1ea413a6fbf1963b141"
+    ],
+    [
+      "sphere",
+      "rotate",
+      "7b77d8ca8f9aa771b7075ef306915dc5d3423a254f5ac3b806ea58409d1d723d",
+      "a28a7a79487608fe6efaf151935040915fdc00b4a57ba2b6d81e1fac6fcb3521"
+    ],
+    [
+      "sphere",
+      "translate",
+      "7b77d8ca8f9aa771b7075ef306915dc5d3423a254f5ac3b806ea58409d1d723d",
+      "e258d8b6af687ea32a6dea65cd96d7505b79953aee209b22dc74e41a52cc4daf"
+    ],
+    [
+      "sphere",
+      "keep",
+      "7b77d8ca8f9aa771b7075ef306915dc5d3423a254f5ac3b806ea58409d1d723d",
+      "7b77d8ca8f9aa771b7075ef306915dc5d3423a254f5ac3b806ea58409d1d723d"
+    ],
+    [
+      "sphere",
+      "suppress",
+      "7b77d8ca8f9aa771b7075ef306915dc5d3423a254f5ac3b806ea58409d1d723d",
+      "5849a27eefab32c71cf2ff3f99fdfdd03fdc62a6d6fa652e87c65f5342aa04fd"
+    ],
+    [
+      "sphere",
+      "rotate",
+      "7b77d8ca8f9aa771b7075ef306915dc5d3423a254f5ac3b806ea58409d1d723d",
+      "9b5623feff537f03e9b4df9ac9cc4c480d9a0ae3984083dd5a60e8af91bdfc48"
+    ],
+    [
+      "sphere",
+      "translate",
+      "7b77d8ca8f9aa771b7075ef306915dc5d3423a254f5ac3b806ea58409d1d723d",
+      "573a5ceb3fe4cf11baf13f49c4d1076d79301248cfba61cefc606a8473e07fd8"
+    ],
+    [
+      "sphere",
+      "keep",
+      "81426624b917c161d758dc6dc3a201f754e4fd5504e31d882ce80f206f5735d1",
+      "81426624b917c161d758dc6dc3a201f754e4fd5504e31d882ce80f206f5735d1"
+    ],
+    [
+      "sphere",
+      "rotate",
+      "81426624b917c161d758dc6dc3a201f754e4fd5504e31d882ce80f206f5735d1",
+      "cf8f4577e8518b1906a7ed710e9f6eac7afd0beae7830a77ed66dd85470c5bf7"
+    ],
+    [
+      "sphere",
+      "rotate",
+      "81426624b917c161d758dc6dc3a201f754e4fd5504e31d882ce80f206f5735d1",
+      "2901c664277b85a58accad6c523efb37f2bc504b09401678bfecb38491c2a045"
+    ],
+    [
+      "sphere",
+      "rotate",
+      "573a5ceb3fe4cf11baf13f49c4d1076d79301248cfba61cefc606a8473e07fd8",
+      "7cf478338d0b46b4a562eadfcc58e2cb3f7187173210dc495d753473e676ead6"
+    ],
+    [
+      "sphere",
+      "rotate",
+      "573a5ceb3fe4cf11baf13f49c4d1076d79301248cfba61cefc606a8473e07fd8",
+      "5629c6a2ef37328a0a24819e091d5e98221796caf405226f39540f85e4e669c7"
+    ],
+    [
+      "sphere",
+      "keep",
+      "573a5ceb3fe4cf11baf13f49c4d1076d79301248cfba61cefc606a8473e07fd8",
+      "573a5ceb3fe4cf11baf13f49c4d1076d79301248cfba61cefc606a8473e07fd8"
+    ],
+    [
+      "sphere",
+      "translate",
+      "9b5623feff537f03e9b4df9ac9cc4c480d9a0ae3984083dd5a60e8af91bdfc48",
+      "5629c6a2ef37328a0a24819e091d5e98221796caf405226f39540f85e4e669c7"
+    ],
+    [
+      "sphere",
+      "translate",
+      "9b5623feff537f03e9b4df9ac9cc4c480d9a0ae3984083dd5a60e8af91bdfc48",
+      "2901c664277b85a58accad6c523efb37f2bc504b09401678bfecb38491c2a045"
+    ],
+    [
+      "sphere",
+      "keep",
+      "9b5623feff537f03e9b4df9ac9cc4c480d9a0ae3984083dd5a60e8af91bdfc48",
+      "9b5623feff537f03e9b4df9ac9cc4c480d9a0ae3984083dd5a60e8af91bdfc48"
+    ],
+    [
+      "sphere",
+      "translate",
+      "a28a7a79487608fe6efaf151935040915fdc00b4a57ba2b6d81e1fac6fcb3521",
+      "7cf478338d0b46b4a562eadfcc58e2cb3f7187173210dc495d753473e676ead6"
+    ],
+    [
+      "sphere",
+      "keep",
+      "a28a7a79487608fe6efaf151935040915fdc00b4a57ba2b6d81e1fac6fcb3521",
+      "a28a7a79487608fe6efaf151935040915fdc00b4a57ba2b6d81e1fac6fcb3521"
+    ],
+    [
+      "sphere",
+      "translate",
+      "a28a7a79487608fe6efaf151935040915fdc00b4a57ba2b6d81e1fac6fcb3521",
+      "cf8f4577e8518b1906a7ed710e9f6eac7afd0beae7830a77ed66dd85470c5bf7"
+    ],
+    [
+      "sphere",
+      "suppress",
+      "b276285c5267a2f908daad8f453cc7b91c398f59982852317a7371fc584af1dd",
+      "4dad4e9c4e68c42c104e6ca095d50e55889ae9dd309e1ebbca3b9f8281c3ab86"
+    ],
+    [
+      "sphere",
+      "rotate",
+      "b276285c5267a2f908daad8f453cc7b91c398f59982852317a7371fc584af1dd",
+      "e5cbca9db6827de950549958ad1e248d42979e08b3ce126ab6d4cbb8767c2373"
+    ],
+    [
+      "sphere",
+      "rotate",
+      "b276285c5267a2f908daad8f453cc7b91c398f59982852317a7371fc584af1dd",
+      "cc5e65a72afa3361fa850959e949b30e25b5775a4ee6a09ee363662e82157e5f"
+    ],
+    [
+      "sphere",
+      "translate",
+      "b276285c5267a2f908daad8f453cc7b91c398f59982852317a7371fc584af1dd",
+      "7a20af668ad9f6e02a7d44b715c1db4a70db6d94821dd3bb007581b5eab97aa8"
+    ],
+    [
+      "sphere",
+      "keep",
+      "b276285c5267a2f908daad8f453cc7b91c398f59982852317a7371fc584af1dd",
+      "b276285c5267a2f908daad8f453cc7b91c398f59982852317a7371fc584af1dd"
+    ],
+    [
+      "sphere",
+      "translate",
+      "b276285c5267a2f908daad8f453cc7b91c398f59982852317a7371fc584af1dd",
+      "b7ec6c3e39f2b7113a04679444c497a69edc74c47a2b6127693df30fbd897869"
+    ],
+    [
+      "sphere",
+      "translate",
+      "b276285c5267a2f908daad8f453cc7b91c398f59982852317a7371fc584af1dd",
+      "d3ae65dc5b40baaafb48e365ed2f13cc94b7647ad3fac11a0302d410a2ac35eb"
+    ],
+    [
+      "sphere",
+      "translate",
+      "b276285c5267a2f908daad8f453cc7b91c398f59982852317a7371fc584af1dd",
+      "0f597838a1b92aece836d2bf45ef32ed7fa9c23a859eff8f4c1d42538714ecad"
+    ],
+    [
+      "sphere",
+      "rotate",
+      "b7ec6c3e39f2b7113a04679444c497a69edc74c47a2b6127693df30fbd897869",
+      "84b05683c29289bcb30b2e1577e76e6ae861726e7549494417fc30d50afcc0b5"
+    ],
+    [
+      "sphere",
+      "keep",
+      "b7ec6c3e39f2b7113a04679444c497a69edc74c47a2b6127693df30fbd897869",
+      "b7ec6c3e39f2b7113a04679444c497a69edc74c47a2b6127693df30fbd897869"
+    ],
+    [
+      "sphere",
+      "rotate",
+      "b7ec6c3e39f2b7113a04679444c497a69edc74c47a2b6127693df30fbd897869",
+      "5d2c40403e03dd465ebf5ad6f7c5249a7f098b1b832ab8fac3f2666ad510c92b"
+    ],
+    [
+      "sphere",
+      "keep",
+      "d3ae65dc5b40baaafb48e365ed2f13cc94b7647ad3fac11a0302d410a2ac35eb",
+      "d3ae65dc5b40baaafb48e365ed2f13cc94b7647ad3fac11a0302d410a2ac35eb"
+    ],
+    [
+      "sphere",
+      "rotate",
+      "d3ae65dc5b40baaafb48e365ed2f13cc94b7647ad3fac11a0302d410a2ac35eb",
+      "f6428118eb522db1d6634abb783ffd249e9023d2b84a3a3e7345525a17f4b003"
+    ],
+    [
+      "sphere",
+      "rotate",
+      "d3ae65dc5b40baaafb48e365ed2f13cc94b7647ad3fac11a0302d410a2ac35eb",
+      "429dc24a1ad9e6cb906b0807c9c92b0daa851331c8a559a54abb77d9b7522113"
+    ],
+    [
+      "sphere",
+      "keep",
+      "cc5e65a72afa3361fa850959e949b30e25b5775a4ee6a09ee363662e82157e5f",
+      "cc5e65a72afa3361fa850959e949b30e25b5775a4ee6a09ee363662e82157e5f"
+    ],
+    [
+      "sphere",
+      "translate",
+      "cc5e65a72afa3361fa850959e949b30e25b5775a4ee6a09ee363662e82157e5f",
+      "84b05683c29289bcb30b2e1577e76e6ae861726e7549494417fc30d50afcc0b5"
+    ],
+    [
+      "sphere",
+      "translate",
+      "cc5e65a72afa3361fa850959e949b30e25b5775a4ee6a09ee363662e82157e5f",
+      "f6428118eb522db1d6634abb783ffd249e9023d2b84a3a3e7345525a17f4b003"
+    ],
+    [
+      "sphere",
+      "keep",
+      "e5cbca9db6827de950549958ad1e248d42979e08b3ce126ab6d4cbb8767c2373",
+      "e5cbca9db6827de950549958ad1e248d42979e08b3ce126ab6d4cbb8767c2373"
+    ],
+    [
+      "sphere",
+      "translate",
+      "e5cbca9db6827de950549958ad1e248d42979e08b3ce126ab6d4cbb8767c2373",
+      "5d2c40403e03dd465ebf5ad6f7c5249a7f098b1b832ab8fac3f2666ad510c92b"
+    ],
+    [
+      "sphere",
+      "translate",
+      "e5cbca9db6827de950549958ad1e248d42979e08b3ce126ab6d4cbb8767c2373",
+      "429dc24a1ad9e6cb906b0807c9c92b0daa851331c8a559a54abb77d9b7522113"
+    ],
+    [
+      "torus",
+      "translate",
+      "4016ce771a75e339beb5eec09e7a27aeca087c72406b837e98fefa2deab13119",
+      "573746effe804d0129277f31e3ede82bc6b31968c7034729689b7fbd254eea31"
+    ],
+    [
+      "torus",
+      "translate",
+      "4016ce771a75e339beb5eec09e7a27aeca087c72406b837e98fefa2deab13119",
+      "48245dfb83f3c1a3e62d2b718ac238636c56c7d73042adaefc252c3c68133d97"
+    ],
+    [
+      "torus",
+      "suppress",
+      "4016ce771a75e339beb5eec09e7a27aeca087c72406b837e98fefa2deab13119",
+      "5c152983728eed58f2f37bc481c9e5002ec2b8bfa872bb9afcc50baffaa20166"
+    ],
+    [
+      "torus",
+      "rotate",
+      "4016ce771a75e339beb5eec09e7a27aeca087c72406b837e98fefa2deab13119",
+      "82c51640849c24e1671676158c879b1bf364dea5d47065400a9e7e6850acf011"
+    ],
+    [
+      "torus",
+      "rotate",
+      "4016ce771a75e339beb5eec09e7a27aeca087c72406b837e98fefa2deab13119",
+      "8f26c196c58d2431639a102f102fc0551003b26470b7e2c87d14467f0c540a52"
+    ],
+    [
+      "torus",
+      "keep",
+      "4016ce771a75e339beb5eec09e7a27aeca087c72406b837e98fefa2deab13119",
+      "4016ce771a75e339beb5eec09e7a27aeca087c72406b837e98fefa2deab13119"
+    ],
+    [
+      "torus",
+      "translate",
+      "4016ce771a75e339beb5eec09e7a27aeca087c72406b837e98fefa2deab13119",
+      "39a797b6b0f48855fa73fb3d29a7a9144601033cb8d5c91ec46a031a0f092756"
+    ],
+    [
+      "torus",
+      "translate",
+      "4016ce771a75e339beb5eec09e7a27aeca087c72406b837e98fefa2deab13119",
+      "ba4bd84771f658e2aa68f5237e110749c1e3b9ba7af7582efe7a61141b69db08"
+    ],
+    [
+      "torus",
+      "rotate",
+      "39a797b6b0f48855fa73fb3d29a7a9144601033cb8d5c91ec46a031a0f092756",
+      "ad5966fa8e43db7ffe0c62fdf999d0933372d1b2913b6374ffeef87d1a402264"
+    ],
+    [
+      "torus",
+      "rotate",
+      "39a797b6b0f48855fa73fb3d29a7a9144601033cb8d5c91ec46a031a0f092756",
+      "3731e1ada2f106c95be191d0e1715bfe777d6ef80c6345ed715c95bdb396595f"
+    ],
+    [
+      "torus",
+      "keep",
+      "39a797b6b0f48855fa73fb3d29a7a9144601033cb8d5c91ec46a031a0f092756",
+      "39a797b6b0f48855fa73fb3d29a7a9144601033cb8d5c91ec46a031a0f092756"
+    ],
+    [
+      "torus",
+      "rotate",
+      "573746effe804d0129277f31e3ede82bc6b31968c7034729689b7fbd254eea31",
+      "bf42695efda3a03f7d71082dfab081907f77c5e6098852fb307438412a7ffc39"
+    ],
+    [
+      "torus",
+      "keep",
+      "573746effe804d0129277f31e3ede82bc6b31968c7034729689b7fbd254eea31",
+      "573746effe804d0129277f31e3ede82bc6b31968c7034729689b7fbd254eea31"
+    ],
+    [
+      "torus",
+      "rotate",
+      "573746effe804d0129277f31e3ede82bc6b31968c7034729689b7fbd254eea31",
+      "f50af70ba98241be21b5b993cb59f5a53e2bb767d07112e86069448fdfb87894"
+    ],
+    [
+      "torus",
+      "translate",
+      "8f26c196c58d2431639a102f102fc0551003b26470b7e2c87d14467f0c540a52",
+      "f50af70ba98241be21b5b993cb59f5a53e2bb767d07112e86069448fdfb87894"
+    ],
+    [
+      "torus",
+      "keep",
+      "8f26c196c58d2431639a102f102fc0551003b26470b7e2c87d14467f0c540a52",
+      "8f26c196c58d2431639a102f102fc0551003b26470b7e2c87d14467f0c540a52"
+    ],
+    [
+      "torus",
+      "translate",
+      "8f26c196c58d2431639a102f102fc0551003b26470b7e2c87d14467f0c540a52",
+      "3731e1ada2f106c95be191d0e1715bfe777d6ef80c6345ed715c95bdb396595f"
+    ],
+    [
+      "torus",
+      "translate",
+      "82c51640849c24e1671676158c879b1bf364dea5d47065400a9e7e6850acf011",
+      "ad5966fa8e43db7ffe0c62fdf999d0933372d1b2913b6374ffeef87d1a402264"
+    ],
+    [
+      "torus",
+      "translate",
+      "82c51640849c24e1671676158c879b1bf364dea5d47065400a9e7e6850acf011",
+      "bf42695efda3a03f7d71082dfab081907f77c5e6098852fb307438412a7ffc39"
+    ],
+    [
+      "torus",
+      "keep",
+      "82c51640849c24e1671676158c879b1bf364dea5d47065400a9e7e6850acf011",
+      "82c51640849c24e1671676158c879b1bf364dea5d47065400a9e7e6850acf011"
+    ],
+    [
+      "torus",
+      "translate",
+      "d6756f2320c92d6e64c1a2ce80813490c57b38a9747353ba4165ee410837d034",
+      "41d22e31abbf9ee29b51104470409f93a9e92233834fc0f54bd400a7d1acacb4"
+    ],
+    [
+      "torus",
+      "rotate",
+      "d6756f2320c92d6e64c1a2ce80813490c57b38a9747353ba4165ee410837d034",
+      "27c465991c2f4f92eddb1c6c947e0ae0af19bdf6f91b1791828b0e08b2502ead"
+    ],
+    [
+      "torus",
+      "translate",
+      "d6756f2320c92d6e64c1a2ce80813490c57b38a9747353ba4165ee410837d034",
+      "684d12250d40a77ce528b044b777a471371889edc9eec11f95d117db1153fcc2"
+    ],
+    [
+      "torus",
+      "translate",
+      "d6756f2320c92d6e64c1a2ce80813490c57b38a9747353ba4165ee410837d034",
+      "d5ef3a206de0ce42581d71c7e1a7475101198fb897f6b666c2d541742d164501"
+    ],
+    [
+      "torus",
+      "translate",
+      "d6756f2320c92d6e64c1a2ce80813490c57b38a9747353ba4165ee410837d034",
+      "d412909cbbe77bfcfd02d77d1043ec2921aeb9c876fd510f0090840ccac0656f"
+    ],
+    [
+      "torus",
+      "keep",
+      "d6756f2320c92d6e64c1a2ce80813490c57b38a9747353ba4165ee410837d034",
+      "d6756f2320c92d6e64c1a2ce80813490c57b38a9747353ba4165ee410837d034"
+    ],
+    [
+      "torus",
+      "rotate",
+      "d6756f2320c92d6e64c1a2ce80813490c57b38a9747353ba4165ee410837d034",
+      "7bcbb63001b361718bba4c5b8dfa64c795be8b01208189fa615717b5f17ceea7"
+    ],
+    [
+      "torus",
+      "suppress",
+      "d6756f2320c92d6e64c1a2ce80813490c57b38a9747353ba4165ee410837d034",
+      "2ca1c11d60e87b401fc1b267c76f0c72b4a4713bdaa57496acd4d2628189940e"
+    ],
+    [
+      "torus",
+      "keep",
+      "d5ef3a206de0ce42581d71c7e1a7475101198fb897f6b666c2d541742d164501",
+      "d5ef3a206de0ce42581d71c7e1a7475101198fb897f6b666c2d541742d164501"
+    ],
+    [
+      "torus",
+      "rotate",
+      "d5ef3a206de0ce42581d71c7e1a7475101198fb897f6b666c2d541742d164501",
+      "7fc9f5ca32ce4b8e3202a72b79f4e8e0631a173ba207914a989ca31eab007c5e"
+    ],
+    [
+      "torus",
+      "rotate",
+      "d5ef3a206de0ce42581d71c7e1a7475101198fb897f6b666c2d541742d164501",
+      "f5a9cc4de7cc85ec8659ee13920269ea1842bbe3ff7ef8d727287b09e7b3ec6c"
+    ],
+    [
+      "torus",
+      "rotate",
+      "d412909cbbe77bfcfd02d77d1043ec2921aeb9c876fd510f0090840ccac0656f",
+      "70553b8c873ad161f53c237e4e05a260e55ba0813ae5fa8bc5da45d69befe718"
+    ],
+    [
+      "torus",
+      "keep",
+      "d412909cbbe77bfcfd02d77d1043ec2921aeb9c876fd510f0090840ccac0656f",
+      "d412909cbbe77bfcfd02d77d1043ec2921aeb9c876fd510f0090840ccac0656f"
+    ],
+    [
+      "torus",
+      "rotate",
+      "d412909cbbe77bfcfd02d77d1043ec2921aeb9c876fd510f0090840ccac0656f",
+      "40b4bb2d7016115044cabd34772ca9fdf31f572dee6e870589f2c773e8583704"
+    ],
+    [
+      "torus",
+      "keep",
+      "27c465991c2f4f92eddb1c6c947e0ae0af19bdf6f91b1791828b0e08b2502ead",
+      "27c465991c2f4f92eddb1c6c947e0ae0af19bdf6f91b1791828b0e08b2502ead"
+    ],
+    [
+      "torus",
+      "translate",
+      "27c465991c2f4f92eddb1c6c947e0ae0af19bdf6f91b1791828b0e08b2502ead",
+      "f5a9cc4de7cc85ec8659ee13920269ea1842bbe3ff7ef8d727287b09e7b3ec6c"
+    ],
+    [
+      "torus",
+      "translate",
+      "27c465991c2f4f92eddb1c6c947e0ae0af19bdf6f91b1791828b0e08b2502ead",
+      "40b4bb2d7016115044cabd34772ca9fdf31f572dee6e870589f2c773e8583704"
+    ],
+    [
+      "torus",
+      "translate",
+      "7bcbb63001b361718bba4c5b8dfa64c795be8b01208189fa615717b5f17ceea7",
+      "70553b8c873ad161f53c237e4e05a260e55ba0813ae5fa8bc5da45d69befe718"
+    ],
+    [
+      "torus",
+      "translate",
+      "7bcbb63001b361718bba4c5b8dfa64c795be8b01208189fa615717b5f17ceea7",
+      "7fc9f5ca32ce4b8e3202a72b79f4e8e0631a173ba207914a989ca31eab007c5e"
+    ],
+    [
+      "torus",
+      "keep",
+      "7bcbb63001b361718bba4c5b8dfa64c795be8b01208189fa615717b5f17ceea7",
+      "7bcbb63001b361718bba4c5b8dfa64c795be8b01208189fa615717b5f17ceea7"
+    ],
+    [
+      "frustum",
+      "rotate",
+      "7342ffde50114b78b923ed8643c41309548128e80879a58ebb8b338a069a7d9d",
+      "54f0b886b0967384e0798e3cffeda5c0890bcec03a8ea3c8b892aafa8c292e75"
+    ],
+    [
+      "frustum",
+      "translate",
+      "7342ffde50114b78b923ed8643c41309548128e80879a58ebb8b338a069a7d9d",
+      "6d8c9939b91fccc85af02701dc744cb326a8d608115f1405d38b02f88343f0c0"
+    ],
+    [
+      "frustum",
+      "suppress",
+      "7342ffde50114b78b923ed8643c41309548128e80879a58ebb8b338a069a7d9d",
+      "30ecfff27ba1e55754ff401b3a448fca83f3532f5239b825a1368a193c429420"
+    ],
+    [
+      "frustum",
+      "translate",
+      "7342ffde50114b78b923ed8643c41309548128e80879a58ebb8b338a069a7d9d",
+      "b244921d095d4c4f89bb89ec6a28a710a52d495bc5a0196d8a757a6a0ff724ba"
+    ],
+    [
+      "frustum",
+      "translate",
+      "7342ffde50114b78b923ed8643c41309548128e80879a58ebb8b338a069a7d9d",
+      "a7164793c215cbbcfae062cae891dea39bedf0317586a6f68d368d7177ec5126"
+    ],
+    [
+      "frustum",
+      "translate",
+      "7342ffde50114b78b923ed8643c41309548128e80879a58ebb8b338a069a7d9d",
+      "44901bfce7b5a5742ae443c2ea3fef6a88ef28a3c58fb4a3f160a69f42e72afe"
+    ],
+    [
+      "frustum",
+      "keep",
+      "7342ffde50114b78b923ed8643c41309548128e80879a58ebb8b338a069a7d9d",
+      "7342ffde50114b78b923ed8643c41309548128e80879a58ebb8b338a069a7d9d"
+    ],
+    [
+      "frustum",
+      "rotate",
+      "7342ffde50114b78b923ed8643c41309548128e80879a58ebb8b338a069a7d9d",
+      "41dcee233f7c610fc66d1c44ade051c281c8f2c6779dd0762327abd1318af562"
+    ],
+    [
+      "frustum",
+      "rotate",
+      "b244921d095d4c4f89bb89ec6a28a710a52d495bc5a0196d8a757a6a0ff724ba",
+      "b53d8cbba8f2e30d7f5b3de58299f31cae85deab28e93346a7ea53dae52ea5c5"
+    ],
+    [
+      "frustum",
+      "rotate",
+      "b244921d095d4c4f89bb89ec6a28a710a52d495bc5a0196d8a757a6a0ff724ba",
+      "dbec23f67441fd2e569ed1130018aade48bed2c1a43ef9277d36980d0c836c5d"
+    ],
+    [
+      "frustum",
+      "keep",
+      "b244921d095d4c4f89bb89ec6a28a710a52d495bc5a0196d8a757a6a0ff724ba",
+      "b244921d095d4c4f89bb89ec6a28a710a52d495bc5a0196d8a757a6a0ff724ba"
+    ],
+    [
+      "frustum",
+      "rotate",
+      "44901bfce7b5a5742ae443c2ea3fef6a88ef28a3c58fb4a3f160a69f42e72afe",
+      "82e7b721790f36d0c0920f09d250b5634b0865f57e10ffe19603bcd545140b9a"
+    ],
+    [
+      "frustum",
+      "keep",
+      "44901bfce7b5a5742ae443c2ea3fef6a88ef28a3c58fb4a3f160a69f42e72afe",
+      "44901bfce7b5a5742ae443c2ea3fef6a88ef28a3c58fb4a3f160a69f42e72afe"
+    ],
+    [
+      "frustum",
+      "rotate",
+      "44901bfce7b5a5742ae443c2ea3fef6a88ef28a3c58fb4a3f160a69f42e72afe",
+      "5badd4022315d929a8c498559144de28743429fd06cc9210d402c1b5bb73fd2a"
+    ],
+    [
+      "frustum",
+      "translate",
+      "41dcee233f7c610fc66d1c44ade051c281c8f2c6779dd0762327abd1318af562",
+      "b53d8cbba8f2e30d7f5b3de58299f31cae85deab28e93346a7ea53dae52ea5c5"
+    ],
+    [
+      "frustum",
+      "translate",
+      "41dcee233f7c610fc66d1c44ade051c281c8f2c6779dd0762327abd1318af562",
+      "5badd4022315d929a8c498559144de28743429fd06cc9210d402c1b5bb73fd2a"
+    ],
+    [
+      "frustum",
+      "keep",
+      "41dcee233f7c610fc66d1c44ade051c281c8f2c6779dd0762327abd1318af562",
+      "41dcee233f7c610fc66d1c44ade051c281c8f2c6779dd0762327abd1318af562"
+    ],
+    [
+      "frustum",
+      "translate",
+      "54f0b886b0967384e0798e3cffeda5c0890bcec03a8ea3c8b892aafa8c292e75",
+      "82e7b721790f36d0c0920f09d250b5634b0865f57e10ffe19603bcd545140b9a"
+    ],
+    [
+      "frustum",
+      "keep",
+      "54f0b886b0967384e0798e3cffeda5c0890bcec03a8ea3c8b892aafa8c292e75",
+      "54f0b886b0967384e0798e3cffeda5c0890bcec03a8ea3c8b892aafa8c292e75"
+    ],
+    [
+      "frustum",
+      "translate",
+      "54f0b886b0967384e0798e3cffeda5c0890bcec03a8ea3c8b892aafa8c292e75",
+      "dbec23f67441fd2e569ed1130018aade48bed2c1a43ef9277d36980d0c836c5d"
+    ],
+    [
+      "frustum",
+      "translate",
+      "52aea72b5e4ffaf1850661a0f7f66789064e956fb5279bfa3bb09233e5f26810",
+      "aa176d8dea6d68b53dcd296831a3ad47e9ffaad79d708c22e9d8f22e194441ea"
+    ],
+    [
+      "frustum",
+      "keep",
+      "52aea72b5e4ffaf1850661a0f7f66789064e956fb5279bfa3bb09233e5f26810",
+      "52aea72b5e4ffaf1850661a0f7f66789064e956fb5279bfa3bb09233e5f26810"
+    ],
+    [
+      "frustum",
+      "translate",
+      "52aea72b5e4ffaf1850661a0f7f66789064e956fb5279bfa3bb09233e5f26810",
+      "2124de92bdad688059a378ec0d896afb2ae782bb65bee4812c23274803feadbb"
+    ],
+    [
+      "frustum",
+      "rotate",
+      "52aea72b5e4ffaf1850661a0f7f66789064e956fb5279bfa3bb09233e5f26810",
+      "f882fef492ec1156c4285a538d20f3cb5fb952252d19dc6395cc67cc4b842fbc"
+    ],
+    [
+      "frustum",
+      "translate",
+      "52aea72b5e4ffaf1850661a0f7f66789064e956fb5279bfa3bb09233e5f26810",
+      "374c3bac433d03803f925b460db775105ffa7cbb7db81e3498e34b333c6a1fed"
+    ],
+    [
+      "frustum",
+      "translate",
+      "52aea72b5e4ffaf1850661a0f7f66789064e956fb5279bfa3bb09233e5f26810",
+      "aa971b223dbba0393f6e061f4618eec8c1b5ed95d1ecffcc38cc69e8f79bd9c3"
+    ],
+    [
+      "frustum",
+      "suppress",
+      "52aea72b5e4ffaf1850661a0f7f66789064e956fb5279bfa3bb09233e5f26810",
+      "7c6090a32947ad59c2c76ca0075ef1b1f4a73de4062835263e00ca849904051b"
+    ],
+    [
+      "frustum",
+      "rotate",
+      "52aea72b5e4ffaf1850661a0f7f66789064e956fb5279bfa3bb09233e5f26810",
+      "00b8f1cd5e428bd5ef7fd2771a971ba30924edff6065c89e36f07e6b3aee3421"
+    ],
+    [
+      "frustum",
+      "keep",
+      "aa176d8dea6d68b53dcd296831a3ad47e9ffaad79d708c22e9d8f22e194441ea",
+      "aa176d8dea6d68b53dcd296831a3ad47e9ffaad79d708c22e9d8f22e194441ea"
+    ],
+    [
+      "frustum",
+      "rotate",
+      "aa176d8dea6d68b53dcd296831a3ad47e9ffaad79d708c22e9d8f22e194441ea",
+      "ed05c2fe6bf3fe5dc16c90fb3de75b1734b6c5a951691b1c2d82976b54b62674"
+    ],
+    [
+      "frustum",
+      "rotate",
+      "aa176d8dea6d68b53dcd296831a3ad47e9ffaad79d708c22e9d8f22e194441ea",
+      "081d4897f72964763d5b745313e8f15c553e8c99d93347c00bb494de8539de5b"
+    ],
+    [
+      "frustum",
+      "keep",
+      "aa971b223dbba0393f6e061f4618eec8c1b5ed95d1ecffcc38cc69e8f79bd9c3",
+      "aa971b223dbba0393f6e061f4618eec8c1b5ed95d1ecffcc38cc69e8f79bd9c3"
+    ],
+    [
+      "frustum",
+      "rotate",
+      "aa971b223dbba0393f6e061f4618eec8c1b5ed95d1ecffcc38cc69e8f79bd9c3",
+      "fea3a05004b5e8b7c2a3305845e8ab811d7a7de3430d577b203a4da3c70c8912"
+    ],
+    [
+      "frustum",
+      "rotate",
+      "aa971b223dbba0393f6e061f4618eec8c1b5ed95d1ecffcc38cc69e8f79bd9c3",
+      "688a57f2a37b738129131519e146d3689d4f9f3bae9bdb0a7add52b3b0c84deb"
+    ],
+    [
+      "frustum",
+      "keep",
+      "00b8f1cd5e428bd5ef7fd2771a971ba30924edff6065c89e36f07e6b3aee3421",
+      "00b8f1cd5e428bd5ef7fd2771a971ba30924edff6065c89e36f07e6b3aee3421"
+    ],
+    [
+      "frustum",
+      "translate",
+      "00b8f1cd5e428bd5ef7fd2771a971ba30924edff6065c89e36f07e6b3aee3421",
+      "688a57f2a37b738129131519e146d3689d4f9f3bae9bdb0a7add52b3b0c84deb"
+    ],
+    [
+      "frustum",
+      "translate",
+      "00b8f1cd5e428bd5ef7fd2771a971ba30924edff6065c89e36f07e6b3aee3421",
+      "081d4897f72964763d5b745313e8f15c553e8c99d93347c00bb494de8539de5b"
+    ],
+    [
+      "frustum",
+      "keep",
+      "f882fef492ec1156c4285a538d20f3cb5fb952252d19dc6395cc67cc4b842fbc",
+      "f882fef492ec1156c4285a538d20f3cb5fb952252d19dc6395cc67cc4b842fbc"
+    ],
+    [
+      "frustum",
+      "translate",
+      "f882fef492ec1156c4285a538d20f3cb5fb952252d19dc6395cc67cc4b842fbc",
+      "fea3a05004b5e8b7c2a3305845e8ab811d7a7de3430d577b203a4da3c70c8912"
+    ],
+    [
+      "frustum",
+      "translate",
+      "f882fef492ec1156c4285a538d20f3cb5fb952252d19dc6395cc67cc4b842fbc",
+      "ed05c2fe6bf3fe5dc16c90fb3de75b1734b6c5a951691b1c2d82976b54b62674"
+    ]
+  ],
+  "feature_volume_relative_limit": 0.01,
+  "geometry_limits": {
+    "centroid_mm": 1e-06,
+    "volume_relative": 1e-08,
+    "xy_inertia_mm5": 0.05
+  },
+  "gmsh": "4.15.2",
+  "levels_mm": [
+    3.0,
+    2.0
+  ],
+  "paid_enabled": false,
+  "selection": "exhaustive fixed-task CAD and mesh; no structural labels",
+  "version": 14
+}

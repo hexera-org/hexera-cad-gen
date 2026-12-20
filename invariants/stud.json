@@ -1,0 +1,10 @@
+{
+  "brief_sha256":"cd5388899c84c598e2fdbc30b0f152d7081fda70c62e154e70c65f68b12fe7ea",
+  "bounds":[-21,-11,0,21,11,13],"topology":{"handles":0,"cavities":0},"parameter_regions":[],
+  "regions":[
+    {"expect":"void","shape":["box",-16,-3,6,6,6,7]},
+    {"expect":"void","shape":["box",10,-3,6,6,6,7]},
+    {"expect":"material","shape":["box",-21,8,0,42,3,13]},
+    {"expect":"material","shape":["box",-21,-11,0,42,3,13]}
+  ]
+}

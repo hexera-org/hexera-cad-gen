@@ -22,6 +22,9 @@ PRIMITIVES = (
     "Use [cylinder,x,y,z,dx,dy,dz,r] for an arbitrary axis vector, or frustum with two "
     "distinct positive end radii instead of r. [rotbox,cx,cy,z,w,h,depth,degrees] "
     "rotates about the base centre around Z (degrees from -180 to 180). "
+    "Use [sphere,cx,cy,cz,r], [torus,cx,cy,cz,major,minor] about Z with major > minor, "
+    "or [prism,cx,cy,z,circumradius,height,sides,degrees] for a regular polygon "
+    "extruded along +Z (3..16 integer sides, degrees from +X to first vertex). "
     "Use every parameter by exact string reference $name. No expressions. "
 )
 

@@ -8,6 +8,8 @@ Read [the research plan](docs/research.md) and [the experience contract](docs/ex
 
 ## Forge: qualify a CAD generator before scaling it
 
+**V14:** [Feature coverage, matched constraints and local fidelity](docs/feature-transfer.md) · [dataset](data/v14) · [matched CAD](data/v14/matched) · [refinement](data/v14/refinement). Eight original families with additive and subtractive polygonal, spherical, toroidal and tapered features. Of 160 uniform panels passing the general mesh screen, 120 missed a 1% feature-volume check. Development CAD/mesh data only; no physical labels or paid generation.
+
 **V13:** [Fixed-task data generation and limitations](docs/branch-data.md) · [dataset](data/v13) · [STEP and MSH archives](data/v13/archives) · [mesh-only refinement](data/v13/refinement). Six original construction families, 72 geometries and 360 directed transition rows. Every one of 90 decision groups has at least two CAD-passing edits, even excluding the no-op. Discrete solver measurements are not validated physical labels.
 
 **V12:** [What actually generalizes? Agent boundaries and a coaxial taper regression](docs/generalization.md) · [fixed-task audit](data/v12/cohort-audit.json) · [rule-based episodes](data/v12/bore-agent.json) · [replication](data/v12/placements). The V12 export has no identical-task comparison between two CAD passes. Separate radius-choice episodes exercise multi-step feedback on known grids. No live inference, training release or spending authorization.

@@ -25,7 +25,7 @@ def schema(role):
     integer = {"type": "integer", "minimum": 0}
     number = {"type": "number"}
     null = {"type": "null"}
-    shape = array({"anyOf": [string, number]}, 6, 9)
+    shape = array({"anyOf": [string, number]}, 5, 9)
     if role == "author":
         step = obj(
             id=string, op={"type": "string", "enum": ["add", "cut"]}, shape=shape

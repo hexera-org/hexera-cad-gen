@@ -147,6 +147,22 @@ def margin(points, shape):
     """Positive strictly inside. Minimum distance to a primitive constraint in mm."""
     kind, x, y, z, *dims = shape
     p = points - [x, y, z]
+    if kind == "sphere":
+        return dims[0] - np.linalg.norm(p, axis=-1)
+    if kind == "torus":
+        return dims[1] - np.hypot(np.hypot(p[..., 0], p[..., 1]) - dims[0], p[..., 2])
+    if kind == "prism":
+        radius, height, n, angle = dims
+        value = np.minimum(p[..., 2], height - p[..., 2])
+        for i in range(n):
+            a = math.radians(angle) + (i + 0.5) * math.tau / n
+            side = (
+                radius * math.cos(math.pi / n)
+                - p[..., 0] * math.cos(a)
+                - p[..., 1] * math.sin(a)
+            )
+            value = np.minimum(value, side)
+        return value
     if kind == "box":
         return np.minimum(p, dims - p).min(axis=-1)
     if kind == "rotbox":

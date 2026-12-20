@@ -24,7 +24,7 @@ def resolve(shape, parameters):
         raise ValueError("expected a primitive array")
     kind = shape[0]
     arity = {"box": 6, "x": 5, "y": 5, "z": 5, "ring_x": 6, "ring_y": 6, "ring_z": 6}
-    arity.update(cylinder=7, frustum=8, rotbox=7)
+    arity.update(cylinder=7, frustum=8, rotbox=7, sphere=4, torus=5, prism=7)
     if not isinstance(kind, str) or kind not in arity or len(shape) - 1 != arity[kind]:
         raise ValueError(f"unknown primitive or wrong arity: {shape}")
     coords = []
@@ -41,6 +41,15 @@ def resolve(shape, parameters):
             raise ValueError("invalid tool radius")
         if kind == "frustum" and abs(coords[6] - coords[7]) < 0.001:
             raise ValueError("use cylinder for equal radii")
+    elif kind == "prism":
+        radius, height, sides, angle = coords[3:]
+        if (
+            min(radius, height) < 0.001
+            or type(sides) is not int
+            or not 3 <= sides <= 16
+            or abs(angle) > 180
+        ):
+            raise ValueError("invalid regular polygon extrusion")
     elif kind == "rotbox":
         if min(coords[3:6]) < 0.001 or abs(coords[6]) > 180:
             raise ValueError("invalid rotated box dimensions or angle")
@@ -48,6 +57,8 @@ def resolve(shape, parameters):
         raise ValueError("dimensions must be at least 0.001 mm")
     if kind.startswith("ring_") and coords[-2] >= coords[-1]:
         raise ValueError("ring needs inner radius < outer radius")
+    if kind == "torus" and coords[-2] - coords[-1] < 0.001:
+        raise ValueError("expected a regular torus, not a horn or spindle")
     return [kind, *coords]
 
 
@@ -57,6 +68,23 @@ def primitive(shape):
     kind, x, y, z, *dims = shape
     if kind == "box":
         return [(3, occ.addBox(x, y, z, *dims))]
+    if kind == "sphere":
+        return [(3, occ.addSphere(x, y, z, *dims))]
+    if kind == "torus":
+        return [(3, occ.addTorus(x, y, z, *dims))]
+    if kind == "prism":
+        radius, height, n, degrees = dims
+        angles = [math.radians(degrees) + math.tau * i / n for i in range(n)]
+        vertices = [
+            occ.addPoint(x + radius * math.cos(a), y + radius * math.sin(a), z)
+            for a in angles
+        ]
+        loop = occ.addCurveLoop(
+            [occ.addLine(vertices[i - 1], vertices[i]) for i in range(n)]
+        )
+        face = occ.addPlaneSurface([loop])
+        (body,) = [e for e in occ.extrude([(2, face)], 0, 0, height) if e[0] == 3]
+        return [body]
     if kind == "rotbox":
         # The reference point is the centre of the bottom face, not its corner.
         w, h, d, angle = dims

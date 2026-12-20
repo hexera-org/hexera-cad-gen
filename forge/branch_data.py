@@ -340,7 +340,9 @@ def public(parent, child, graph, setup, size):
     )
     if len(x["edits"]) != int(child["child"] != start):
         raise ValueError("expected identity or a single feature edit")
-    return {**x, "structural_setup": setup}
+    if setup is not None:
+        x["structural_setup"] = setup
+    return x
 
 
 def derive(folder):

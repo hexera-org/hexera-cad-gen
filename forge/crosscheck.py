@@ -11,6 +11,31 @@ def interfaces(shape):
     """Tool face centres, caps and radial samples, with transverse directions."""
     kind, x, y, z, *dims = shape
     origin = np.array([x, y, z], dtype=float)
+    if kind == "sphere":
+        for axis in np.eye(3):
+            for sign in (-1, 1):
+                yield origin + sign * axis * dims[0], axis
+        return
+    if kind == "torus":
+        for axis in np.eye(3)[:2]:
+            for sign in (-1, 1):
+                center = origin + sign * axis * dims[0]
+                for direction in (axis, -axis, np.eye(3)[2], -np.eye(3)[2]):
+                    yield center + direction * dims[1], direction
+        return
+    if kind == "prism":
+        radius, height, n, degrees = dims
+        vertical = np.eye(3)[2]
+        yield origin, vertical
+        yield origin + vertical * height, vertical
+        for i in range(n):
+            a = np.radians(degrees) + (2 * i + 1) * np.pi / n
+            direction = np.array([np.cos(a), np.sin(a), 0])
+            yield (
+                origin + vertical * height / 2 + direction * radius * np.cos(np.pi / n),
+                direction,
+            )
+        return
     if kind in ("box", "rotbox"):
         axes = np.eye(3)
         half = np.array(dims[:3]) / 2
@@ -124,6 +149,17 @@ def probe_points(bounds, steps, seed):
     for step in steps:
         kind, x, y, z, *dims = step["shape"]
         origin = np.array([x, y, z], dtype=float)
+        if kind in ("sphere", "torus", "prism"):
+            # Straddle every supported surface, including the inside of a torus.
+            scale = dims[1] if kind == "torus" else dims[0]
+            yield np.array(
+                [
+                    p + sign * d * scale * 0.03
+                    for p, d in interfaces(step["shape"])
+                    for sign in (-1, 1)
+                ]
+            )
+            continue
         if kind in ("box", "rotbox"):
             p = rng.uniform(-0.05, 1.05, (16, 3)) * dims[:3]
             if kind == "rotbox":

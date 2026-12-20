@@ -1,0 +1,1836 @@
+{
+  "entries": [
+    {
+      "child": "7f4e4c872ca935abbda2f10d9bfa0ee4414fe7f2bcf0aa22d1c682477c01016f",
+      "decision": "replicated_screen",
+      "features": [
+        {
+          "feature": {
+            "expected_mm3": -356.6461936106826,
+            "loops": 1,
+            "relative_error": 1.4876988529977098e-14,
+            "signed_mm3": -356.6461936106773,
+            "triangles": 1474
+          },
+          "relief": {
+            "expected_mm3": -54,
+            "loops": 1,
+            "relative_error": 0.0,
+            "signed_mm3": -54.0,
+            "triangles": 44
+          }
+        },
+        {
+          "feature": {
+            "expected_mm3": -356.6461936106826,
+            "loops": 1,
+            "relative_error": 4.285460875053104e-14,
+            "signed_mm3": -356.6461936106673,
+            "triangles": 1474
+          },
+          "relief": {
+            "expected_mm3": -54,
+            "loops": 1,
+            "relative_error": 0.0,
+            "signed_mm3": -54.0,
+            "triangles": 44
+          }
+        },
+        {
+          "feature": {
+            "expected_mm3": -356.6461936106826,
+            "loops": 1,
+            "relative_error": 7.741585150711217e-13,
+            "signed_mm3": -356.6461936104065,
+            "triangles": 1470
+          },
+          "relief": {
+            "expected_mm3": -54,
+            "loops": 1,
+            "relative_error": 2.220446049250313e-16,
+            "signed_mm3": -54.00000000000001,
+            "triangles": 44
+          }
+        },
+        {
+          "feature": {
+            "expected_mm3": -356.6461936106826,
+            "loops": 1,
+            "relative_error": 1.4876988529977098e-14,
+            "signed_mm3": -356.6461936106773,
+            "triangles": 1474
+          },
+          "relief": {
+            "expected_mm3": -54,
+            "loops": 1,
+            "relative_error": 0.0,
+            "signed_mm3": -54.0,
+            "triangles": 44
+          }
+        }
+      ],
+      "trials": [
+        {
+          "arm": "baseline",
+          "cad": "pass",
+          "containment": "pass",
+          "elements": 10066,
+          "eligibility": "screened",
+          "error": null,
+          "geometry": {
+            "area_mm2": 6126.150920925974,
+            "boundary_euler": 0,
+            "center": [
+              -3.4676986151849105e-13,
+              0.20592655775144306,
+              4.974503873878344
+            ],
+            "inertia": [
+              3378395.409752241,
+              4.5886462307173936e-07,
+              -4.224617478839451e-09,
+              4.5886462307173936e-07,
+              3485774.7933694758,
+              5538.641001057726,
+              -4.224617478839451e-09,
+              5538.641001057726,
+              6539031.41592731
+            ],
+            "shells": 1,
+            "volume_mm3": 19504.625324218217
+          },
+          "global": "pass",
+          "local": "no_witness",
+          "mesh_sha256": "2e631558ccc273a5fc88dc8cbd0dc5848881f90f8df13525a8de0ac5f1906a3c",
+          "patches": null,
+          "pocket": null,
+          "stage": "measured",
+          "step_sha256": "db995dd42971b4e4f5fcbb5f429d129f3ca611f4ae33556433052a3062d200bd",
+          "taper": null
+        },
+        {
+          "arm": "translate_x100",
+          "cad": "pass",
+          "containment": "pass",
+          "elements": 10079,
+          "eligibility": "screened",
+          "error": null,
+          "geometry": {
+            "area_mm2": 6126.150920925873,
+            "boundary_euler": 0,
+            "center": [
+              -1.9895196601282805e-13,
+              0.20592655775144178,
+              4.974503873878342
+            ],
+            "inertia": [
+              3378395.4097522376,
+              4.387693479657173e-07,
+              -9.313225746154785e-09,
+              4.387693479657173e-07,
+              3485774.7933693826,
+              5538.641001059539,
+              -9.313225746154785e-09,
+              5538.641001059539,
+              6539031.415927261
+            ],
+            "shells": 1,
+            "volume_mm3": 19504.62532421825
+          },
+          "global": "pass",
+          "local": "no_witness",
+          "mesh_sha256": "0c8d9c67074922b86024f30afe8d8b638d5054949ccd93add996af5f4512c791",
+          "patches": null,
+          "pocket": null,
+          "stage": "measured",
+          "step_sha256": "192a98c854f5c28604eb56bf0f371ed9b8f83e1d266c48438b1c316aa08ac29b",
+          "taper": null
+        },
+        {
+          "arm": "rotate_z90",
+          "cad": "pass",
+          "containment": "pass",
+          "elements": 10158,
+          "eligibility": "screened",
+          "error": null,
+          "geometry": {
+            "area_mm2": 6126.150920926852,
+            "boundary_euler": 0,
+            "center": [
+              7.531734783664637e-13,
+              0.2059265577484401,
+              4.974503873878371
+            ],
+            "inertia": [
+              3378395.409752506,
+              3.983354467416324e-07,
+              -2.58008247923669e-09,
+              3.983354467416324e-07,
+              3485774.7933697696,
+              5538.641001059801,
+              -2.58008247923669e-09,
+              5538.641001059801,
+              6539031.41592782
+            ],
+            "shells": 1,
+            "volume_mm3": 19504.625324220062
+          },
+          "global": "pass",
+          "local": "no_witness",
+          "mesh_sha256": "860d607f4cdb8521402adc4286dc9644aa9fdcc8aa6752ebdec7e7ffecb6633c",
+          "patches": null,
+          "pocket": null,
+          "stage": "measured",
+          "step_sha256": "d93135bebb8b5af6e950280fcf553521c65ec105c92b107e0b67d5f4e8f3f77d",
+          "taper": null
+        },
+        {
+          "arm": "seed_73",
+          "cad": "pass",
+          "containment": "pass",
+          "elements": 10070,
+          "eligibility": "screened",
+          "error": null,
+          "geometry": {
+            "area_mm2": 6126.150920925974,
+            "boundary_euler": 0,
+            "center": [
+              -3.4676986151849105e-13,
+              0.20592655775144306,
+              4.974503873878344
+            ],
+            "inertia": [
+              3378395.409752241,
+              4.5886462307173936e-07,
+              -4.224617478839451e-09,
+              4.5886462307173936e-07,
+              3485774.7933694758,
+              5538.641001057726,
+              -4.224617478839451e-09,
+              5538.641001057726,
+              6539031.41592731
+            ],
+            "shells": 1,
+            "volume_mm3": 19504.625324218217
+          },
+          "global": "pass",
+          "local": "no_witness",
+          "mesh_sha256": "16e16cf508c592d7a1c4dc9cc5715dbd25bf8606a4a24cf7af0248bc43b803c7",
+          "patches": null,
+          "pocket": null,
+          "stage": "measured",
+          "step_sha256": "db995dd42971b4e4f5fcbb5f429d129f3ca611f4ae33556433052a3062d200bd",
+          "taper": null
+        }
+      ],
+      "worst_error": 7.741585150711217e-13
+    },
+    {
+      "child": "09f01b81006b607d4294057eac80efed7b16174934e51059ea088a7236bd2be9",
+      "decision": "replicated_screen",
+      "features": [
+        {
+          "feature": {
+            "expected_mm3": 324.7595264191645,
+            "loops": 1,
+            "relative_error": 5.617728504603292e-14,
+            "signed_mm3": 324.75952641914625,
+            "triangles": 1294
+          },
+          "relief": {
+            "expected_mm3": -48,
+            "loops": 1,
+            "relative_error": 4.440892098500626e-16,
+            "signed_mm3": -47.99999999999998,
+            "triangles": 44
+          }
+        },
+        {
+          "feature": {
+            "expected_mm3": 324.7595264191645,
+            "loops": 1,
+            "relative_error": 4.565237077258644e-13,
+            "signed_mm3": 324.75952641901625,
+            "triangles": 1294
+          },
+          "relief": {
+            "expected_mm3": -48,
+            "loops": 1,
+            "relative_error": 0.0,
+            "signed_mm3": -48.0,
+            "triangles": 44
+          }
+        },
+        {
+          "feature": {
+            "expected_mm3": 324.7595264191645,
+            "loops": 1,
+            "relative_error": 5.5289106626332796e-14,
+            "signed_mm3": 324.75952641914654,
+            "triangles": 1292
+          },
+          "relief": {
+            "expected_mm3": -48,
+            "loops": 1,
+            "relative_error": 5.551115123125783e-16,
+            "signed_mm3": -47.99999999999997,
+            "triangles": 44
+          }
+        },
+        {
+          "feature": {
+            "expected_mm3": 324.7595264191645,
+            "loops": 1,
+            "relative_error": 5.617728504603292e-14,
+            "signed_mm3": 324.75952641914625,
+            "triangles": 1294
+          },
+          "relief": {
+            "expected_mm3": -48,
+            "loops": 1,
+            "relative_error": 4.440892098500626e-16,
+            "signed_mm3": -47.99999999999998,
+            "triangles": 44
+          }
+        }
+      ],
+      "trials": [
+        {
+          "arm": "baseline",
+          "cad": "pass",
+          "containment": "pass",
+          "elements": 8947,
+          "eligibility": "screened",
+          "error": null,
+          "geometry": {
+            "area_mm2": 4135.999999999995,
+            "boundary_euler": 2,
+            "center": [
+              3.0818577253884298e-16,
+              -1.1786365978557007,
+              4.306847389475557
+            ],
+            "inertia": [
+              526473.6694802593,
+              -5.374282445086793e-10,
+              -2.9509106080882804e-11,
+              -5.374282445086793e-10,
+              1782441.674354192,
+              51298.756387904024,
+              -2.9509106080882804e-11,
+              51298.756387904024,
+              2154518.906859599
+            ],
+            "shells": 1,
+            "volume_mm3": 8988.75952641915
+          },
+          "global": "pass",
+          "local": "no_witness",
+          "mesh_sha256": "165978e9762153b146a4229cd5564ae3db78a0b252ed0462414a926f72ea0d66",
+          "patches": null,
+          "pocket": null,
+          "stage": "measured",
+          "step_sha256": "b1f7e0f7b39a5c0390d504981706633a6799b653fb1ae79517136198004ddd35",
+          "taper": null
+        },
+        {
+          "arm": "translate_x100",
+          "cad": "pass",
+          "containment": "pass",
+          "elements": 8842,
+          "eligibility": "screened",
+          "error": null,
+          "geometry": {
+            "area_mm2": 4135.999999999993,
+            "boundary_euler": 2,
+            "center": [
+              -1.1368683772161603e-13,
+              -1.178636597855802,
+              4.306847389475447
+            ],
+            "inertia": [
+              526473.6694802481,
+              3.958120942115784e-09,
+              2.7939677238464355e-09,
+              3.958120942115784e-09,
+              1782441.6743542254,
+              51298.75638790898,
+              2.7939677238464355e-09,
+              51298.75638790898,
+              2154518.906859681
+            ],
+            "shells": 1,
+            "volume_mm3": 8988.759526418959
+          },
+          "global": "pass",
+          "local": "no_witness",
+          "mesh_sha256": "1baf9a42e7db3d69722dbad3f2367f574c4460e32bb98bd956d97a023a7a69c3",
+          "patches": null,
+          "pocket": null,
+          "stage": "measured",
+          "step_sha256": "6ea799d6b3d919ddaee772ce247239c35f5dab7f5b55e0f1ce2e1ab2ececb10b",
+          "taper": null
+        },
+        {
+          "arm": "rotate_z90",
+          "cad": "pass",
+          "containment": "pass",
+          "elements": 8907,
+          "eligibility": "screened",
+          "error": null,
+          "geometry": {
+            "area_mm2": 4135.999999999995,
+            "boundary_euler": 2,
+            "center": [
+              -3.736583496524518e-15,
+              -1.1786365978557045,
+              4.3068473894755614
+            ],
+            "inertia": [
+              526473.6694802592,
+              -3.6032679236556297e-11,
+              2.900229403024416e-10,
+              -3.6032679236556297e-11,
+              1782441.6743541919,
+              51298.75638790428,
+              2.900229403024416e-10,
+              51298.75638790428,
+              2154518.9068595995
+            ],
+            "shells": 1,
+            "volume_mm3": 8988.759526419148
+          },
+          "global": "pass",
+          "local": "no_witness",
+          "mesh_sha256": "f0676e2598f76c08edb647835111ef96e8062996ab0798a2fef686c4874d49ea",
+          "patches": null,
+          "pocket": null,
+          "stage": "measured",
+          "step_sha256": "06eb4775a778dd50ddcd0ad6dd2a60f4ed6786b60f0adff9d43617eaaebed915",
+          "taper": null
+        },
+        {
+          "arm": "seed_73",
+          "cad": "pass",
+          "containment": "pass",
+          "elements": 8949,
+          "eligibility": "screened",
+          "error": null,
+          "geometry": {
+            "area_mm2": 4135.999999999995,
+            "boundary_euler": 2,
+            "center": [
+              3.0818577253884298e-16,
+              -1.1786365978557007,
+              4.306847389475557
+            ],
+            "inertia": [
+              526473.6694802593,
+              -5.374282445086793e-10,
+              -2.9509106080882804e-11,
+              -5.374282445086793e-10,
+              1782441.674354192,
+              51298.756387904024,
+              -2.9509106080882804e-11,
+              51298.756387904024,
+              2154518.906859599
+            ],
+            "shells": 1,
+            "volume_mm3": 8988.75952641915
+          },
+          "global": "pass",
+          "local": "no_witness",
+          "mesh_sha256": "03c6f1d5c7c1ec2af654bbe48e9e262ef9ed0a6c4de1eddfa4a98adb7fa3e2d7",
+          "patches": null,
+          "pocket": null,
+          "stage": "measured",
+          "step_sha256": "abf6fc3bcc4abca8df2e0d72ac0b18e3a5160c53e6a924f21720aae251ded326",
+          "taper": null
+        }
+      ],
+      "worst_error": 4.565237077258644e-13
+    },
+    {
+      "child": "7b77d8ca8f9aa771b7075ef306915dc5d3423a254f5ac3b806ea58409d1d723d",
+      "decision": "replicated_screen",
+      "features": [
+        {
+          "feature": {
+            "expected_mm3": -113.09733552923255,
+            "loops": 1,
+            "relative_error": 0.004942681033792917,
+            "signed_mm3": -112.5383314739397,
+            "triangles": 936
+          },
+          "relief": {
+            "expected_mm3": -60,
+            "loops": 1,
+            "relative_error": 6.661338147750939e-16,
+            "signed_mm3": -60.000000000000036,
+            "triangles": 56
+          }
+        },
+        {
+          "feature": {
+            "expected_mm3": -113.09733552923255,
+            "loops": 1,
+            "relative_error": 0.004974422283699709,
+            "signed_mm3": -112.53474162314888,
+            "triangles": 934
+          },
+          "relief": {
+            "expected_mm3": -60,
+            "loops": 1,
+            "relative_error": 0.0,
+            "signed_mm3": -60.0,
+            "triangles": 56
+          }
+        },
+        {
+          "feature": {
+            "expected_mm3": -113.09733552923255,
+            "loops": 1,
+            "relative_error": 0.005043958018921213,
+            "signed_mm3": -112.52687731677126,
+            "triangles": 922
+          },
+          "relief": {
+            "expected_mm3": -60,
+            "loops": 1,
+            "relative_error": 4.440892098500626e-16,
+            "signed_mm3": -60.00000000000003,
+            "triangles": 56
+          }
+        },
+        {
+          "feature": {
+            "expected_mm3": -113.09733552923255,
+            "loops": 1,
+            "relative_error": 0.004942681033792917,
+            "signed_mm3": -112.5383314739397,
+            "triangles": 936
+          },
+          "relief": {
+            "expected_mm3": -60,
+            "loops": 1,
+            "relative_error": 6.661338147750939e-16,
+            "signed_mm3": -60.000000000000036,
+            "triangles": 56
+          }
+        }
+      ],
+      "trials": [
+        {
+          "arm": "baseline",
+          "cad": "pass",
+          "containment": "pass",
+          "elements": 5834,
+          "eligibility": "screened",
+          "error": null,
+          "geometry": {
+            "area_mm2": 4104.274334480508,
+            "boundary_euler": 2,
+            "center": [
+              4.384825238633416e-11,
+              0.06049672776187134,
+              7.3306908683303265
+            ],
+            "inertia": [
+              521047.6024540495,
+              3.5813213672944757e-06,
+              1.5652605061777992e-06,
+              3.5813213672944757e-06,
+              2279692.1353653325,
+              -20074.596410053142,
+              1.5652605061777992e-06,
+              -20074.596410053142,
+              2362301.5822112015
+            ],
+            "shells": 1,
+            "volume_mm3": 11466.902666602668
+          },
+          "global": "pass",
+          "local": "no_witness",
+          "mesh_sha256": "93178adc383bab30bd45abce24f2e99e93412a28cebe20d4f095e58cb71faa63",
+          "patches": null,
+          "pocket": null,
+          "stage": "measured",
+          "step_sha256": "1eb11f9e0b3b86f261ad8ec3daf931d723d3c884317806058fac36b5a36fa359",
+          "taper": null
+        },
+        {
+          "arm": "translate_x100",
+          "cad": "pass",
+          "containment": "pass",
+          "elements": 5785,
+          "eligibility": "screened",
+          "error": null,
+          "geometry": {
+            "area_mm2": 4104.274334480547,
+            "boundary_euler": 2,
+            "center": [
+              4.384048679639818e-11,
+              0.06049672776187542,
+              7.330690868330327
+            ],
+            "inertia": [
+              521047.60245404905,
+              3.581371856853366e-06,
+              1.562759280204773e-06,
+              3.581371856853366e-06,
+              2279692.135365337,
+              -20074.59641005298,
+              1.562759280204773e-06,
+              -20074.59641005298,
+              2362301.582211226
+            ],
+            "shells": 1,
+            "volume_mm3": 11466.90266660266
+          },
+          "global": "pass",
+          "local": "no_witness",
+          "mesh_sha256": "2a13ac6ee6f7244d7adcc2cf40615e406eb51ab1d78daf7994107be6c77649f5",
+          "patches": null,
+          "pocket": null,
+          "stage": "measured",
+          "step_sha256": "f8bd2110b5537e313843c0abcf544cdbfce6d1f08ba75678e75e6cef1b6d3a8d",
+          "taper": null
+        },
+        {
+          "arm": "rotate_z90",
+          "cad": "pass",
+          "containment": "pass",
+          "elements": 5719,
+          "eligibility": "screened",
+          "error": null,
+          "geometry": {
+            "area_mm2": 4104.274334665029,
+            "boundary_euler": 2,
+            "center": [
+              -4.399987340771216e-11,
+              0.06049672854371525,
+              7.330690868668351
+            ],
+            "inertia": [
+              521047.60236811487,
+              -3.5955055563257426e-06,
+              -1.589754280496475e-06,
+              -3.5955055563257426e-06,
+              2279692.135344651,
+              -20074.59638825866,
+              -1.589754280496475e-06,
+              -20074.59638825866,
+              2362301.582145076
+            ],
+            "shells": 1,
+            "volume_mm3": 11466.902665207746
+          },
+          "global": "pass",
+          "local": "no_witness",
+          "mesh_sha256": "fa0587aebe871f9b20d4d61f1e5bc2d4fd4764d15006899703202edacbe91f02",
+          "patches": null,
+          "pocket": null,
+          "stage": "measured",
+          "step_sha256": "47ef5645d6b7c2894c7e1ffedf22500ade2c83c1ed8f9a11b5493bbf5e15f894",
+          "taper": null
+        },
+        {
+          "arm": "seed_73",
+          "cad": "pass",
+          "containment": "pass",
+          "elements": 5832,
+          "eligibility": "screened",
+          "error": null,
+          "geometry": {
+            "area_mm2": 4104.274334480508,
+            "boundary_euler": 2,
+            "center": [
+              4.384825238633416e-11,
+              0.06049672776187134,
+              7.3306908683303265
+            ],
+            "inertia": [
+              521047.6024540495,
+              3.5813213672944757e-06,
+              1.5652605061777992e-06,
+              3.5813213672944757e-06,
+              2279692.1353653325,
+              -20074.596410053142,
+              1.5652605061777992e-06,
+              -20074.596410053142,
+              2362301.5822112015
+            ],
+            "shells": 1,
+            "volume_mm3": 11466.902666602668
+          },
+          "global": "pass",
+          "local": "no_witness",
+          "mesh_sha256": "dec1806ca87e263e809b98fb7c38e44fba5c68d938e2ff946859243517ce3633",
+          "patches": null,
+          "pocket": null,
+          "stage": "measured",
+          "step_sha256": "931e8f9738b3e7d3910d1d4adc284e2bbfed41828b8bda74831fc3a6fdc098ff",
+          "taper": null
+        }
+      ],
+      "worst_error": 0.005043958018921213
+    },
+    {
+      "child": "b276285c5267a2f908daad8f453cc7b91c398f59982852317a7371fc584af1dd",
+      "decision": "replicated_screen",
+      "features": [
+        {
+          "feature": {
+            "expected_mm3": 113.09733552923255,
+            "loops": 1,
+            "relative_error": 0.005025080870522447,
+            "signed_mm3": 112.52901227195754,
+            "triangles": 922
+          },
+          "relief": {
+            "expected_mm3": -72,
+            "loops": 1,
+            "relative_error": 2.220446049250313e-16,
+            "signed_mm3": -71.99999999999999,
+            "triangles": 60
+          }
+        },
+        {
+          "feature": {
+            "expected_mm3": 113.09733552923255,
+            "loops": 1,
+            "relative_error": 0.004971333872979211,
+            "signed_mm3": 112.53509091417239,
+            "triangles": 934
+          },
+          "relief": {
+            "expected_mm3": -72,
+            "loops": 1,
+            "relative_error": 2.220446049250313e-16,
+            "signed_mm3": -71.99999999999999,
+            "triangles": 60
+          }
+        },
+        {
+          "feature": {
+            "expected_mm3": 113.09733552923255,
+            "loops": 1,
+            "relative_error": 0.005061184419352438,
+            "signed_mm3": 112.52492905678173,
+            "triangles": 918
+          },
+          "relief": {
+            "expected_mm3": -72,
+            "loops": 1,
+            "relative_error": 2.220446049250313e-16,
+            "signed_mm3": -71.99999999999999,
+            "triangles": 60
+          }
+        },
+        {
+          "feature": {
+            "expected_mm3": 113.09733552923255,
+            "loops": 1,
+            "relative_error": 0.005025080870522447,
+            "signed_mm3": 112.52901227195754,
+            "triangles": 922
+          },
+          "relief": {
+            "expected_mm3": -72,
+            "loops": 1,
+            "relative_error": 2.220446049250313e-16,
+            "signed_mm3": -71.99999999999999,
+            "triangles": 60
+          }
+        }
+      ],
+      "trials": [
+        {
+          "arm": "baseline",
+          "cad": "pass",
+          "containment": "pass",
+          "elements": 9865,
+          "eligibility": "screened",
+          "error": null,
+          "geometry": {
+            "area_mm2": 3674.274334480508,
+            "boundary_euler": 2,
+            "center": [
+              -3.9068071218227376e-11,
+              0.8183923030867136,
+              5.954925758873529
+            ],
+            "inertia": [
+              516388.5666391318,
+              3.0018300534178226e-06,
+              -1.1511545582001144e-05,
+              3.0018300534178226e-06,
+              1977002.2492635727,
+              -7532.828440735902,
+              -1.1511545582001144e-05,
+              -7532.828440735902,
+              2240516.202268708
+            ],
+            "shells": 1,
+            "volume_mm3": 10649.097337966234
+          },
+          "global": "pass",
+          "local": "no_witness",
+          "mesh_sha256": "b989d83d31a8d0e77bfc867ece2303f40f639bdcfad753456f0cbf80755ade2f",
+          "patches": null,
+          "pocket": null,
+          "stage": "measured",
+          "step_sha256": "e7ce1eace0efd6ca1e02524d3f24978d7ab7250404ab019b37174658a6af5900",
+          "taper": null
+        },
+        {
+          "arm": "translate_x100",
+          "cad": "pass",
+          "containment": "pass",
+          "elements": 9745,
+          "eligibility": "screened",
+          "error": null,
+          "geometry": {
+            "area_mm2": 3674.274334480547,
+            "boundary_euler": 2,
+            "center": [
+              -3.9051428757375106e-11,
+              0.8183923030867721,
+              5.95492575887351
+            ],
+            "inertia": [
+              516388.5666391368,
+              3.003748133778572e-06,
+              -1.1508353054523468e-05,
+              3.003748133778572e-06,
+              1977002.24926351,
+              -7532.828440734425,
+              -1.1508353054523468e-05,
+              -7532.828440734425,
+              2240516.20226866
+            ],
+            "shells": 1,
+            "volume_mm3": 10649.097337966325
+          },
+          "global": "pass",
+          "local": "no_witness",
+          "mesh_sha256": "c68227c0fccbe0929d3ccdf21dfd6ed03462939a04b8c874ea798ccb29d7d8d7",
+          "patches": null,
+          "pocket": null,
+          "stage": "measured",
+          "step_sha256": "7b1580ea175873abb62e05755c1b0a42afdde3184389a2d19aca931dc1f08e6c",
+          "taper": null
+        },
+        {
+          "arm": "rotate_z90",
+          "cad": "pass",
+          "containment": "pass",
+          "elements": 9724,
+          "eligibility": "screened",
+          "error": null,
+          "geometry": {
+            "area_mm2": 3674.2743346650204,
+            "boundary_euler": 2,
+            "center": [
+              3.907319788402714e-11,
+              0.8183923028886674,
+              5.954925756699429
+            ],
+            "inertia": [
+              516388.56662172667,
+              -3.00305791955469e-06,
+              1.1544508665523458e-05,
+              -3.00305791955469e-06,
+              1977002.24926486,
+              -7532.82828127504,
+              1.1544508665523458e-05,
+              -7532.82828127504,
+              2240516.202248309
+            ],
+            "shells": 1,
+            "volume_mm3": 10649.097337751391
+          },
+          "global": "pass",
+          "local": "no_witness",
+          "mesh_sha256": "45d98d78e2e85a3f5ef8aba15a3906ab4dacde0563492410fadc051801da8e9c",
+          "patches": null,
+          "pocket": null,
+          "stage": "measured",
+          "step_sha256": "ec1c57876b55e18dcf86d90cccdc054cd8bef9c1e832436b7783ed7fac14c4e8",
+          "taper": null
+        },
+        {
+          "arm": "seed_73",
+          "cad": "pass",
+          "containment": "pass",
+          "elements": 9865,
+          "eligibility": "screened",
+          "error": null,
+          "geometry": {
+            "area_mm2": 3674.274334480508,
+            "boundary_euler": 2,
+            "center": [
+              -3.9068071218227376e-11,
+              0.8183923030867136,
+              5.954925758873529
+            ],
+            "inertia": [
+              516388.5666391318,
+              3.0018300534178226e-06,
+              -1.1511545582001144e-05,
+              3.0018300534178226e-06,
+              1977002.2492635727,
+              -7532.828440735902,
+              -1.1511545582001144e-05,
+              -7532.828440735902,
+              2240516.202268708
+            ],
+            "shells": 1,
+            "volume_mm3": 10649.097337966234
+          },
+          "global": "pass",
+          "local": "no_witness",
+          "mesh_sha256": "030b97689db57eb20edb1b82703300c5725a170d845b31ef907d0888ded8c2c1",
+          "patches": null,
+          "pocket": null,
+          "stage": "measured",
+          "step_sha256": "5b9af39ba8a1eb535f1bda0c5033588179cce9a5b44754e35ead572388134cc6",
+          "taper": null
+        }
+      ],
+      "worst_error": 0.005061184419352438
+    },
+    {
+      "child": "4016ce771a75e339beb5eec09e7a27aeca087c72406b837e98fefa2deab13119",
+      "decision": "replicated_screen",
+      "features": [
+        {
+          "feature": {
+            "expected_mm3": -236.8705056261446,
+            "loops": 2,
+            "relative_error": 0.0027418866703449174,
+            "signed_mm3": -236.2210335441704,
+            "triangles": 6298
+          },
+          "relief": {
+            "expected_mm3": -64,
+            "loops": 1,
+            "relative_error": 0.0,
+            "signed_mm3": -64.0,
+            "triangles": 54
+          }
+        },
+        {
+          "feature": {
+            "expected_mm3": -236.8705056261446,
+            "loops": 2,
+            "relative_error": 0.0027444266985487964,
+            "signed_mm3": -236.22043188640544,
+            "triangles": 6300
+          },
+          "relief": {
+            "expected_mm3": -64,
+            "loops": 1,
+            "relative_error": 0.0,
+            "signed_mm3": -64.0,
+            "triangles": 54
+          }
+        },
+        {
+          "feature": {
+            "expected_mm3": -236.8705056261446,
+            "loops": 2,
+            "relative_error": 0.0027418866703445843,
+            "signed_mm3": -236.2210335441705,
+            "triangles": 6298
+          },
+          "relief": {
+            "expected_mm3": -64,
+            "loops": 1,
+            "relative_error": 1.1102230246251565e-16,
+            "signed_mm3": -63.99999999999999,
+            "triangles": 54
+          }
+        },
+        {
+          "feature": {
+            "expected_mm3": -236.8705056261446,
+            "loops": 2,
+            "relative_error": 0.0027418866703449174,
+            "signed_mm3": -236.2210335441704,
+            "triangles": 6298
+          },
+          "relief": {
+            "expected_mm3": -64,
+            "loops": 1,
+            "relative_error": 0.0,
+            "signed_mm3": -64.0,
+            "triangles": 54
+          }
+        }
+      ],
+      "trials": [
+        {
+          "arm": "baseline",
+          "cad": "pass",
+          "containment": "pass",
+          "elements": 21953,
+          "eligibility": "screened",
+          "error": null,
+          "geometry": {
+            "area_mm2": 5152.579826804399,
+            "boundary_euler": -2,
+            "center": [
+              7.199847895909646e-13,
+              -1.1340834375737682e-15,
+              3.9594154620706927
+            ],
+            "inertia": [
+              2001258.9207856297,
+              -2.87915933126692e-10,
+              1.7047714285254799e-09,
+              -2.87915933126692e-10,
+              2149756.5789510193,
+              7.980055813803325e-12,
+              1.7047714285254799e-09,
+              7.980055813803325e-12,
+              4008166.543471858
+            ],
+            "shells": 1,
+            "volume_mm3": 13660.869901751992
+          },
+          "global": "pass",
+          "local": "no_witness",
+          "mesh_sha256": "22f77108e982b98971920525cf1fce72cc4281ae6cf56cdf914cfa392a78d2c4",
+          "patches": null,
+          "pocket": null,
+          "stage": "measured",
+          "step_sha256": "340147ce9fc7ebc4cbdc6f1c21eb908e3ae7212589bd6d4cdbdf517e9ee5ac81",
+          "taper": null
+        },
+        {
+          "arm": "translate_x100",
+          "cad": "pass",
+          "containment": "pass",
+          "elements": 22090,
+          "eligibility": "screened",
+          "error": null,
+          "geometry": {
+            "area_mm2": 5152.579826804399,
+            "boundary_euler": -2,
+            "center": [
+              7.105427357601002e-13,
+              -1.3671016479146047e-15,
+              3.959415462070694
+            ],
+            "inertia": [
+              2001258.9207856294,
+              -3.511608331023097e-10,
+              1.862645149230957e-09,
+              -3.511608331023097e-10,
+              2149756.5789509714,
+              -9.928066535114635e-13,
+              1.862645149230957e-09,
+              -9.928066535114635e-13,
+              4008166.543471843
+            ],
+            "shells": 1,
+            "volume_mm3": 13660.869901751992
+          },
+          "global": "pass",
+          "local": "no_witness",
+          "mesh_sha256": "660809f62a5fc728ab1df7895270a998c7bb472f0246be3a9a67a5bcf81827b8",
+          "patches": null,
+          "pocket": null,
+          "stage": "measured",
+          "step_sha256": "93f5e5c723d1cb47700ebf9656591affc39dcfb9f18befbcc9f4554d479811bf",
+          "taper": null
+        },
+        {
+          "arm": "rotate_z90",
+          "cad": "pass",
+          "containment": "pass",
+          "elements": 21966,
+          "eligibility": "screened",
+          "error": null,
+          "geometry": {
+            "area_mm2": 5152.579826804399,
+            "boundary_euler": -2,
+            "center": [
+              -1.4778002412966036e-15,
+              -6.081780491195172e-13,
+              3.9594154620706927
+            ],
+            "inertia": [
+              2001258.9207857712,
+              2.8349091837057867e-10,
+              -7.587977506308876e-12,
+              2.8349091837057867e-10,
+              2149756.578950868,
+              -1.4523512767928654e-09,
+              -7.587977506308876e-12,
+              -1.4523512767928654e-09,
+              4008166.5434718477
+            ],
+            "shells": 1,
+            "volume_mm3": 13660.869901751992
+          },
+          "global": "pass",
+          "local": "no_witness",
+          "mesh_sha256": "8d6789619fcdad94ba7647600b99b67be260458b2b7653ff0f7e6a8901cd55ac",
+          "patches": null,
+          "pocket": null,
+          "stage": "measured",
+          "step_sha256": "174ce63c2edb0de53110dc542b1a44dae9e825599eb9f82927ac8eebf5a66b50",
+          "taper": null
+        },
+        {
+          "arm": "seed_73",
+          "cad": "pass",
+          "containment": "pass",
+          "elements": 21947,
+          "eligibility": "screened",
+          "error": null,
+          "geometry": {
+            "area_mm2": 5152.579826804399,
+            "boundary_euler": -2,
+            "center": [
+              7.199847895909646e-13,
+              -1.1340834375737682e-15,
+              3.9594154620706927
+            ],
+            "inertia": [
+              2001258.9207856297,
+              -2.87915933126692e-10,
+              1.7047714285254799e-09,
+              -2.87915933126692e-10,
+              2149756.5789510193,
+              7.980055813803325e-12,
+              1.7047714285254799e-09,
+              7.980055813803325e-12,
+              4008166.543471858
+            ],
+            "shells": 1,
+            "volume_mm3": 13660.869901751992
+          },
+          "global": "pass",
+          "local": "no_witness",
+          "mesh_sha256": "6b236179f77b980f1f99ab107c5be9981ab6bb13fd1f71e081d5ba775f85b943",
+          "patches": null,
+          "pocket": null,
+          "stage": "measured",
+          "step_sha256": "a36d150c853e8b705db1323c308c822780969b4832288ca0fd9e95af77a0fb0b",
+          "taper": null
+        }
+      ],
+      "worst_error": 0.0027444266985487964
+    },
+    {
+      "child": "d6756f2320c92d6e64c1a2ce80813490c57b38a9747353ba4165ee410837d034",
+      "decision": "replicated_screen",
+      "features": [
+        {
+          "feature": {
+            "expected_mm3": 159.88759129764762,
+            "loops": 2,
+            "relative_error": 0.0033808265012489347,
+            "signed_mm3": 159.34703909176767,
+            "triangles": 4731
+          },
+          "relief": {
+            "expected_mm3": -54,
+            "loops": 1,
+            "relative_error": 5.551115123125783e-16,
+            "signed_mm3": -53.99999999999997,
+            "triangles": 122
+          }
+        },
+        {
+          "feature": {
+            "expected_mm3": 159.88759129764762,
+            "loops": 2,
+            "relative_error": 0.0033615624731826443,
+            "signed_mm3": 159.35011917081388,
+            "triangles": 4739
+          },
+          "relief": {
+            "expected_mm3": -54,
+            "loops": 1,
+            "relative_error": 1.1102230246251565e-16,
+            "signed_mm3": -53.99999999999999,
+            "triangles": 122
+          }
+        },
+        {
+          "feature": {
+            "expected_mm3": 159.88759129764762,
+            "loops": 2,
+            "relative_error": 0.0033808265012488237,
+            "signed_mm3": 159.3470390917677,
+            "triangles": 4731
+          },
+          "relief": {
+            "expected_mm3": -54,
+            "loops": 1,
+            "relative_error": 2.220446049250313e-16,
+            "signed_mm3": -54.00000000000001,
+            "triangles": 122
+          }
+        },
+        {
+          "feature": {
+            "expected_mm3": 159.88759129764762,
+            "loops": 2,
+            "relative_error": 0.0033808405184909684,
+            "signed_mm3": 159.3470368505846,
+            "triangles": 4731
+          },
+          "relief": {
+            "expected_mm3": -54,
+            "loops": 1,
+            "relative_error": 5.551115123125783e-16,
+            "signed_mm3": -53.99999999999997,
+            "triangles": 122
+          }
+        }
+      ],
+      "trials": [
+        {
+          "arm": "baseline",
+          "cad": "pass",
+          "containment": "pass",
+          "elements": 25299,
+          "eligibility": "screened",
+          "error": null,
+          "geometry": {
+            "area_mm2": 4348.555543690388,
+            "boundary_euler": 2,
+            "center": [
+              8.84089441570602e-15,
+              8.530282193737948e-17,
+              3.08704540903322
+            ],
+            "inertia": [
+              635773.9140265232,
+              -1.1466356566846136e-11,
+              -1.981345555769662e-10,
+              -1.1466356566846136e-11,
+              1603009.9140265244,
+              2.8562564842858603e-13,
+              -1.981345555769662e-10,
+              2.8562564842858603e-13,
+              2172575.383295962
+            ],
+            "shells": 1,
+            "volume_mm3": 8017.88759129766
+          },
+          "global": "pass",
+          "local": "no_witness",
+          "mesh_sha256": "bfc230091f5056e54f733f89cbf91ed348a4ef59ef44239602f1e48c4e89543b",
+          "patches": null,
+          "pocket": null,
+          "stage": "measured",
+          "step_sha256": "0438a3b6144f83cd6ef3cf17f8f15c860f78a445aebf0a06d9620730db7883e8",
+          "taper": null
+        },
+        {
+          "arm": "translate_x100",
+          "cad": "pass",
+          "containment": "pass",
+          "elements": 25684,
+          "eligibility": "screened",
+          "error": null,
+          "geometry": {
+            "area_mm2": 4348.555543690388,
+            "boundary_euler": 2,
+            "center": [
+              0.0,
+              8.521751901868756e-17,
+              3.0870454090332204
+            ],
+            "inertia": [
+              635773.9140265232,
+              -7.730863283162106e-11,
+              -1.3969838619232178e-09,
+              -7.730863283162106e-11,
+              1603009.9140265435,
+              2.868273405026361e-13,
+              -1.3969838619232178e-09,
+              2.868273405026361e-13,
+              2172575.383295983
+            ],
+            "shells": 1,
+            "volume_mm3": 8017.88759129766
+          },
+          "global": "pass",
+          "local": "no_witness",
+          "mesh_sha256": "4a904b60d18e6e42620a60a180abed506c91b628d87c34c86093b5d9c56f7c23",
+          "patches": null,
+          "pocket": null,
+          "stage": "measured",
+          "step_sha256": "6c00cbd828c01ac468792c583f4d2f8062872bae67997eae75ad8d83f5540440",
+          "taper": null
+        },
+        {
+          "arm": "rotate_z90",
+          "cad": "pass",
+          "containment": "pass",
+          "elements": 25287,
+          "eligibility": "screened",
+          "error": null,
+          "geometry": {
+            "area_mm2": 4348.555543690387,
+            "boundary_euler": 2,
+            "center": [
+              -1.4239642434264616e-16,
+              -6.79283792630741e-15,
+              3.0870454090332227
+            ],
+            "inertia": [
+              635773.9140265239,
+              -3.107943066450749e-12,
+              1.1938828391075514e-12,
+              -3.107943066450749e-12,
+              1603009.9140265235,
+              1.2968561043830952e-10,
+              1.1938828391075514e-12,
+              1.2968561043830952e-10,
+              2172575.3832959607
+            ],
+            "shells": 1,
+            "volume_mm3": 8017.887591297659
+          },
+          "global": "pass",
+          "local": "no_witness",
+          "mesh_sha256": "2154af9ea831e28fbe76e8063c06afcf88eebe7fccaaf64fc90fe2cd4cc8a254",
+          "patches": null,
+          "pocket": null,
+          "stage": "measured",
+          "step_sha256": "03db887c5f64f0a0d8dc9789f80f9c3f728a3bcff416bc71f9773cd63a5aa515",
+          "taper": null
+        },
+        {
+          "arm": "seed_73",
+          "cad": "pass",
+          "containment": "pass",
+          "elements": 25302,
+          "eligibility": "screened",
+          "error": null,
+          "geometry": {
+            "area_mm2": 4348.555543690388,
+            "boundary_euler": 2,
+            "center": [
+              8.84089441570602e-15,
+              8.530282193737948e-17,
+              3.08704540903322
+            ],
+            "inertia": [
+              635773.9140265232,
+              -1.1466356566846136e-11,
+              -1.981345555769662e-10,
+              -1.1466356566846136e-11,
+              1603009.9140265244,
+              2.8562564842858603e-13,
+              -1.981345555769662e-10,
+              2.8562564842858603e-13,
+              2172575.383295962
+            ],
+            "shells": 1,
+            "volume_mm3": 8017.88759129766
+          },
+          "global": "pass",
+          "local": "no_witness",
+          "mesh_sha256": "a2066cab38b8e7ca78678a7487d83eab642d5419c8d2c73ec1166f5c155430b9",
+          "patches": null,
+          "pocket": null,
+          "stage": "measured",
+          "step_sha256": "0139b9fca13cf7e632391d71bbf29c7537d48e3497be47149c9723b9510f09b7",
+          "taper": null
+        }
+      ],
+      "worst_error": 0.0033808405184909684
+    },
+    {
+      "child": "7342ffde50114b78b923ed8643c41309548128e80879a58ebb8b338a069a7d9d",
+      "decision": "replicated_screen",
+      "features": [
+        {
+          "feature": {
+            "expected_mm3": -285.88493147667117,
+            "loops": 1,
+            "relative_error": 0.002898632642316934,
+            "signed_mm3": -285.05625608234635,
+            "triangles": 1438
+          },
+          "relief": {
+            "expected_mm3": -60,
+            "loops": 1,
+            "relative_error": 0.0,
+            "signed_mm3": -60.0,
+            "triangles": 64
+          }
+        },
+        {
+          "feature": {
+            "expected_mm3": -285.88493147667117,
+            "loops": 1,
+            "relative_error": 0.0028558804112188696,
+            "signed_mm3": -285.0684783010043,
+            "triangles": 1464
+          },
+          "relief": {
+            "expected_mm3": -60,
+            "loops": 1,
+            "relative_error": 2.220446049250313e-16,
+            "signed_mm3": -60.00000000000001,
+            "triangles": 64
+          }
+        },
+        {
+          "feature": {
+            "expected_mm3": -285.88493147667117,
+            "loops": 1,
+            "relative_error": 0.0029028880244010846,
+            "signed_mm3": -285.0550395327308,
+            "triangles": 1434
+          },
+          "relief": {
+            "expected_mm3": -60,
+            "loops": 1,
+            "relative_error": 2.220446049250313e-16,
+            "signed_mm3": -60.00000000000001,
+            "triangles": 64
+          }
+        },
+        {
+          "feature": {
+            "expected_mm3": -285.88493147667117,
+            "loops": 1,
+            "relative_error": 0.002898632642316934,
+            "signed_mm3": -285.05625608234635,
+            "triangles": 1438
+          },
+          "relief": {
+            "expected_mm3": -60,
+            "loops": 1,
+            "relative_error": 0.0,
+            "signed_mm3": -60.0,
+            "triangles": 64
+          }
+        }
+      ],
+      "trials": [
+        {
+          "arm": "baseline",
+          "cad": "pass",
+          "containment": "pass",
+          "elements": 15782,
+          "eligibility": "screened",
+          "error": null,
+          "geometry": {
+            "area_mm2": 4995.9120874658165,
+            "boundary_euler": 2,
+            "center": [
+              2.2375571652033438e-13,
+              0.20481306514381775,
+              5.901567060058822
+            ],
+            "inertia": [
+              2287545.776033973,
+              1.8765512817849524e-09,
+              -4.1926225231868026e-10,
+              1.8765512817849524e-09,
+              2340584.590166483,
+              -14725.738096347635,
+              -4.1926225231868026e-10,
+              -14725.738096347635,
+              4218174.731847071
+            ],
+            "shells": 1,
+            "volume_mm3": 17352.970456412047
+          },
+          "global": "pass",
+          "local": "no_witness",
+          "mesh_sha256": "0f7ba986f97eecce853d2a403bd3f9ec6fe4a1d39552813fb94b5c65c2517be8",
+          "patches": null,
+          "pocket": null,
+          "stage": "measured",
+          "step_sha256": "1955b2a52df6f9ccee04037393914f6dba34e2d40372064c549ba81a4cdfe07b",
+          "taper": null
+        },
+        {
+          "arm": "translate_x100",
+          "cad": "pass",
+          "containment": "pass",
+          "elements": 16036,
+          "eligibility": "screened",
+          "error": null,
+          "geometry": {
+            "area_mm2": 4995.9120874658165,
+            "boundary_euler": 2,
+            "center": [
+              -2.7000623958883807e-13,
+              0.20481306514388375,
+              5.901567060058824
+            ],
+            "inertia": [
+              2287545.776033947,
+              3.841705620288849e-09,
+              -1.862645149230957e-09,
+              3.841705620288849e-09,
+              2340584.590166539,
+              -14725.738096347734,
+              -1.862645149230957e-09,
+              -14725.738096347734,
+              4218174.731847107
+            ],
+            "shells": 1,
+            "volume_mm3": 17352.970456412044
+          },
+          "global": "pass",
+          "local": "no_witness",
+          "mesh_sha256": "f6d2784eed574390fbae225451e45d5d4f53f2912f9d7fe9aade140bc887460a",
+          "patches": null,
+          "pocket": null,
+          "stage": "measured",
+          "step_sha256": "32d04497b841e6fb057c9d7ee7c63e9180e36229ee82b2e29c774a8652e125b6",
+          "taper": null
+        },
+        {
+          "arm": "rotate_z90",
+          "cad": "pass",
+          "containment": "pass",
+          "elements": 15922,
+          "eligibility": "screened",
+          "error": null,
+          "geometry": {
+            "area_mm2": 4995.9120874658165,
+            "boundary_euler": 2,
+            "center": [
+              2.582602014533267e-13,
+              0.20481306514333159,
+              5.901567060058825
+            ],
+            "inertia": [
+              2287545.776033954,
+              -3.779896055795731e-09,
+              -5.019133656741046e-10,
+              -3.779896055795731e-09,
+              2340584.5901665054,
+              -14725.738096346595,
+              -5.019133656741046e-10,
+              -14725.738096346595,
+              4218174.731847074
+            ],
+            "shells": 1,
+            "volume_mm3": 17352.970456412062
+          },
+          "global": "pass",
+          "local": "no_witness",
+          "mesh_sha256": "45378b0e48fc22b8a56fa5853b9e063ce535f62f16a49458d88913e14f205b00",
+          "patches": null,
+          "pocket": null,
+          "stage": "measured",
+          "step_sha256": "3f47ed935f61d5aba60bb14728eb3a990cf70b56c16cfba9a90be316c3cd9453",
+          "taper": null
+        },
+        {
+          "arm": "seed_73",
+          "cad": "pass",
+          "containment": "pass",
+          "elements": 15789,
+          "eligibility": "screened",
+          "error": null,
+          "geometry": {
+            "area_mm2": 4995.9120874658165,
+            "boundary_euler": 2,
+            "center": [
+              2.2375571652033438e-13,
+              0.20481306514381775,
+              5.901567060058822
+            ],
+            "inertia": [
+              2287545.776033973,
+              1.8765512817849524e-09,
+              -4.1926225231868026e-10,
+              1.8765512817849524e-09,
+              2340584.590166483,
+              -14725.738096347635,
+              -4.1926225231868026e-10,
+              -14725.738096347635,
+              4218174.731847071
+            ],
+            "shells": 1,
+            "volume_mm3": 17352.970456412047
+          },
+          "global": "pass",
+          "local": "no_witness",
+          "mesh_sha256": "82c6cacbaeb62a1c43d67eb5fa706a1c9a86e1a76150e8ba7d6deda56c6d0fe4",
+          "patches": null,
+          "pocket": null,
+          "stage": "measured",
+          "step_sha256": "1955b2a52df6f9ccee04037393914f6dba34e2d40372064c549ba81a4cdfe07b",
+          "taper": null
+        }
+      ],
+      "worst_error": 0.0029028880244010846
+    },
+    {
+      "child": "52aea72b5e4ffaf1850661a0f7f66789064e956fb5279bfa3bb09233e5f26810",
+      "decision": "replicated_screen",
+      "features": [
+        {
+          "feature": {
+            "expected_mm3": 274.8893571891069,
+            "loops": 1,
+            "relative_error": 0.0025760131857662794,
+            "signed_mm3": 274.1812385803609,
+            "triangles": 1386
+          },
+          "relief": {
+            "expected_mm3": -48,
+            "loops": 1,
+            "relative_error": 4.440892098500626e-16,
+            "signed_mm3": -47.99999999999998,
+            "triangles": 44
+          }
+        },
+        {
+          "feature": {
+            "expected_mm3": 274.8893571891069,
+            "loops": 1,
+            "relative_error": 0.002582540023770563,
+            "signed_mm3": 274.17944442205743,
+            "triangles": 1394
+          },
+          "relief": {
+            "expected_mm3": -48,
+            "loops": 1,
+            "relative_error": 0.0,
+            "signed_mm3": -48.0,
+            "triangles": 44
+          }
+        },
+        {
+          "feature": {
+            "expected_mm3": 274.8893571891069,
+            "loops": 1,
+            "relative_error": 0.0025760131857659463,
+            "signed_mm3": 274.181238580361,
+            "triangles": 1386
+          },
+          "relief": {
+            "expected_mm3": -48,
+            "loops": 1,
+            "relative_error": 4.440892098500626e-16,
+            "signed_mm3": -47.99999999999998,
+            "triangles": 44
+          }
+        },
+        {
+          "feature": {
+            "expected_mm3": 274.8893571891069,
+            "loops": 1,
+            "relative_error": 0.0025760131857662794,
+            "signed_mm3": 274.1812385803609,
+            "triangles": 1386
+          },
+          "relief": {
+            "expected_mm3": -48,
+            "loops": 1,
+            "relative_error": 4.440892098500626e-16,
+            "signed_mm3": -47.99999999999998,
+            "triangles": 44
+          }
+        }
+      ],
+      "trials": [
+        {
+          "arm": "baseline",
+          "cad": "pass",
+          "containment": "pass",
+          "elements": 11164,
+          "eligibility": "screened",
+          "error": null,
+          "geometry": {
+            "area_mm2": 4014.247779607674,
+            "boundary_euler": 2,
+            "center": [
+              5.3095814471119695e-15,
+              4.9627900091813155e-17,
+              4.729902184155299
+            ],
+            "inertia": [
+              469468.333240286,
+              7.89563053040337e-12,
+              -1.6576099250268036e-10,
+              7.89563053040337e-12,
+              1159392.3332402862,
+              -3.0086941002066543e-13,
+              -1.6576099250268036e-10,
+              -3.0086941002066543e-13,
+              1460398.5634123723
+            ],
+            "shells": 1,
+            "volume_mm3": 7534.889357189055
+          },
+          "global": "pass",
+          "local": "no_witness",
+          "mesh_sha256": "01c3032926ae7ef23fdc2322533b8b6656c840e42e223deb26beae6c59af5ef8",
+          "patches": null,
+          "pocket": null,
+          "stage": "measured",
+          "step_sha256": "a06a69a1b39de7e4e5d9f58a298367976a87b88444698f35eef724b5fa132df3",
+          "taper": null
+        },
+        {
+          "arm": "translate_x100",
+          "cad": "pass",
+          "containment": "pass",
+          "elements": 11250,
+          "eligibility": "screened",
+          "error": null,
+          "geometry": {
+            "area_mm2": 4014.247779607674,
+            "boundary_euler": 2,
+            "center": [
+              4.263256414560601e-14,
+              -4.263051298996003e-17,
+              4.729902184155299
+            ],
+            "inertia": [
+              469468.333240286,
+              4.7126479829841445e-12,
+              9.313225746154785e-10,
+              4.7126479829841445e-12,
+              1159392.333240211,
+              1.0132067305680908e-12,
+              9.313225746154785e-10,
+              1.0132067305680908e-12,
+              1460398.5634123087
+            ],
+            "shells": 1,
+            "volume_mm3": 7534.889357189055
+          },
+          "global": "pass",
+          "local": "no_witness",
+          "mesh_sha256": "72da19a068ecb055aacf9ceacfa2a9daf487d8afac93aba3dddcd85f7660accd",
+          "patches": null,
+          "pocket": null,
+          "stage": "measured",
+          "step_sha256": "ff2c0dfac3d1e80a5857ecd538cada9f73fff30c856d0f097a87001b8c8255e4",
+          "taper": null
+        },
+        {
+          "arm": "rotate_z90",
+          "cad": "pass",
+          "containment": "pass",
+          "elements": 11314,
+          "eligibility": "screened",
+          "error": null,
+          "geometry": {
+            "area_mm2": 4014.2477796076746,
+            "boundary_euler": 2,
+            "center": [
+              -1.8700675134339048e-16,
+              -6.9962022209331585e-15,
+              4.729902184155296
+            ],
+            "inertia": [
+              469468.3332402862,
+              4.1892345918861e-12,
+              5.369622591682791e-13,
+              4.1892345918861e-12,
+              1159392.333240286,
+              1.3469446057616598e-10,
+              5.369622591682791e-13,
+              1.3469446057616598e-10,
+              1460398.5634123727
+            ],
+            "shells": 1,
+            "volume_mm3": 7534.889357189055
+          },
+          "global": "pass",
+          "local": "no_witness",
+          "mesh_sha256": "0b1c8c4af7853a44e57399b1d48faaa5c22b6e1bedd67f2b7584123aff27a9b8",
+          "patches": null,
+          "pocket": null,
+          "stage": "measured",
+          "step_sha256": "abedb4cc416b2acc39445e8d0479f8d7a75c0ee181d1b2b39b4ac215ffdca129",
+          "taper": null
+        },
+        {
+          "arm": "seed_73",
+          "cad": "pass",
+          "containment": "pass",
+          "elements": 11272,
+          "eligibility": "screened",
+          "error": null,
+          "geometry": {
+            "area_mm2": 4014.247779607674,
+            "boundary_euler": 2,
+            "center": [
+              5.3095814471119695e-15,
+              4.9627900091813155e-17,
+              4.729902184155299
+            ],
+            "inertia": [
+              469468.333240286,
+              7.89563053040337e-12,
+              -1.6576099250268036e-10,
+              7.89563053040337e-12,
+              1159392.3332402862,
+              -3.0086941002066543e-13,
+              -1.6576099250268036e-10,
+              -3.0086941002066543e-13,
+              1460398.5634123723
+            ],
+            "shells": 1,
+            "volume_mm3": 7534.889357189055
+          },
+          "global": "pass",
+          "local": "no_witness",
+          "mesh_sha256": "c5f99941a8ad01d05a46a0b5b57a573921b55209b9df4a15bf359c24a365671e",
+          "patches": null,
+          "pocket": null,
+          "stage": "measured",
+          "step_sha256": "a06a69a1b39de7e4e5d9f58a298367976a87b88444698f35eef724b5fa132df3",
+          "taper": null
+        }
+      ],
+      "worst_error": 0.002582540023770563
+    }
+  ],
+  "plan": {
+    "arms": [
+      [
+        "baseline",
+        1
+      ],
+      [
+        "translate_x100",
+        1
+      ],
+      [
+        "rotate_z90",
+        1
+      ],
+      [
+        "seed_73",
+        73
+      ]
+    ],
+    "development_only": true,
+    "extend_from_boundary": false,
+    "feature_limit": 0.01,
+    "local_mm": {
+      "frustum": 0.55,
+      "prism": 0.65,
+      "sphere": 0.5,
+      "torus": 0.3
+    },
+    "nominal_only": true,
+    "size_mm": 3.0,
+    "slope": 0.8
+  }
+}

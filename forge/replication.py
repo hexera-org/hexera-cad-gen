@@ -66,7 +66,9 @@ def transform(shape, arm):
     if kind == "box":
         dx, dy, dz = dims
         return [kind, -y - dy, x, z, dy, dx, dz]
-    if kind == "rotbox":
+    if kind in ("sphere", "torus"):
+        return [kind, -y, x, z, *dims]
+    if kind in ("rotbox", "prism"):
         return [kind, -y, x, z, *dims[:3], (dims[3] + 270) % 360 - 180]
     if kind in ("cylinder", "frustum"):
         return [kind, -y, x, z, -dims[1], dims[0], *dims[2:]]
