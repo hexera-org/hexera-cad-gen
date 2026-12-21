@@ -20,7 +20,14 @@ def inspect_assembly(root, od, stage=3):
         folder = root / role
         folder.mkdir()
         result = measure(case, folder)
-        if result["status"] != "pass":
+        failed = {k for k, v in result["checks"].items() if v["status"] != "pass"}
+        # Preserve usable geometry for interface diagnostics on failed walls.
+        # No failed component may qualify the assembly, even at a later stage.
+        wall_only = result["status"] == "fail" and failed in (
+            {"wall_screen"},
+            {"thin_planar_web"},
+        )
+        if result["status"] != "pass" and not wall_only:
             raise ValueError(f"component failure: {role}")
         reports[role] = result
         paths[role] = folder / "part.step"
@@ -31,6 +38,10 @@ def inspect_assembly(root, od, stage=3):
     }
     requirements = flange.plan()["requirements"]
     fit = flange_check.evaluate({"od_mm": od}, features, overlaps, requirements)
+    fit["checks"]["components"] = all(
+        row["status"] == "pass" for row in reports.values()
+    )
+    fit["accepted"] = fit["accepted"] and fit["checks"]["components"]
     return {
         "od_mm": od,
         "stage": stage,

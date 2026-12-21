@@ -50,6 +50,7 @@ def _errors(row, ids):
         "roundtrip",
         "envelope",
         "effective_steps",
+        "wall_screen",
         *ids,
     }
     if (

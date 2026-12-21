@@ -66,10 +66,14 @@ class CadPackage(unittest.TestCase):
                 report = loads((path / "verification.json").read_bytes())
                 self.assertEqual(len(report["regenerations"]), 6)
                 self.assertEqual(
+                    report["nominal"]["rules"]["wall_screen"]["status"], "pass"
+                )
+                self.assertEqual(
                     set(metadata["measured_regions"]),
                     {r["id"] for r in metadata["selectors"]},
                 )
                 for row in report["regenerations"]:
+                    self.assertEqual(row["rules"]["wall_screen"]["status"], "pass")
                     if "gap" in row["edit"]:
                         self.assertAlmostEqual(
                             row["volume_mm3"], metadata["measured_step"]["volume_mm3"]

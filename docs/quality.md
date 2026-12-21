@@ -33,14 +33,36 @@ reports never count as additional designs.
 * `cad-verify` reconstructs the package using the current checkout. Both the
   builder and STEP reader use OpenCASCADE. Reimport exercises exchange, but
   is not cross-kernel interoperability. Distinct IDs do not imply distinct parts.
-* After structural and fixture checks, the worker searches the imported solid
-  for thin material between axis-aligned planar faces. It samples up to nine
-  positions per overlapping face pair, testing both trimmed faces, three
-  interior points and two exterior points. A witness below 0.5 mm (1e-6 mm
-  numerical guard) rejects the trial and returns endpoints to the adapter.
-  This project screen is not a universal shop rule. It can miss curved,
-  inclined, tiny or unsampled webs; interrupted intervals can mislead it.
-  It does not apply to catalog or assembly packages.
+* The program worker screens the imported solid for thin material between
+  opposing planar and cylindrical faces, including parallel inclined planes,
+  bore-to-wall and bore-to-bore ligaments and tube walls. OCC minimum-distance
+  points can land on an end rim. The screen samples along the shared axis or
+  projected face overlap, including near curved trims on pocket floors. It
+  checks trim membership, opposing normals and material transitions, then
+  intersects an extended segment with a copy of the STEP body. A single common
+  edge must reproduce the candidate's length and midpoint. A narrow empty slot
+  is not a thin wall. Failure evidence includes the first confirmed interval's
+  endpoints and length, **not** a global thickness minimum.
+* The default 0.5 mm limit is a project screen, not a universal shop rule.
+  Distances within 1e-6 mm of zero or the limit are not classified as thin.
+  Counts of supported/other faces, distance queries and candidate intervals
+  describe coverage. More than 512 supported faces, 8192 distance queries,
+  or a kernel error blocks a pass. This is not exhaustive: curved surfaces
+  other than cylinders, nonparallel wedges, blends, tiny patches, trimmed
+  edges and interrupted walls can evade it. The screen also runs on catalog
+  regenerations and individual carrier components, not across mating gaps.
+  A failed wall can still yield assembly diagnostics but cannot qualify the
+  assembly. A pass cannot establish process capability.
+* `cad-library` checks every assignment. A demonstrated failure withholds
+  that entire family, including passing siblings. `collection.json` separates
+  `tested_grid_cases`, published `grid_cases`, `parents` and `withheld`.
+  Infrastructure errors and indeterminate evidence abort collection. Inspect
+  `complete_population` before requiring a full set. The unchanged `bleed`
+  and `return_line` studies intentionally exercise thin stock. Their six
+  failing configurations have approximately 0.05–0.35 mm of material. No
+  historical content is grandfathered in. Regenerate in a new destination:
+  new reports include wall coverage and STEP/input digests, so prior packages
+  require the original checkout for exact byte replay.
 * Changed canonical programs are compared with the brief's reference solid
   in the same frame at **every** assignment, after authoring. Each grid row
   records Boolean intersection-over-union and added/removed volume. Failure
@@ -56,6 +78,16 @@ reports never count as additional designs.
 * Earlier alternative programs without overlap reports must be regenerated
   into a fresh directory for current byte replay. Keep their original checkout
   for historical replay. Never restamp the old manifest.
+
+## Reproduce the wall stress sweep
+
+From the checkout, run `"$PYTHON" -B -m ops.wall_sweep --seed 55219`.
+This uses four concurrent sandboxed workers at most, without network access.
+It builds 60 sub-threshold cases and 60 controls across six constructions.
+It checks actual witness lengths on rejected parts, not just failure status.
+Any disagreement, unrelated failure or missing wall evidence exits nonzero.
+Change the seed to vary angles, lengths, offsets, thicknesses and radii.
+These synthetic cases measure regression coverage, not field error rates.
 
 ## Proposed release evaluation — not run
 

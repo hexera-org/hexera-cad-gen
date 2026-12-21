@@ -10,6 +10,7 @@ import numpy as np
 
 from .. import inspect, program
 from ..strict import loads
+from . import walls
 from .catalog import CATALOG, design
 
 
@@ -121,6 +122,9 @@ def measure(family, p, nominal):
     gmsh.write(path)
     imported = inspect.import_step(path)
     measured = resolve(regions)
+    wall = walls.screen()
+    require(wall["status"] == "pass", "wall_screen")
+    rules["wall_screen"] = wall
     if family == "housing":
         from .housing import check
 

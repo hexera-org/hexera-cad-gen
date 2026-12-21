@@ -70,13 +70,29 @@ def quality_summary(files):
     }
 
 
+class GridRejected(ValueError):
+    """A demonstrated geometry failure, not an infrastructure or replay error."""
+
+    def __init__(self, failures):
+        super().__init__("CAD probe failed")
+        self.failures = failures
+
+
 def library(root, *, include_sections=False):
     root.mkdir(mode=0o700)
     parents = {}
     seen = set()
     grids = 0
+    withheld = {}
+    tested = 0
     for name in ALL_BRIEFS if include_sections else sorted(BRIEFS):
-        files = program_files(name, document(name)["program"])
+        doc = document(name)
+        tested += len(list(variants({**doc, "edits": []})))
+        try:
+            files = program_files(name, doc["program"], audit=True)
+        except GridRejected as exc:
+            withheld[name] = exc.failures
+            continue
         facts = loads(files["metadata.json"])["measured_step"]
         signature = measurement_key(facts)
         if signature in seen:
@@ -84,7 +100,14 @@ def library(root, *, include_sections=False):
         seen.add(signature)
         grids += len(loads(files["verification.json"])["grid"])
         parents[name] = publish(root / name, files)
-    summary = {"source": "reference_programs", "parents": parents, "grid_cases": grids}
+    summary = {
+        "source": "reference_programs",
+        "parents": parents,
+        "grid_cases": grids,
+        "tested_grid_cases": tested,
+        "withheld": withheld,
+        "complete_population": not withheld,
+    }
     (root / "collection.json").write_bytes(encode(summary))
     return summary
 
@@ -126,7 +149,7 @@ def proposal(name, path):
     return reply["program"]
 
 
-def program_files(name, steps):
+def program_files(name, steps, *, audit=False):
     doc = document(name)
     if not responses.conforms({"program": steps}, responses.schema("author")):
         raise ValueError("invalid program")
@@ -138,12 +161,21 @@ def program_files(name, steps):
     job = {"family": doc["family"], "brief_id": name, "program": program}
     files = {}
     reports = []
+    failures = []
     seen = set()
     with TemporaryDirectory() as temp:
         for case in cases:
             if changed:
                 case["reference_steps"] = compile_steps(doc["program"], case["values"])
             result = attempt(case, Path(temp), 30)
+            if result["status"] == "fail" and audit:
+                failed = {
+                    k: v for k, v in result["checks"].items() if v["status"] != "pass"
+                }
+                if not failed or any(v["status"] != "fail" for v in failed.values()):
+                    raise ValueError("incomplete CAD evidence")
+                failures.append({"values": case["values"], "checks": failed})
+                continue
             if result["status"] != "pass":
                 raise ValueError("CAD probe failed")
             signature = measurement_key(result["facts"])
@@ -155,6 +187,8 @@ def program_files(name, steps):
                 files["model.step"] = stable_step(
                     (Path(temp) / case["id"] / "part.step").read_bytes()
                 )
+    if failures:
+        raise GridRejected(failures)
     section = {}
     if name in sections.CONFIGS:
         section = {

@@ -1,16 +1,19 @@
 """CAD-only path of the original disposable construction worker."""
 
 import json
+from hashlib import sha256
 from pathlib import Path
 
 import gmsh
 
-from .cad.quality import reference_overlap, thin_web
+from .cad import bores, walls
+from .cad.quality import reference_overlap
 from .cad.slices import sections
 from .crosscheck import compare, gauge_conflicts
 from .inspect import geometry_checks, import_step, inspect_step, shape_facts, verdict
 from .program import build
-from .strict import loads
+from .recheck import stable_step
+from .strict import key, loads
 
 
 def face_page(query):
@@ -30,13 +33,14 @@ def face_page(query):
             continue
         area = model.occ.getMass(*face)
         bounds = model.getBoundingBox(*face)
-        matches.append((kind, tuple(center), area, tuple(bounds)))
+        matches.append((kind, tuple(center), area, tuple(bounds), face))
     start = query.get("offset", 0)
     groups = {}
-    for kind, center, area, bounds in sorted(matches)[start : start + 12]:
-        groups.setdefault(kind, []).append(
-            {"centroid_mm": center, "area_mm2": area, "occ_bounds_mm": bounds}
-        )
+    for kind, center, area, bounds, face in sorted(matches)[start : start + 12]:
+        measured = {"centroid_mm": center, "area_mm2": area, "occ_bounds_mm": bounds}
+        if kind == "Cylinder":
+            measured.update(bores.cylinder(face))
+        groups.setdefault(kind, []).append(measured)
     return {"total": len(matches), "offset": start, "by_surface": groups}
 
 
@@ -65,6 +69,11 @@ def measure(case, directory):
     if result["structure"] == "pass" and case["spec"]["regions"]:
         checks.update(gauge_conflicts(case, checks))
     import_step(path)
+    if "through_bores" in case and result["structure"] == "pass":
+        try:
+            checks.update(bores.inspect(case["through_bores"], case["spec"]["bounds"]))
+        except Exception:  # noqa: BLE001 - no inferred pass on unsupported topology
+            checks["through_bores"] = {"status": "unverified"}
     if case.get("preview") and "faces" in case:
         result["face_page"] = face_page(case["faces"])
     comparison = compare(result["facts"]["bounds"], case["steps"])
@@ -73,11 +82,15 @@ def measure(case, directory):
         "status": "fail" if ineffective else "pass",
         "ineffective": ineffective,
     }
-    if (
-        verdict(checks) == "pass"
-        or (case.get("preview") and result["structure"] == "pass")
-    ) and (fault := thin_web()):
-        checks["thin_planar_web"] = fault
+    if verdict(checks) == "pass" or (
+        case.get("preview") and result["structure"] == "pass"
+    ):
+        try:
+            wall = walls.screen(case.get("minimum_web_mm", walls.MIN_WEB_MM))
+        except Exception:  # noqa: BLE001 - do not publish on failed kernel evidence
+            wall = {"status": "unverified"}
+        planar = wall["status"] == "fail" and wall["cylindrical_faces"] == 0
+        checks["thin_planar_web" if planar else "wall_screen"] = wall
     status = verdict(checks)
     if comparison["status"] == "disagreement" or (
         (status == "pass" or case.get("preview"))
@@ -95,6 +108,14 @@ def measure(case, directory):
     return {
         **overlap,
         **result,
+        "case_id": key(
+            {
+                k: case[k]
+                for k in ("steps", "values", "spec", "minimum_web_mm", "through_bores")
+                if k in case
+            }
+        ),
+        "step_sha256": sha256(stable_step(path.read_bytes())).hexdigest(),
         "before": before,
         "status": status,
         "trace": trace,

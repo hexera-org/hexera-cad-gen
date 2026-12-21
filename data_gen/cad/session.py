@@ -11,11 +11,13 @@ from tempfile import TemporaryDirectory
 
 from .. import author, privacy
 from ..cases import measurement_key
-from ..inspect import requirements
+from ..crosscheck import validate_comparison
+from ..inspect import geometry_checks, requirements
 from ..program import identifier, number
 from ..recheck import stable_step
 from ..run import attempt, write
 from ..strict import key, loads
+from . import bores, walls
 from .language import VERSION, FeatureError, gauges, lower
 from .repair import fit, patch, search
 from .slices import PLANES, sheet
@@ -38,6 +40,8 @@ TOOLS = (
     "Any of these may include faces ({} or filters kind e.g. Cylinder or Plane, near:[x,y,z] with within in mm for centroid distance, offset for pages of 12), values (complete parameter assignment) and regions "
     '({"id":"clearance","expect":"void" or "material","shape":[...]} with optional repeat and local idx, up to 16 expanded regions). '
     'Request STEP cross-sections with sections e.g. {"z":3,"y":10} (one interior coordinate in mm per axis). '
+    "Cylinder faces report axis, diameter and inward (hole vs outer wall). Optional minimum_web_mm can tighten the default 0.5 mm wall screen. "
+    'For straight full-span holes, use through_bores:[{"id":"port","shape":["z",10,15,0,6,2],"center_tolerance_mm":0.02,"diameter_tolerance_mm":0.01}]. Include all openings on the two end planes. '
     'For a measured defect, use {"tool":"repair","patches":[[step],[step,step]],"regions":[...]} with 1..3 alternative named edits, each relative to previous. '
     "Use dimensional gauges covering both required material and void. The incumbent and edits compete across up to 3 public settings; no tested gauge may worsen. selected=0 keeps previous, 1 is the first patch. "
     'For dimension search use {"tool":"fit","variables":[{"id":"row","slot":2,"choices":[4,5,6]}],"regions":[...]}. '
@@ -57,11 +61,33 @@ def fields(obj, required, optional=()):
         raise ValueError("invalid fields")
 
 
-_NO_FACES = object()
+_ABSENT = object()
+_QUERIES = ["values", "regions", "faces", "sections", "through_bores", "minimum_web_mm"]
+
+
+def _inspection(options, values, bounds, *, preview=False):
+    extra = {}
+    if "minimum_web_mm" in options:
+        minimum = number(options["minimum_web_mm"])
+        if minimum < walls.MIN_WEB_MM:
+            raise ValueError("cannot weaken the wall screen")
+        extra["minimum_web_mm"] = minimum
+    if "through_bores" in options:
+        extra["through_bores"] = bores.contract(
+            options["through_bores"], values, bounds, preview=preview
+        )
+    return extra
 
 
 def measure(
-    program, bounds, values, regions, root, faces=_NO_FACES, sections=_NO_FACES
+    program,
+    bounds,
+    values,
+    regions,
+    root,
+    faces=_ABSENT,
+    sections=_ABSENT,
+    **inspection,
 ):
     if not isinstance(values, dict) or len(values) > 6:
         raise ValueError("invalid values")
@@ -80,13 +106,15 @@ def measure(
     ):
         raise ValueError("invalid envelope")
     steps, sources = lower(program, values)
+    fields(inspection, [], ["through_bores", "minimum_web_mm"])
     case = {
+        **_inspection(inspection, values, bounds, preview=True),
         "id": "preview",
         "steps": steps,
         "values": values,
         "spec": {"bounds": bounds, "regions": regions},
     }
-    if faces is not _NO_FACES:
+    if faces is not _ABSENT:
         fields(faces, [], ["kind", "near", "within", "offset"])
         offset = faces.get("offset", 0)
         if (
@@ -115,7 +143,7 @@ def measure(
             for coordinate in faces["near"]:
                 number(coordinate)
         case["faces"] = faces
-    if sections is not _NO_FACES:
+    if sections is not _ABSENT:
         fields(sections, [], PLANES)
         if not sections:
             raise ValueError("empty section request")
@@ -157,7 +185,7 @@ def act(action, previous, public, root):
         fields(action, ["tool", "patches", "regions"])
         return search(previous, action, public, root, measure)
     extra = {"build": ["program"], "edit": ["steps"], "inspect": []}[tool]
-    fields(action, ["tool", *extra], ["regions", "values", "faces", "sections"])
+    fields(action, ["tool", *extra], _QUERIES)
     program = action.get("program", previous)
     if tool == "edit":
         program = patch(previous, action["steps"])
@@ -173,8 +201,11 @@ def act(action, previous, public, root):
         values,
         action.get("regions", []),
         root,
-        action.get("faces", _NO_FACES),
-        action.get("sections", _NO_FACES),
+        **{
+            k: action[k]
+            for k in _QUERIES
+            if k in action and k not in ("values", "regions")
+        },
     )
     result["requested_regions"] = action.get("regions", [])
     privacy.check_payload(result)
@@ -208,40 +239,148 @@ def validate(task):
     fields(
         task["private"],
         ["regions"],
-        ["openings", "topology", "rectangular_pocket", "coaxial_taper"],
+        [
+            "openings",
+            "topology",
+            "rectangular_pocket",
+            "coaxial_taper",
+            "through_bores",
+            "minimum_web_mm",
+        ],
     )
     spec = {"bounds": public["bounds"], **task["private"]}
     grid = [dict(zip(params, vals, strict=True)) for vals in product(*params.values())]
     for values in grid:
-        requirements({**spec, "regions": gauges(spec["regions"], values)}, values)
+        _case_spec(spec, values)
     return grid, spec
+
+
+def _case_spec(spec, values):
+    basic = {
+        k: v for k, v in spec.items() if k not in ("through_bores", "minimum_web_mm")
+    }
+    basic["regions"] = gauges(spec["regions"], values)
+    requirements(basic, values)
+    return {"spec": basic, **_inspection(spec, values, spec["bounds"])}
+
+
+def _confirmed(case, row, root):
+    """A worker status alone cannot authorize release of a STEP artifact."""
+    payload = {k: v for k, v in case.items() if k != "id"}
+    spec = case["spec"]
+    checks = row["checks"]
+    facts = row["facts"]
+    structure, basic = geometry_checks(facts, spec["bounds"], spec, row["before"])
+    expected = {
+        *basic,
+        "wall_screen",
+        "effective_steps",
+        *("region:" + r["id"] for r in spec["regions"]),
+        *("openings:" + side for side in spec.get("openings", {})),
+        *("bore:" + b["id"] for b in case.get("through_bores", [])),
+        *("bore_count:" + b["shape"][0] for b in case.get("through_bores", [])),
+        *(k for k in ("rectangular_pocket", "coaxial_taper") if k in spec),
+    }
+    if (
+        row["case_id"] != key(payload)
+        or structure != "pass"
+        or row["structure"] != "pass"
+        or checks.keys() != expected
+        or any(c["status"] != "pass" for c in checks.values())
+        or any(checks[k] != v for k, v in basic.items())
+        or checks["wall_screen"]["minimum_mm"]
+        != case.get("minimum_web_mm", walls.MIN_WEB_MM)
+        or checks["effective_steps"]["ineffective"]
+        or row["crosscheck"]["status"] != "consistent"
+    ):
+        raise ValueError("inconsistent release checks")
+    for step, record in zip(case["steps"], row["trace"], strict=True):
+        if record["effective"] is not True or any(
+            record[k] != v for k, v in step.items()
+        ):
+            raise ValueError("inconsistent operation evidence")
+    for region in spec["regions"]:
+        evidence = checks["region:" + region["id"]]
+        if (
+            evidence["expected"] != region["expect"]
+            or evidence["violation_mm3"] != 0
+            or not evidence["fixture_mm3"] > 0
+        ):
+            raise ValueError("inconsistent gauge evidence")
+    validate_comparison(row["crosscheck"], case, facts)
+    path = root / case["id"] / "part.step"
+    if path.is_symlink() or not path.is_file():
+        raise ValueError("missing STEP")
+    step = stable_step(path.read_bytes())
+    if row["step_sha256"] != sha256(step).hexdigest():
+        raise ValueError("STEP evidence mismatch")
+    return step
 
 
 def evaluate(program, grid, spec, root):
     seen = set()
+    manifest = []
     for i, values in enumerate(grid):
         case = {
             "id": f"check-{i}",
             "steps": lower(program, values, require_all=True)[0],
             "values": values,
-            "spec": {**spec, "regions": gauges(spec["regions"], values)},
+            **_case_spec(spec, values),
         }
         row = attempt(case, root, 30)
-        if row["status"] != "pass":
+        if not isinstance(row, dict) or row.get("status") != "pass":
             return {
-                "status": "rejected" if row["status"] == "fail" else "unverified",
+                "status": "rejected"
+                if isinstance(row, dict) and row.get("status") == "fail"
+                else "unverified",
                 "checked": i + 1,
             }
-        signature = measurement_key(row["facts"])
+        try:
+            step = _confirmed(case, row, root)
+            signature = measurement_key(row["facts"])
+        except (ValueError, TypeError, KeyError, IndexError, ArithmeticError, OSError):
+            return {"status": "unverified", "checked": i + 1}
+        if not i:
+            nominal, first = step, case
+        manifest.append(
+            {
+                "values": values,
+                "case_id": row["case_id"],
+                "step_sha256": row["step_sha256"],
+                "report_id": key(row),
+            }
+        )
         if signature in seen:
             return {"status": "indistinguishable_edits", "checked": i + 1}
         seen.add(signature)
-    step = stable_step((root / "check-0" / "part.step").read_bytes())
-    (root / "model.step").write_bytes(step)
+    replay = {**first, "id": "nominal-replay"}
+    row = attempt(replay, root, 30)
+    try:
+        if (
+            row["status"] != "pass"
+            or _confirmed(replay, row, root) != nominal
+            or key(row) != manifest[0]["report_id"]
+        ):
+            raise ValueError("non-reproducible nominal")
+    except (ValueError, TypeError, KeyError, IndexError, ArithmeticError, OSError):
+        return {"status": "unverified", "checked": len(grid), "nominal_replayed": False}
+    evidence = {
+        "schema": "data-gen/session-evidence/1",
+        "program_id": key(program),
+        "grid": manifest,
+        "nominal_replayed": True,
+        "manufacturing_qualified": False,
+    }
+    write(root / "evidence.json", evidence)
+    with (root / "model.step").open("xb") as stream:
+        stream.write(nominal)
     return {
         "status": "passed_checks",
         "checked": len(grid),
-        "step_sha256": sha256(step).hexdigest(),
+        "step_sha256": sha256(nominal).hexdigest(),
+        "evidence_id": key(evidence),
+        "nominal_replayed": True,
+        "manufacturing_qualified": False,
     }
 
 
@@ -299,9 +438,7 @@ def run(task, root, propose, identity, turns=10):
                 break
             base = program
             if isinstance(action, dict) and action.get("tool") == "restore":
-                fields(
-                    action, ["tool", "turn"], ["values", "regions", "faces", "sections"]
-                )
+                fields(action, ["tool", "turn"], _QUERIES)
                 if type(action["turn"]) is not int:
                     raise ValueError("invalid revision")
                 base = revisions[action["turn"]]
@@ -361,7 +498,7 @@ def dispatch(args, caller):
         raise ValueError("invalid input")
     data = loads(path.read_bytes())
     if probe:
-        fields(data, ["program", "bounds"], ["values", "regions", "faces", "sections"])
+        fields(data, ["program", "bounds"], _QUERIES)
         with TemporaryDirectory() as tmp:
             result = measure(
                 data["program"],
@@ -369,8 +506,11 @@ def dispatch(args, caller):
                 data.get("values", {}),
                 data.get("regions", []),
                 Path(tmp),
-                data.get("faces", _NO_FACES),
-                data.get("sections", _NO_FACES),
+                **{
+                    k: data[k]
+                    for k in _QUERIES
+                    if k in data and k not in ("values", "regions")
+                },
             )
             if args.sheet is not None:
                 image = (Path(tmp) / "sections.png").read_bytes()

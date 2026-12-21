@@ -79,10 +79,13 @@ published revision, runs CI locally in that clone and checks the remote again.
 It needs GitHub read access and the same absolute `PYTHON` path as CI. This is
 not a server-side required status check.
 
-Use new destinations. `cad-library` exports the 31 archived design briefs in
+Use new destinations. `cad-library` checks 31 archived design briefs in
 `briefs`, `studio` and `pilot` (207 total parameter combinations, **not** 207
-distinct designs). It tests each grid and rejects matching nominal measurement
-signatures. `cad-collection` separately exercises four dimensional recipes.
+distinct designs). Only complete passing families are exported. The current
+wall screen withholds `bleed` and `return_line` (29 packages, 197 published
+assignments). See `withheld` in `collection.json` for measurements. The
+library also rejects matching nominal measurement signatures.
+`cad-collection` separately exercises four dimensional recipes.
 The carrier is a coordinated four-component assembly. These are synthetic
 references, not a general manufacturability or model-performance benchmark.
 
@@ -96,7 +99,8 @@ references, not a general manufacturability or model-performance benchmark.
 ```
 
 The extended library adds 117 fixed configurations across seven section
-families (148 packages, 324 checked assignments in total). These are variants,
+families (148 recipes, 324 tested assignments, 146 packages covering 314
+assignments after withholding two families). These are variants,
 not 117 independent design concepts. Use `cad-briefs` to see dimensions and
 which historical edits exceed the original stock limits. The default library
 is unchanged. See [section conventions](docs/cad.md#section-configurations).

@@ -82,7 +82,11 @@ class CADExchange(unittest.TestCase):
             report, _ = exchange.check_carrier(34, stage)
             self.assertFalse(report["interfaces"]["accepted"])
             self.assertFalse(report["interfaces"]["checks"][failed])
-        for od in (28, 34):
+            if stage == 1:
+                self.assertFalse(report["interfaces"]["checks"]["components"])
+                thin = report["components"]["housing"]["checks"]["wall_screen"]
+                self.assertAlmostEqual(thin["measured_mm"], 0.35)
+        for od in range(28, 35):
             files = exchange.assembly(od)
             fit = loads(files["metadata.json"])["measured_fit"]
             self.assertTrue(all(fit["checks"].values()))

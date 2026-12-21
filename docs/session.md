@@ -33,6 +33,12 @@ program and feedback including calls_remaining. Emit one JSON object on stdout:
   private verdict returns to the agent. A fresh worker checks each assignment
   until failure, including distinct measurement signatures. Only a pass writes
   the top-level nominal model.step. This is not a cad-verify package.
+  Each successful case must have the expected checks, matching input and
+  STEP digests, effective source operations and consistent probe counts.
+  A separate worker rebuilds nominal geometry and must reproduce the normalized
+  STEP bytes and report. `evidence.json` records per-setting digests and
+  `result.json` binds that evidence. This detects mismatches; it is neither
+  a signature nor independent CAD-kernel certification. Keep the manifest private.
 
 `build`, `edit`, `inspect` and `restore` take optional `values` (complete assignment,
 defaults to nominal), `regions` (up to 16 self-chosen gauges) and `faces`
@@ -42,7 +48,7 @@ the source feature responsible for expanded operation `i`. Invalid actions
 cost a turn and preserve the previous program. A valid build or edit that
 fails geometry checks is still editable and restorable.
 
-Standalone probe input uses `program`, `bounds`, optional `values`, `faces`, `sections` and `regions`
+Standalone probe input uses `program`, `bounds`, optional `values`, `faces`, `sections`, `regions` and the inspection options below
 as above, without `tool`. Read the JSON status, not just the process exit code.
 
 Each session costs 2–24 calls maximum (120 seconds per adapter, 30 per CAD
@@ -100,6 +106,41 @@ surface centroid and OCC bounding boxes (not precise support limits). Use
 no stable topology IDs or construction references are implied. Source formulas
 survive in submission.json; each case records literal expanded worker inputs.
 The older catalog and fixed-brief authoring dialects are unchanged.
+
+## Wall and bore inspection
+
+`build`, `edit`, `inspect`, `restore`, `cad-probe` and the task's `private`
+object accept `minimum_web_mm` and `through_bores`. An agent's preview cannot
+set the private contract. Use a number ≥0.5 to tighten the [sampled wall
+screen](quality.md); the default is 0.5 mm. Neither option is carried to a
+later action implicitly. `repair` and `fit` still use region objectives and
+the default screen. Reinspect with the desired options after a repair.
+
+For a straight 4 mm through hole in a 30 × 20 × 6 mm plate:
+
+```json
+{"bounds":[0,0,0,30,20,6],"minimum_web_mm":1,
+ "program":[{"id":"plate","op":"add","shape":["box",0,0,0,30,20,6]},
+            {"id":"cut","op":"cut","shape":["z",15,10,-1,8,2]}],
+ "through_bores":[{"id":"pin","shape":["z",15,10,0,6,2],
+                   "center_tolerance_mm":0.02,"diameter_tolerance_mm":0.01}],
+ "faces":{"kind":"Cylinder"}}
+```
+
+Supply the actual envelope-to-envelope span and **radius**, not the overlong
+cutter. Position tolerance is maximum radial center displacement at either
+rim; size tolerance is absolute **diameter** deviation. An additional 1e-6 mm
+numerical guard is applied. This is a fixed-coordinate CAD comparison, not a
+GD&T or shop inspection certificate. Use `repeat` and formulas in `shape`
+as for regions (16 expanded preview bores or 64 private). List all openings
+on both envelope planes for each specified axis. The checker requires one
+planar support at each end, two full circular rims and a continuous inward
+cylindrical wall. It rejects extra openings, ambiguous matches, reused walls,
+blind, interrupted or stepped holes. Split supports may be unverified. This
+contract is inappropriate for counterbores, countersinks or cross-drilling.
+Use regions and topology to protect other features and exclude hidden cavities.
+Face inspection reports cylinder `diameter_mm`, `inward`, `axis` and an
+`axis_point_mm` on the infinite axis (not necessarily a rim center).
 
 ## STEP sections
 
