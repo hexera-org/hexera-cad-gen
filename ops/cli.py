@@ -1,4 +1,4 @@
-"""Generate, inspect and replay parametric CAD. Only cad-openai uses the network."""
+"""Generate, inspect and benchmark CAD. Paid inference requires explicit opt-in."""
 
 import argparse
 import json
@@ -17,6 +17,25 @@ def main(argv=None):
     parser = argparse.ArgumentParser(prog="data-gen", description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("test", help="run CAD regression tests")
+    bench = commands.add_parser(
+        "cad-benchmark", help="freeze or run a blind external evaluation"
+    )
+    stages = bench.add_subparsers(dest="operation", required=True)
+    freeze = stages.add_parser(
+        "freeze", help="validate and pin a private suite and author"
+    )
+    freeze.add_argument("manifest", type=Path)
+    freeze.add_argument("directory", type=Path)
+    freeze.add_argument(
+        "--adapter",
+        type=Path,
+        help="standalone offline Python author (zero-cent plans only)",
+    )
+    run = stages.add_parser("run", help="consume a frozen plan once")
+    run.add_argument("directory", type=Path)
+    run.add_argument("--freeze-id", required=True)
+    run.add_argument("--approve-cents", type=int, default=0)
+    run.add_argument("--send-public-design", action="store_true")
     probe = commands.add_parser(
         "cad-probe",
         help="measure a free-form CAD program and optional agent-selected gauges",
@@ -111,6 +130,20 @@ def main(argv=None):
             from data_gen.cad.session import dispatch
 
             result = dispatch(args, caller)
+        elif args.command == "cad-benchmark":
+            from data_gen.cad import benchmark, holdout
+
+            root = caller / args.directory
+            if args.operation == "freeze":
+                result = holdout.freeze(
+                    caller / args.manifest,
+                    root,
+                    caller / args.adapter if args.adapter else None,
+                )
+            else:
+                result = benchmark.run(
+                    root, args.freeze_id, args.approve_cents, args.send_public_design
+                )
         elif args.command == "cad-corpus":
             from data_gen.cad import corpus as index
 
@@ -158,6 +191,8 @@ def main(argv=None):
         print(f"data-gen: CAD operation failed ({type(exc).__name__})", file=sys.stderr)
         return 1
     print(json.dumps(result, sort_keys=True))
+    if args.command == "cad-benchmark" and args.operation == "run":
+        return int(result["status"] != "complete")
     if args.command == "cad-diff":
         return int(result["status"] != "pass")
     return int(

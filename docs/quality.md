@@ -46,7 +46,12 @@ Any disagreement, unrelated failure or missing wall evidence exits nonzero.
 Change the seed to vary angles, lengths, offsets, thicknesses and radii.
 These synthetic cases measure regression coverage, not field error rates.
 
-## Proposed release evaluation — not run
+## Release evaluation — no autonomous results yet
+
+The [blind evaluation harness](benchmark.md) implements the single-suite
+freeze, independent starts, hidden checks, controls and measurement steps.
+External authorship, split adjudication, prior-exposure audits, comparisons
+against other suites, and independent CAD review remain operator obligations.
 
 1. Freeze independent engineering requirements before generation. Group all
    variants, mirrors, related templates and derived assemblies by lineage.
@@ -68,6 +73,10 @@ These synthetic cases measure regression coverage, not field error rates.
    Compare against the entire corpus for near duplicates before counting a
    distinct design. Quarantine missing evidence rather than assigning a pass.
 
-Research context: BenchCAD (arXiv:2605.10865), Text-to-CAD Evaluation with
-CADTests (arXiv:2605.07807), and CADBench (arXiv:2605.10873). No benchmark
+Research context: BenchCAD (arXiv:2605.10865v2) distinguishes transfer to new
+part families from in-distribution performance. Text-to-CAD Evaluation with
+CADTests (arXiv:2605.07807v2) explores executable checks both for evaluation
+and for guiding generation; here only the author's own probes guide repair.
+CADBench (arXiv:2605.10873v2) studies reconstruction across input modalities
+and metrics, a different task from reference-free synthesis. No benchmark
 data or reported model scores are imported here.

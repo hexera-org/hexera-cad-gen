@@ -153,6 +153,18 @@ def propose(book, request, *, send_sections=False, stage="author"):
     return action
 
 
+def limits(turns, cents):
+    # Integer micro-USD per token rounded up; no discount for cached input.
+    return {
+        "calls": turns,
+        "tokens": turns * (CONTEXT + MAXIMUM),
+        "micro_usd": cents * 10000,
+        "input_rate": 1,
+        "output_rate": 5,
+        "max_output": MAXIMUM,
+    }
+
+
 def pilot(
     task,
     root,
@@ -189,17 +201,8 @@ def pilot(
         validate_goal(task, turns)
     else:
         validate(task)
-    # Integer micro-USD per token rounded up; no discount for cached input.
-    limits = {
-        "calls": turns,
-        "tokens": turns * (CONTEXT + MAXIMUM),
-        "micro_usd": cents * 10000,
-        "input_rate": 1,
-        "output_rate": 5,
-        "max_output": MAXIMUM,
-    }
     plan = {
-        "limits": limits,
+        "limits": limits(turns, cents),
         "model": MODEL,
         "task": key(task),
         "send_sections": send_sections,

@@ -19,9 +19,10 @@ build the part and can inspect and repair its own STEP output.
   --turns 10 --author local-v1 --command /usr/bin/python3 /opt/agent/adapter.py
 ```
 
-Supply your own trusted offline adapter. **Offline by default.** Only
-`cad-openai` enables paid network calls; see [consent and limits](docs/session.md#paid-pilot).
-Both commands support [goal-only generation](docs/session.md#from-a-goal-to-a-design)
+Supply your own trusted offline adapter. **Offline by default.** `cad-openai`
+and explicitly authorized live benchmark runs can use paid inference;
+see [consent and limits](docs/session.md#paid-pilot).
+`cad-session` and `cad-openai` support [goal-only generation](docs/session.md#from-a-goal-to-a-design)
 or an externally specified task. For a generalization benchmark, use unseen
 operator-written tasks and independent checks, not model-generated tasks.
 
@@ -32,6 +33,15 @@ Compare the results in `competition.json`. See [competing starts](docs/session.m
 and [quality limitations](docs/quality.md). The CLI has no component library,
 family selector, or reference program fallback. The probe examples below
 are tool demonstrations; they are never injected into a session.
+
+## Evaluate generalization
+
+Use [cad-benchmark](docs/benchmark.md) to freeze external requirements,
+hidden parameter edits, independent calibration controls and call limits.
+Each held-out attempt starts empty. Private scoring starts only after the
+entire authoring phase closes. The report counts failed and unstarted slots,
+separates first drafts from submissions, and screens verified designs for
+duplicates. No benchmark tasks or reference designs are bundled.
 
 ## Screen across runs
 

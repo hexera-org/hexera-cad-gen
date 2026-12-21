@@ -431,7 +431,16 @@ def _confirmed(case, row, root):
 
 
 def evaluate(
-    program, grid, spec, root, *, public=None, revision_id=None, origin_id=None
+    program,
+    grid,
+    spec,
+    root,
+    *,
+    public=None,
+    revision_id=None,
+    origin_id=None,
+    challenge_edits=False,
+    progress=None,
 ):
     seen = set()
     manifest = []
@@ -469,6 +478,8 @@ def evaluate(
             return {"status": "unverified", "checked": i + 1}
         if not i:
             nominal, first = step, case
+            if progress is not None:
+                progress["nominal"] = True
         settings.append(setting(values, row["facts"]))
         manifest.append(
             {
@@ -482,7 +493,7 @@ def evaluate(
             return {"status": "indistinguishable_edits", "checked": i + 1}
         seen.add(signature)
     extra = {}
-    if origin_id is not None:
+    if origin_id is not None or challenge_edits:
         from .invention import challenge
 
         try:
@@ -502,7 +513,11 @@ def evaluate(
             }
         if not all(t["detected"] for t in trials):
             return {"status": "insensitive_gauges", "checked": len(grid)}
-        extra = {"origin_id": origin_id, "parameter_challenges_id": key(trials)}
+        extra["parameter_challenges_id"] = key(trials)
+        if origin_id is not None:
+            extra["origin_id"] = origin_id
+    if progress is not None:
+        progress["grid"] = True
     comparisons = []
     if "edit_scopes" in spec:
         try:
@@ -514,6 +529,8 @@ def evaluate(
             return {"status": "unverified", "checked": len(grid)}
         if any(r["status"] != "pass" for r in comparisons):
             return {"status": "rejected", "checked": len(grid)}
+        if progress is not None:
+            progress["interfaces"] = True
     replay = {**first, "id": "nominal-replay"}
     row = attempt(replay, root, 30)
     try:
@@ -569,21 +586,42 @@ def evaluate(
 def run(task, root, propose, identity, turns=10, *, origin=None, candidate=None):
     task = deepcopy(task)
     grid, spec = validate(task)
+    record, program = draft(
+        task["public"],
+        root,
+        propose,
+        identity,
+        turns,
+        task=task,
+        origin=origin,
+        candidate=candidate,
+    )
+    if program is None:
+        return record
+    return adjudicate(task, root, record, program, grid, spec)
+
+
+def draft(
+    public, root, propose, identity, turns, *, task=None, origin=None, candidate=None
+):
+    """Public authoring only. Blind runs supply no task until all drafts close."""
+    validate_public(public)
     if not 2 <= turns <= 24 or not identity.strip():
         raise ValueError("invalid session")
     root.mkdir(mode=0o700)
-    write(root / "task.json", task)
     record = {
         "language": VERSION,
         "initial_program_empty": True,
         "novelty_established": False,
-        "evaluation_id": key(task),
         "declared_author": identity,
         "budget": turns,
         "turns": 0,
         "status": "incomplete",
         "qualified_parent": False,
     }
+    if task is not None:
+        write(root / "task.json", task)
+        record["evaluation_id"] = key(task)
     if origin is not None:
         if origin["task_id"] != key(task):
             raise ValueError("changed generated task")
@@ -606,7 +644,6 @@ def run(task, root, propose, identity, turns=10, *, origin=None, candidate=None)
         return record
 
     save()
-    public = task["public"]
     program = []
     feedback = {}
     revisions = {}
@@ -684,7 +721,7 @@ def run(task, root, propose, identity, turns=10, *, origin=None, candidate=None)
                 **exc.details,
             }
         except (OSError, subprocess.SubprocessError) as exc:
-            return save(status="adapter_error", error=type(exc).__name__)
+            return save(status="adapter_error", error=type(exc).__name__), None
         except (
             ValueError,
             KeyError,
@@ -717,9 +754,20 @@ def run(task, root, propose, identity, turns=10, *, origin=None, candidate=None)
             }
         )
     else:
-        return save(status="exhausted")
+        return save(status="exhausted"), None
+    return save(status="submitted", program_id=key(program)), program
+
+
+def adjudicate(
+    task, root, record, program, grid, spec, *, progress=None, challenge_edits=False
+):
+    if record["status"] != "submitted" or key(program) != record["program_id"]:
+        raise ValueError("changed submission")
+    if "evaluation_id" not in record:
+        write(root / "task.json", task)
+        record["evaluation_id"] = key(task)
+    public = task["public"]
     write(root / "submission.json", {"language": VERSION, "program": program, **public})
-    save(program_id=key(program))
     try:
         result = evaluate(
             program,
@@ -729,10 +777,14 @@ def run(task, root, propose, identity, turns=10, *, origin=None, candidate=None)
             public=public,
             revision_id=key(loads((root / "revisions.json").read_bytes())),
             origin_id=record.get("origin_id"),
+            challenge_edits=challenge_edits,
+            progress=progress,
         )
     except (ValueError, TypeError, OverflowError):
-        return save(status="invalid_submission")
-    return save(**result)
+        result = {"status": "invalid_submission"}
+    record.update(result)
+    write(root / "result.json", record)
+    return record
 
 
 def starts(task, root, propose, identity, turns, *, candidates=1, origin=None):

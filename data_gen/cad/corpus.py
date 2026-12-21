@@ -134,6 +134,15 @@ def _verify(folder):
         ):
             raise ValueError("incomplete challenge axes")
         grid = [{name: values[name] for name in names} for values in grid]
+    # External blind evaluations use the expanded, canonical grid and the
+    # same gauge sensitivity test, without claiming a model-generated origin.
+    challenged = "parameter_challenges_id" in evidence and "origin_id" not in result
+    if challenged and (
+        grid != expected
+        or key(_json(folder, "parameter-challenges.json"))
+        != evidence["parameter_challenges_id"]
+    ):
+        raise ValueError("changed external challenge evidence")
     if (
         evidence["edit_checks_id"] is not None
         and key(_json(folder, "edit-checks.json")) != evidence["edit_checks_id"]
@@ -163,6 +172,7 @@ def _verify(folder):
             public=public,
             revision_id=evidence["revision_id"],
             origin_id=result.get("origin_id"),
+            challenge_edits=challenged,
         )
         if replay["status"] != "passed_checks" or any(
             result[k] != v for k, v in replay.items()

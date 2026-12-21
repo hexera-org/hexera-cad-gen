@@ -23,6 +23,8 @@ git clone --quiet --depth 1 --single-branch --branch main "$remote" "$work/repo"
     test -x ./data-gen && test -x ./ops/ci.sh && test -f ./data_gen/__init__.py || exit 1
     ./ops/ci.sh
     ./data-gen cad-session --help >/dev/null
+    ./data-gen cad-benchmark freeze --help >/dev/null
+    ./data-gen cad-benchmark run --help >/dev/null
     test -z "$(git status --porcelain)"
 )
 check_remote
