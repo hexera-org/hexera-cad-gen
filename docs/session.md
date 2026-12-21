@@ -32,12 +32,19 @@ program and feedback including calls_remaining. Emit one JSON object on stdout:
 * `submit` alone freezes the current design and ends the adapter loop. No
   private verdict returns to the agent. A fresh worker checks each assignment
   until failure, including distinct measurement signatures. Only a pass writes
-  the top-level nominal model.step. This is not a cad-verify package.
+  the top-level nominal `model.step` and `model.step.json`. These contain
+  the public brief, accepted program, parameter axes, measured edit outcomes
+  and [STEP-local graph](history.md). Review for disclosure before sharing.
+  This is not a cad-verify package.
   Each successful case must have the expected checks, matching input and
   STEP digests, effective source operations and consistent probe counts.
   A separate worker rebuilds nominal geometry and must reproduce the normalized
   STEP bytes and report. `evidence.json` records per-setting digests and
-  `result.json` binds that evidence. This detects mismatches; it is neither
+  `result.json` binds that evidence. Grid hashes cover unannotated worker
+  outputs. `released_step_sha256` covers the annotated deliverable. A separate
+  private `revisions.json` records program snapshots, parent turns, promoted
+  edits and restores. `revision_id` binds it to the evidence. This detects
+  mismatches; it is neither
   a signature nor independent CAD-kernel certification. Keep the manifest private.
 
 `build`, `edit`, `inspect` and `restore` take optional `values` (complete assignment,

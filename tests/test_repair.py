@@ -70,6 +70,17 @@ class RepairTests(unittest.TestCase):
         self.assertEqual(repaired["screen"]["scored"], 224)
         self.assertEqual(repaired["status"], "pass")
         self.assertEqual(repaired["selected"], 1)
+        revision = loads((root / "revisions.json").read_bytes())["events"][-1]
+        self.assertEqual(
+            (revision["action"], revision["selected"], revision["parent_turn"]),
+            ("fit", 1, 1),
+        )
+        self.assertEqual(
+            revision["program"],
+            loads((root / "model.step.json").read_bytes())["history"]["source"][
+                "program"
+            ],
+        )
         self.assertEqual(repaired["trials"][1]["score"], [0, 0, 0])
         self.assertEqual(result["status"], "passed_checks")
         self.assertEqual(result["checked"], 2)

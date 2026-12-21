@@ -17,6 +17,27 @@ This section comes from a plane cut through the exported STEP solid, not the
 feature sketch. Change the bearing seat diameter, depth or bolt circle and
 rebuild to inspect how the shoulder, register and mounting pattern move.
 
+## Recover and edit a STEP export
+
+Every newly released STEP carries its accepted construction history and a
+measured face/edge graph, including individual assembly components. A matching
+`.step.json` companion is written alongside it. With the offline environment
+below, try copying **just the STEP** to a new location:
+
+```sh
+mkdir -p artifacts
+./data-gen cad-build bushing artifacts/original
+cp artifacts/original/model.step artifacts/copied.step
+./data-gen cad-history artifacts/copied.step --replay > artifacts/history.json
+./data-gen cad-history artifacts/copied.step --probe --parameters '{"bore":18,"length":32}' > artifacts/edit.json
+./data-gen cad-probe artifacts/edit.json
+```
+
+The attachment is a data-gen extension, not a vendor-native feature tree.
+Keep the companion: other tools can strip STEP comments. The accepted program
+and public design intent travel with the file; review them before sharing.
+See [history format and replay limits](docs/history.md).
+
 ## Reference-free agent sessions
 
 `cad-session` accepts an external task, not a catalog key. An operator-supplied

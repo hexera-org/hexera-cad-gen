@@ -9,7 +9,7 @@ from tempfile import TemporaryDirectory
 from ..isolation import ENV, kernel
 from ..recheck import stable_step
 from ..strict import key, loads
-from . import VERSION
+from . import VERSION, history
 from .catalog import CATALOG, defaults, design
 
 
@@ -68,11 +68,15 @@ def build(family, parameters):
 
 
 def seal(files, version, job, construction):
+    design_id = key([version, job])
+    histories, report = history.package_histories(files, design_id, construction)
+    files["verification.json"] = encode(report)
     if any(len(data) > 4_000_000 for data in files.values()):
         raise ValueError("package member exceeds replay limit")
     manifest = {
         "schema": version,
-        "design_id": key([version, job]),
+        "design_id": design_id,
+        "histories": histories,
         "family": job["family"],
         "construction": construction,
         "qualification": "sampled_cad_checks_only",
@@ -164,6 +168,22 @@ def register(commands):
 
     from .exchange import ALL_BRIEFS
 
+    read = commands.add_parser(
+        "cad-history", help="recover the history embedded in a data-gen STEP"
+    )
+    read.add_argument("step", type=Path)
+    read.add_argument(
+        "--replay",
+        action="store_true",
+        help="also rebuild and compare geometry and history in isolation",
+    )
+    read.add_argument(
+        "--probe",
+        action="store_true",
+        help="emit editable cad-probe input instead of the full record",
+    )
+    read.add_argument("--parameters", help="JSON overrides for --probe")
+
     author = commands.add_parser(
         "cad-author", help="run an isolated offline full-program adapter"
     )
@@ -220,6 +240,18 @@ def register(commands):
 
 
 def dispatch(args, caller):
+    if args.command == "cad-history":
+        result = history.recover(caller / args.step, replay=args.replay)
+        if args.probe:
+            from .construction import probe
+
+            return probe(
+                result["history"],
+                loads(args.parameters) if args.parameters is not None else {},
+            )
+        if args.parameters is not None:
+            raise ValueError("parameter edits require --probe")
+        return result
     if args.command == "cad-inventory":
         from .exchange import inventory
 

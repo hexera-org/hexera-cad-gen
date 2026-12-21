@@ -1,7 +1,8 @@
 # CAD handoff protocols
 
 Read `manifest.json` first. All formats include `design.json`, `metadata.json`,
-`verification.json` and a manifest binding the other files by SHA-256.
+`verification.json`, a [history companion](history.md) per STEP, and a
+manifest binding the other files by SHA-256.
 Use `cad-verify DIRECTORY` to reconstruct one package, not a collection root.
 Identity hashes are not signatures. Only the catalog format uses the linked
 catalog metadata schema and four-view preview below.
@@ -123,8 +124,8 @@ inertia, not a mass tensor for the proposed material.
 - `manifest.json` is written last. It identifies the version, family, design
   input identity and SHA-256 of every other file. Identity is not a signature.
   `cad-verify` rebuilds from the family and parameters rather than trusting
-  hashes, labels or imported third-party files. The housing requires a seventh
-  file, `section.svg`, alongside the six standard catalog files. Byte replay
+  hashes, labels or imported third-party files. The housing requires an extra
+  file, `section.svg`, alongside the seven standard catalog files. Byte replay
   assumes the same CAD runtime and platform.
   STEP FILE_NAME uses a fixed 2000 epoch for reproducibility, not provenance.
 - `design.json` carries family requirements, editable values, resolved feature

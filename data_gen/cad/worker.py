@@ -198,6 +198,7 @@ def run(family, parameters):
                 {
                     "edit": {name: value},
                     "volume_mm3": row["step"]["volume_mm3"],
+                    "step": row["step"],
                     "interfaces": row["interfaces"],
                     "rules": row["rules"],
                 }

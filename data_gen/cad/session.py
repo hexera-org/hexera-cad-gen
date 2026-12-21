@@ -18,6 +18,7 @@ from ..recheck import stable_step
 from ..run import attempt, write
 from ..strict import key, loads
 from . import bores, walls
+from .history import session_history, setting
 from .language import VERSION, FeatureError, gauges, lower
 from .repair import fit, patch, search
 from .slices import PLANES, sheet
@@ -317,9 +318,10 @@ def _confirmed(case, row, root):
     return step
 
 
-def evaluate(program, grid, spec, root):
+def evaluate(program, grid, spec, root, *, public=None, revision_id=None):
     seen = set()
     manifest = []
+    settings = []
     for i, values in enumerate(grid):
         case = {
             "id": f"check-{i}",
@@ -342,6 +344,7 @@ def evaluate(program, grid, spec, root):
             return {"status": "unverified", "checked": i + 1}
         if not i:
             nominal, first = step, case
+        settings.append(setting(values, row["facts"]))
         manifest.append(
             {
                 "values": values,
@@ -364,20 +367,39 @@ def evaluate(program, grid, spec, root):
             raise ValueError("non-reproducible nominal")
     except (ValueError, TypeError, KeyError, IndexError, ArithmeticError, OSError):
         return {"status": "unverified", "checked": len(grid), "nominal_replayed": False}
+    if public is None:
+        public = {
+            "brief": None,
+            "bounds": spec["bounds"],
+            "parameters": {
+                k: list(dict.fromkeys(row[k] for row in grid)) for k in grid[0]
+            },
+        }
+    try:
+        released, companion = session_history(nominal, program, settings, row, public)
+    except (ValueError, OSError, subprocess.SubprocessError):
+        return {"status": "unverified", "checked": len(grid), "history_verified": False}
     evidence = {
         "schema": "data-gen/session-evidence/1",
+        "revision_id": revision_id,
+        "released_step_sha256": sha256(released).hexdigest(),
+        "sidecar_sha256": sha256(companion).hexdigest(),
         "program_id": key(program),
         "grid": manifest,
         "nominal_replayed": True,
         "manufacturing_qualified": False,
     }
     write(root / "evidence.json", evidence)
+    with (root / "model.step.json").open("xb") as stream:
+        stream.write(companion)
     with (root / "model.step").open("xb") as stream:
-        stream.write(nominal)
+        stream.write(released)
     return {
         "status": "passed_checks",
         "checked": len(grid),
-        "step_sha256": sha256(nominal).hexdigest(),
+        "step_sha256": evidence["released_step_sha256"],
+        "history_verified": True,
+        "design_id": loads(companion)["history"]["design_id"],
         "evidence_id": key(evidence),
         "nominal_replayed": True,
         "manufacturing_qualified": False,
@@ -411,6 +433,8 @@ def run(task, root, propose, identity, turns=10):
     program = []
     feedback = {}
     revisions = {}
+    timeline = []
+    active = None
     history = []
     for turn in range(1, turns + 1):
         folder = root / f"turn-{turn}"
@@ -437,18 +461,44 @@ def run(task, root, propose, identity, turns=10):
             if action == {"tool": "submit"} and program:
                 break
             base = program
+            restored = None
             if isinstance(action, dict) and action.get("tool") == "restore":
                 fields(action, ["tool", "turn"], _QUERIES)
                 if type(action["turn"]) is not int:
                     raise ValueError("invalid revision")
                 base = revisions[action["turn"]]
+                restored = action["turn"]
                 action = {k: v for k, v in action.items() if k != "turn"}
                 action["tool"] = "inspect"
             program, feedback = act(action, base, public, folder)
+            if restored is not None:
+                timeline.append(
+                    {
+                        "turn": turn,
+                        "action": "restore",
+                        "from_turn": active,
+                        "target_turn": restored,
+                        "program_id": key(program),
+                    }
+                )
+                active = restored
             if action["tool"] in ("build", "edit") or (
                 action["tool"] in ("repair", "fit") and feedback["selected"]
             ):
                 revisions[turn] = program
+                timeline.append(
+                    {
+                        "turn": turn,
+                        "action": action["tool"],
+                        "parent_turn": active,
+                        "program_id": key(program),
+                        "program": program,
+                        "selected": feedback.get("selected"),
+                        "values": feedback.get("values", {}),
+                        "preview_status": feedback["status"],
+                    }
+                )
+                active = turn
         except FeatureError as exc:
             feedback = {
                 "invalid_action": True,
@@ -467,6 +517,14 @@ def run(task, root, propose, identity, turns=10):
         ):
             feedback = {"invalid_action": True}
         write(folder / "observation.json", feedback)
+        write(
+            root / "revisions.json",
+            {
+                "schema": "data-gen/revisions/1",
+                "active_turn": active,
+                "events": timeline,
+            },
+        )
         history.append(
             {
                 "turn": turn,
@@ -485,7 +543,14 @@ def run(task, root, propose, identity, turns=10):
     write(root / "submission.json", {"language": VERSION, "program": program, **public})
     save(program_id=key(program))
     try:
-        result = evaluate(program, grid, spec, root)
+        result = evaluate(
+            program,
+            grid,
+            spec,
+            root,
+            public=public,
+            revision_id=key(loads((root / "revisions.json").read_bytes())),
+        )
     except (ValueError, TypeError, OverflowError):
         return save(status="invalid_submission")
     return save(**result)

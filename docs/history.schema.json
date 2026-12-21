@@ -1,0 +1,56 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "data-gen/history/1 STEP companion",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["step_sha256", "history_sha256", "history"],
+  "properties": {
+    "step_sha256": {"$ref": "#/$defs/digest"},
+    "history_sha256": {"$ref": "#/$defs/digest"},
+    "history": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schema", "design_id", "geometry_step_sha256", "family", "role", "source", "intent", "measured_step", "operations", "construction_graph", "tested_settings", "edit_effects", "brep", "units", "handedness", "qualification", "runtime"],
+      "properties": {
+        "schema": {"const": "data-gen/history/1"},
+        "design_id": {"$ref": "#/$defs/digest"},
+        "geometry_step_sha256": {"$ref": "#/$defs/digest"},
+        "family": {"type": "string", "minLength": 1},
+        "role": {"enum": ["model", "shaft", "housing", "cover", "bearing"]},
+        "handedness": {"const": "right"},
+        "units": {"const": {"length":"mm", "angle":"degree", "area":"mm2", "volume":"mm3", "geometric_inertia":"mm5"}},
+        "runtime": {"type":"object", "required":["kernel", "gmsh"]},
+        "source": {
+          "type":"object", "required":["recipe", "construction", "values", "program"],
+          "properties": {
+            "recipe": {"enum":["data-gen/cad/1", "data-gen/features/2", "data-gen/carrier/1", "data-gen/program/1"]},
+            "construction": {"enum":["catalog_recipe", "session", "coordinated_carrier", "bounded_feature_program"]},
+            "values": {"$ref":"#/$defs/values"},
+            "program": {"type":"array", "minItems":1, "maxItems":64, "items":{"type":"object", "required":["id","op","shape"]}}
+          }
+        },
+        "intent": {"type":"object", "required":["authored","unknown"]},
+        "measured_step": {"$ref":"cad-metadata.schema.json#/properties/measured_step"},
+        "operations": {"type":"array", "minItems":1, "maxItems":64, "items":{"type":"object", "required":["id","op","shape","delta_mm3","volume_mm3","effective","solids"]}},
+        "construction_graph": {"type":"array", "minItems":1, "maxItems":64, "items":{"type":"object", "required":["feature","input_body_after","parameters","operations"],"properties":{"operations":{"$ref":"#/$defs/indices"}}}},
+        "tested_settings": {"type":"array", "minItems":1, "maxItems":64, "items":{"type":"object", "required":["values","volume_mm3","area_mm2","bounds","faces","boundary_euler"],"properties":{"values":{"$ref":"#/$defs/values"}}}},
+        "edit_effects": {"type":"array", "items":{"type":"object", "required":["setting_index","parameter","delta"]}},
+        "brep": {
+          "type":"object", "required":["vertices_mm","edges","faces","surface_counts","curve_counts","faces_with_support"],
+          "properties": {
+            "vertices_mm": {"type":"array", "items":{"$ref":"#/$defs/xyz"}},
+            "faces": {"type":"array", "items":{"type":"object", "required":["surface","area_mm2","centroid_mm","loops","occ_bounds_mm","sampled_support"],"properties":{"loops":{"type":"array","items":{"$ref":"#/$defs/indices"}},"centroid_mm":{"$ref":"#/$defs/xyz"}}}},
+            "edges": {"type":"array", "items":{"type":"object", "required":["curve","length_mm","vertices","face_uses"],"properties":{"face_uses":{"$ref":"#/$defs/indices","minItems":2,"maxItems":2},"vertices":{"$ref":"#/$defs/indices"}}}}
+          }
+        },
+        "qualification": {"const":{"scope":"sampled_cad_checks_only", "manufacturing_qualified":false, "novelty_established":false}}
+      }
+    }
+  },
+  "$defs": {
+    "digest": {"type":"string", "pattern":"^[0-9a-f]{64}$"},
+    "xyz": {"type":"array","minItems":3,"maxItems":3,"items":{"type":"number"}},
+    "indices": {"type":"array","items":{"type":"integer","minimum":0}},
+    "values": {"type":"object","additionalProperties":{"type":"number"}}
+  }
+}
