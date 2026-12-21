@@ -258,6 +258,16 @@ def dispatch(args, caller):
                 data.get("regions", []),
                 Path(tmp),
             )
+    if args.command == "cad-openai":
+        from ..live import pilot
+
+        return pilot(
+            data,
+            caller / args.directory,
+            args.turns,
+            args.approve_cents,
+            args.send_public_design,
+        )
     argv = args.adapter_argv
     if not argv or any(
         Path(a).is_absolute() and Path(a).is_file() and path.samefile(a) for a in argv

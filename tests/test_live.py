@@ -1,0 +1,98 @@
+import json
+import unittest
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest.mock import patch
+
+from data_gen import ledger, live
+from data_gen.strict import loads
+
+from .test_session import HOLE, STOCK, TASK
+
+
+class LiveTests(unittest.TestCase):
+    def setUp(self):
+        tmp = TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name) / "run"
+        self.http = self.enterContext(patch.object(live, "HTTPSConnection"))
+        self.enterContext(
+            patch.object(live, "credential", return_value="test-credential")
+        )
+
+    def test_real_kernel_mock_transport(self):
+        conn = self.http.return_value
+        reply = conn.getresponse.return_value
+        reply.status = 200
+
+        def read(_):
+            method, path, wire, headers = conn.request.call_args.args
+            self.assertEqual((method, path), ("POST", "/v1/responses"))
+            self.assertEqual(headers["Authorization"], "Bearer test-credential")
+            body = loads(wire)
+            self.assertFalse(body["store"] or body["tools"])
+            self.assertNotIn(b"secret_witness", wire)
+            self.assertNotIn(b"test-credential", wire)
+            self.assertEqual(
+                ledger.restore(self.root / "ledger.json")["calls"][-1]["state"],
+                "reserved",
+            )
+            action = (
+                {"tool": "submit"}
+                if loads(body["input"])["previous"]
+                else {"tool": "build", "program": [STOCK, HOLE]}
+            )
+            return json.dumps(
+                {
+                    "object": "response",
+                    "id": f"resp_{conn.request.call_count}",
+                    "status": "completed",
+                    "model": live.MODEL,
+                    "metadata": body["metadata"],
+                    "service_tier": "default",
+                    "tools": [],
+                    "usage": {
+                        "input_tokens": 1500,
+                        "output_tokens": 200,
+                        "total_tokens": 1700,
+                        "input_tokens_details": {"cached_tokens": 0},
+                        "output_tokens_details": {"reasoning_tokens": 20},
+                    },
+                    "output": [
+                        {
+                            "type": "message",
+                            "role": "assistant",
+                            "status": "completed",
+                            "content": [
+                                {"type": "output_text", "text": json.dumps(action)}
+                            ],
+                        }
+                    ],
+                }
+            ).encode()
+
+        reply.read.side_effect = read
+        result = live.pilot(TASK, self.root, 4, 50, True)
+        self.assertEqual(result["status"], "passed_checks")
+        self.assertEqual(
+            result["conservative_usage"],
+            {"calls": 2, "tokens": 3400, "micro_usd": 5000, "unknown": 0},
+        )
+        self.assertNotIn("test-credential", (self.root / "ledger.json").read_text())
+
+    def test_no_consent_or_budget(self):
+        with self.assertRaises(ValueError):
+            live.pilot(TASK, self.root, 4, 50, False)
+        result = live.pilot(TASK, self.root, 4, 1, True)
+        self.assertEqual(result["conservative_usage"]["calls"], 0)
+        self.http.assert_not_called()
+
+    def test_uncertain_debit_stops(self):
+        conn = self.http.return_value
+        conn.getresponse.side_effect = TimeoutError()
+        result = live.pilot(TASK, self.root, 6, 50, True)
+        self.assertEqual(result["status"], "adapter_error")
+        self.assertEqual(result["conservative_usage"]["unknown"], 1)
+        conn.request.assert_called_once()
+        with self.assertRaises(FileExistsError):
+            live.pilot(TASK, self.root, 6, 50, True)

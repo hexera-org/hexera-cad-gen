@@ -5,7 +5,8 @@ off design intent and measured facts. This repository does not configure
 analyses, generate meshes or run solvers. Physical performance and manufacturing
 qualification are outside the scope of a CAD pass.
 
-**Current status: offline reference and verification tooling.** The example
+**Offline by default.** Only `cad-openai` enables a paid network session; see
+[consent, limits and data transfer](docs/session.md#paid-pilot). The example
 adapter is scripted. A replay pass is not a claim of AI authorship, novelty,
 generalization or manufacturability. Run `./data-gen cad-inventory` for the
 recipe breakdown. See [quality evidence and limitations](docs/quality.md).
@@ -86,7 +87,7 @@ the reference program. It returns `{"program":[...]}`. The checked language in
 parameter references, profile extrusions and revolutions. No model code runs.
 Only the successfully rebuilt package belongs in a dataset; keep `attempts/`
 private. To check one proposal without an adapter, use `cad-program` with
-`--proposal FILE`. No live API connection, training or uploads are enabled.
+`--proposal FILE`. These offline commands do not call the API.
 
 See [exchange contracts](docs/cad.md). The original `forge` name remains a
 compatibility symlink; use `data_gen` for imports. Original numerical research

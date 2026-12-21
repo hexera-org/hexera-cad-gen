@@ -214,7 +214,7 @@ def usage(response, *, identity, model, incoming, maximum):
     raise Halt("unconfirmed Responses usage")
 
 
-def answer(response, role):
+def message_json(response):
     """Release one complete assistant message; never accept a tool call or prefix."""
     try:
         if (
@@ -241,7 +241,14 @@ def answer(response, role):
         text = part["text"]
         if not isinstance(text, str) or len(text.encode()) > 65536:
             raise Halt("invalid Responses payload length")
-        value = loads(text)
+        return loads(text)
+    except (KeyError, TypeError, ValueError, RecursionError):
+        raise Halt("malformed Responses output") from None
+
+
+def answer(response, role):
+    value = message_json(response)
+    try:
         if not conforms(value, schema(role)):
             raise Halt("wrong Responses schema")
         if role != "requirements":

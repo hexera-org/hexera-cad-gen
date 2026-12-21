@@ -47,3 +47,22 @@ The adapter must not share secrets or prior evaluations across trials. The
 task digest is not authentication. Tests are only as good as the supplied
 requirements; passing is not evidence of novelty, generalization or production
 qualification. The Python callback used by tests is trusted, not a sandbox.
+
+## Paid pilot
+
+Only `cad-openai TASK NEW_DIRECTORY --turns 6 --approve-cents 50 --send-public-design`
+opts into one online design session. Keep both paths outside the repository.
+The trusted host reads OPENAI_API_KEY from the parent directory's .env, not
+from shell arguments. It sends OpenAI the public brief, dimensions, generated
+program and preview observations as text with store=false. No STEP files,
+private fixtures or final evaluation results are included. Use only approved
+nonconfidential tasks. Geometry workers remain network isolated.
+
+This is a per-invocation local token-cost guard, not an account limit. The
+fixed GPT-5.4 mini snapshot uses default tier. Recheck rates before use:
+the ledger budgets 1 and 5 micro-USD per input and output token respectively.
+Each call requires 420,480 micro-USD remaining (400k context plus 4096 output
+tokens); lower budgets cannot dispatch. Settled calls use reported usage at
+those conservative rates. No retries or resume. On an uncertain charge retain
+the ledger and reconcile manually before another run. The design subdirectory
+contains the private session. Never publish this directory or the ledger.

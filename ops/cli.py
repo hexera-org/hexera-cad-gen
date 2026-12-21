@@ -1,4 +1,4 @@
-"""Generate, inspect and replay parametric CAD offline."""
+"""Generate, inspect and replay parametric CAD. Only cad-openai uses the network."""
 
 import argparse
 import json
@@ -31,6 +31,14 @@ def main(argv=None):
     session.add_argument(
         "--command", dest="adapter_argv", nargs=argparse.REMAINDER, required=True
     )
+    live = commands.add_parser(
+        "cad-openai", help="one paid OpenAI design session (explicit opt-in)"
+    )
+    live.add_argument("task", type=Path)
+    live.add_argument("directory", type=Path)
+    live.add_argument("--turns", type=int, default=6, choices=range(2, 9))
+    live.add_argument("--approve-cents", type=int, required=True)
+    live.add_argument("--send-public-design", action="store_true", required=True)
     args = parser.parse_args(argv)
     if args.command == "test":
         return subprocess.call(
@@ -38,7 +46,7 @@ def main(argv=None):
         )
     try:
         caller = Path(os.environ.get("DATA_GEN_CALLER", Path.cwd()))
-        if args.command in ("cad-session", "cad-probe"):
+        if args.command in ("cad-session", "cad-probe", "cad-openai"):
             from data_gen.cad.session import dispatch
 
             result = dispatch(args, caller)
@@ -54,7 +62,10 @@ def main(argv=None):
         print(f"data-gen: CAD operation failed ({type(exc).__name__})", file=sys.stderr)
         return 1
     print(json.dumps(result, sort_keys=True))
-    return int(args.command == "cad-session" and result["status"] != "passed_checks")
+    return int(
+        args.command in ("cad-session", "cad-openai")
+        and result["status"] != "passed_checks"
+    )
 
 
 if __name__ == "__main__":

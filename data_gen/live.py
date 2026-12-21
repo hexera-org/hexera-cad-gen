@@ -1,0 +1,136 @@
+"""Opt-in single-run OpenAI transport. Never run in the geometry sandbox."""
+
+import json
+import re
+from http.client import HTTPSConnection
+
+from . import ledger, privacy, responses
+from .isolation import ROOT
+from .strict import key, loads
+
+MODEL = "gpt-5.4-mini-2026-03-17"
+CONTEXT = 400_000
+MAXIMUM = 4096
+
+
+def credential():
+    path = ROOT.parent / ".env"
+    if path.is_symlink() or not path.is_file() or path.stat().st_size > 65536:
+        raise ledger.Halt("invalid credential file")
+    entries = re.findall(
+        r"""(?m)^[ \t]*(?:export[ \t]+)?OPENAI_API_KEY[ \t]*=[ \t]*(.*)$""",
+        path.read_text(),
+    )
+    if len(entries) == 1:
+        match = re.fullmatch(
+            r"""(["']?)(sk-[a-zA-Z0-9_-]{16,512})\1(?:\s+#.*)?""", entries[0].strip()
+        )
+        if match:
+            return match[2]
+    raise ledger.Halt("missing or ambiguous credential")
+
+
+def post(body):
+    connection = HTTPSConnection("api.openai.com", timeout=120)
+    try:
+        connection.request(
+            "POST",
+            "/v1/responses",
+            body,
+            {
+                "Content-Type": "application/json",
+                "Authorization": "Bearer " + credential(),
+            },
+        )
+        response = connection.getresponse()
+        if response.status != 200:
+            raise ledger.Halt("provider error")
+        raw = response.read(1048577)
+        if len(raw) > 1048576:
+            raise ledger.Halt("oversized response")
+        return loads(raw)
+    finally:
+        connection.close()
+
+
+def propose(book, request):
+    privacy.check_request("author", request)
+    if set(request["spec"]) != {"bounds"}:
+        raise ledger.Halt("nonpublic spec")
+    state = book.state
+    calls = state["calls"]
+    if book.usage()["unknown"]:
+        raise ledger.Halt("unsettled call")
+    identity = key([state["run_id"], len(calls), request])
+    body = responses.request_body("author", request, MODEL, MAXIMUM, identity)
+    body["text"] = {"format": {"type": "json_object"}}
+    body["reasoning"] = {"effort": "low"}
+    body["instructions"] += (
+        " Reserve the final call for submit. Use inspect to check your own geometry before submission when budget permits."
+    )
+    wire = json.dumps(body, allow_nan=False).encode()
+    if len(wire) > 131072:
+        raise ledger.Halt("oversized request")
+    # Reserve the entire model context, not an estimate based on prompt bytes.
+    entry = ledger.reserve(calls, state["limits"], CONTEXT)
+    entry.update(request=identity, wire_digest=key(body))
+    calls.append(entry)
+    ledger.checkpoint(book.path, state)
+    reply = post(wire)
+    incoming = reply["usage"]["input_tokens"]
+    usage = responses.usage(
+        reply, identity=identity, model=MODEL, incoming=incoming, maximum=MAXIMUM
+    )
+    if incoming > CONTEXT or any(
+        c.get("provider_id") == usage["provider_id"] for c in calls
+    ):
+        raise ledger.Halt("invalid receipt")
+    limits = state["limits"]
+    entry.update(
+        **usage,
+        state="settled",
+        micro_usd=incoming * limits["input_rate"]
+        + usage["output"] * limits["output_rate"],
+    )
+    ledger.checkpoint(book.path, state)
+    action = responses.message_json(reply)
+    if not isinstance(action, dict):
+        raise ledger.Halt("invalid action")
+    privacy.check_payload(action)
+    return action
+
+
+def pilot(task, root, turns, cents, consent):
+    from .cad.session import run, validate
+
+    if (
+        consent is not True
+        or not 2 <= turns <= 8
+        or not 1 <= cents <= 100
+        or root.resolve().is_relative_to(ROOT)
+    ):
+        raise ValueError("invalid live authorization or directory")
+    validate(task)
+    # Integer micro-USD per token rounded up; no discount for cached input.
+    limits = {
+        "calls": turns,
+        "tokens": turns * (CONTEXT + MAXIMUM),
+        "micro_usd": cents * 10000,
+        "input_rate": 1,
+        "output_rate": 5,
+        "max_output": MAXIMUM,
+    }
+    plan = {"limits": limits, "model": MODEL, "task": key(task)}
+    with ledger.session(root, plan) as book:
+
+        def adapter(request):
+            try:
+                return propose(book, request)
+            except Exception:  # noqa: BLE001 - never log provider errors or retry
+                raise ConnectionError("live session stopped") from None
+
+        result = run(task, root / "design", adapter, MODEL, turns)
+        summary = {**result, "model": MODEL, "conservative_usage": book.usage()}
+        book.state["result"] = summary
+        ledger.checkpoint(book.path, book.state)
+        return summary
