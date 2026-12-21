@@ -12,6 +12,33 @@ from .program import build
 from .strict import loads
 
 
+def face_page(query):
+    """Measure trimmed STEP surfaces; never expose transient OCC tags."""
+    matches = []
+    model = gmsh.model
+    for face in model.getEntities(2):
+        kind = model.getType(*face)
+        if query.get("kind", kind) != kind:
+            continue
+        center = model.occ.getCenterOfMass(*face)
+        if (
+            "near" in query
+            and sum((a - b) ** 2 for a, b in zip(center, query["near"], strict=True))
+            > query["within"] ** 2
+        ):
+            continue
+        area = model.occ.getMass(*face)
+        bounds = model.getBoundingBox(*face)
+        matches.append((kind, tuple(center), area, tuple(bounds)))
+    start = query.get("offset", 0)
+    groups = {}
+    for kind, center, area, bounds in sorted(matches)[start : start + 12]:
+        groups.setdefault(kind, []).append(
+            {"centroid_mm": center, "area_mm2": area, "occ_bounds_mm": bounds}
+        )
+    return {"total": len(matches), "offset": start, "by_surface": groups}
+
+
 def measure(case, directory):
     path = directory / "part.step"
     trace = []
@@ -31,6 +58,8 @@ def measure(case, directory):
     if result["structure"] == "pass" and case["spec"]["regions"]:
         checks.update(gauge_conflicts(case, checks))
     import_step(path)
+    if case.get("preview") and "faces" in case:
+        result["face_page"] = face_page(case["faces"])
     comparison = compare(result["facts"]["bounds"], case["steps"])
     ineffective = [s["id"] for s in trace if not s["effective"]]
     checks["effective_steps"] = {

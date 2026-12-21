@@ -13,6 +13,8 @@ def attempt(case, root, timeout, *, preview=False):
     payload = {k: case[k] for k in ("steps", "values", "spec")}
     if preview:
         payload["preview"] = True
+        if "faces" in case:
+            payload["faces"] = case["faces"]
     if "reference_steps" in case:
         payload["reference_steps"] = case["reference_steps"]
     write(directory / "case.json", payload)

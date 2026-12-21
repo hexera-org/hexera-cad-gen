@@ -24,6 +24,17 @@ offline adapter chooses the construction, measurements, edits and submission.
 `cad-probe` is the standalone measurement tool. See [protocol](docs/session.md).
 Neither command includes a model or contacts a provider.
 
+With `data-gen/features/2`, a single named cut can describe a row or bolt
+circle. Change the count, pitch or hole diameter without rewriting individual
+cuts. The [runnable probe](docs/session.md#session-feature-language-data-genfeatures2)
+uses degree-based formulas and `repeat`, then locates a cylindrical face on
+the reimported STEP by its centroid.
+
+Sessions map expanded operations back to source features, report invalid
+feature indices and let the agent restore earlier builds or edits. Submission
+preserves the editable program. Only then does the evaluator rebuild the
+parameter grid against private gauges; a preview pass is not acceptance.
+
 ## Run offline
 
 Use Linux with Python 3.11, the pinned `requirements.txt`, Gmsh runtime libraries,

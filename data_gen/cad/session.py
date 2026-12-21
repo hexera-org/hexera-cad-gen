@@ -12,19 +12,28 @@ from tempfile import TemporaryDirectory
 from .. import author, privacy
 from ..cases import measurement_key
 from ..inspect import requirements
-from ..program import compile_steps, identifier, number
+from ..program import identifier, number
 from ..recheck import stable_step
 from ..run import attempt, write
 from ..strict import key, loads
+from .language import VERSION, FeatureError, gauges, lower
 
 TOOLS = (
     "Choose the architecture and return one JSON action per turn. "
     'Start with {"tool":"build","program":[{"id":"stock","op":"add","shape":[...]}]}. '
     "Use 1..64 steps; first add, then add or cut. Unique lowercase identifiers. "
-    + author.PRIMITIVES
+    + author.PRIMITIVES.removesuffix(
+        "Use every parameter by exact string reference $name. No expressions. "
+    )
+    + 'Use every parameter. Dimensions accept $name or formula strings like "=diameter/2+wall". '
+    "Use plain variable names in formulas, arithmetic (+ - * and compact division like diameter/2), parentheses, sin and cos in degrees. "
+    "Optional step field repeat is a positive integer or $count. idx is zero-based within that step. "
+    'Example: {"id":"row","op":"cut","repeat":4,"shape":["z","=5+idx*10",6,-1,12,2]}. '
+    "Maximum 64 expanded steps. source_indices maps expanded steps to zero-based source features. "
     + "Build replaces the whole design. To change named steps or append new ones, use "
     '{"tool":"edit","steps":[...]} with complete steps. To measure again use {"tool":"inspect"}. '
-    "Any of these may include values (complete parameter assignment) and regions "
+    'Use {"tool":"restore","turn":N} to return to an earlier build or edit and remeasure. '
+    "Any of these may include faces ({} or filters kind e.g. Cylinder or Plane, near:[x,y,z] with within in mm for centroid distance, offset for pages of 12), values (complete parameter assignment) and regions "
     '(up to 16 of {"id":"clearance","expect":"void" or "material","shape":[...]}). '
     "Bounds are required exact [xmin,ymin,zmin,xmax,ymax,zmax]. Aim for one solid. "
     "Check functional requirements yourself. A preview is not acceptance. "
@@ -41,7 +50,10 @@ def fields(obj, required, optional=()):
         raise ValueError("invalid fields")
 
 
-def measure(program, bounds, values, regions, root):
+_NO_FACES = object()
+
+
+def measure(program, bounds, values, regions, root, faces=_NO_FACES):
     if not isinstance(values, dict) or len(values) > 6:
         raise ValueError("invalid values")
     for name, value in values.items():
@@ -50,6 +62,7 @@ def measure(program, bounds, values, regions, root):
     if not isinstance(regions, list) or len(regions) > 16:
         raise ValueError("invalid gauges")
     if regions:
+        regions = gauges(regions, values)
         requirements({"bounds": bounds, "regions": regions}, values)
     elif (
         not isinstance(bounds, list)
@@ -59,16 +72,48 @@ def measure(program, bounds, values, regions, root):
         )
     ):
         raise ValueError("invalid envelope")
+    steps, sources = lower(program, values)
     case = {
         "id": "preview",
-        "steps": compile_steps(program, values),
+        "steps": steps,
         "values": values,
         "spec": {"bounds": bounds, "regions": regions},
     }
+    if faces is not _NO_FACES:
+        fields(faces, [], ["kind", "near", "within", "offset"])
+        offset = faces.get("offset", 0)
+        if (
+            type(offset) is not int
+            or not 0 <= offset <= 100000
+            or ("near" in faces) != ("within" in faces)
+        ):
+            raise ValueError("invalid face query")
+        if "kind" in faces and faces["kind"] not in (
+            "Plane",
+            "Cylinder",
+            "Cone",
+            "Sphere",
+            "Torus",
+            "BSpline surface",
+            "Surface of Revolution",
+        ):
+            raise ValueError("unsupported surface type")
+        if "near" in faces:
+            if (
+                not isinstance(faces["near"], list)
+                or len(faces["near"]) != 3
+                or number(faces["within"]) < 0
+            ):
+                raise ValueError("invalid centroid search")
+            for coordinate in faces["near"]:
+                number(coordinate)
+        case["faces"] = faces
     row = attempt(case, root, 30, preview=True)
     return privacy.observations(
         {
             "status": row["status"],
+            "source_indices": sources,
+            **({"face_page": row["face_page"]} if "face_page" in row else {}),
             "values": values,
             "facts": row.get("facts"),
             "checks": row.get("checks"),
@@ -83,7 +128,7 @@ def measure(program, bounds, values, regions, root):
 def act(action, previous, public, root):
     tool = action["tool"]
     extra = {"build": ["program"], "edit": ["steps"], "inspect": []}[tool]
-    fields(action, ["tool", *extra], ["regions", "values"])
+    fields(action, ["tool", *extra], ["regions", "values", "faces"])
     program = action.get("program", previous)
     if tool == "edit":
         steps = action["steps"]
@@ -101,7 +146,14 @@ def act(action, previous, public, root):
     if any(number(v) not in params[k] for k, v in values.items()):
         raise ValueError("outside public grid")
     privacy.check_payload(program)
-    result = measure(program, public["bounds"], values, action.get("regions", []), root)
+    result = measure(
+        program,
+        public["bounds"],
+        values,
+        action.get("regions", []),
+        root,
+        action.get("faces", _NO_FACES),
+    )
     result["requested_regions"] = action.get("regions", [])
     privacy.check_payload(result)
     return program, result
@@ -139,21 +191,18 @@ def validate(task):
     spec = {"bounds": public["bounds"], **task["private"]}
     grid = [dict(zip(params, vals, strict=True)) for vals in product(*params.values())]
     for values in grid:
-        requirements(spec, values)
+        requirements({**spec, "regions": gauges(spec["regions"], values)}, values)
     return grid, spec
 
 
 def evaluate(program, grid, spec, root):
-    used = {v[1:] for step in program for v in step["shape"][1:] if isinstance(v, str)}
-    if used != set(grid[0]):
-        raise ValueError("unused editable parameter")
     seen = set()
     for i, values in enumerate(grid):
         case = {
             "id": f"check-{i}",
-            "steps": compile_steps(program, values),
+            "steps": lower(program, values, require_all=True)[0],
             "values": values,
-            "spec": spec,
+            "spec": {**spec, "regions": gauges(spec["regions"], values)},
         }
         row = attempt(case, root, 30)
         if row["status"] != "pass":
@@ -182,6 +231,7 @@ def run(task, root, propose, identity, turns=10):
     root.mkdir(mode=0o700)
     write(root / "task.json", task)
     record = {
+        "language": VERSION,
         "evaluation_id": key(task),
         "declared_author": identity,
         "budget": turns,
@@ -199,6 +249,8 @@ def run(task, root, propose, identity, turns=10):
     public = task["public"]
     program = []
     feedback = {}
+    revisions = {}
+    history = []
     for turn in range(1, turns + 1):
         folder = root / f"turn-{turn}"
         folder.mkdir()
@@ -208,7 +260,12 @@ def run(task, root, propose, identity, turns=10):
             "parameters": public["parameters"],
             "spec": {"bounds": public["bounds"]},
             "previous": program,
-            "feedback": {**feedback, "calls_remaining": turns - turn + 1},
+            "feedback": {
+                **feedback,
+                "history": history[-6:],
+                "restorable_turns": list(revisions),
+                "calls_remaining": turns - turn + 1,
+            },
         }
         privacy.check_request("author", request)
         write(folder / "request.json", request)
@@ -218,7 +275,23 @@ def run(task, root, propose, identity, turns=10):
             write(folder / "action.json", action)
             if action == {"tool": "submit"} and program:
                 break
-            program, feedback = act(action, program, public, folder)
+            base = program
+            if isinstance(action, dict) and action.get("tool") == "restore":
+                fields(action, ["tool", "turn"], ["values", "regions", "faces"])
+                if type(action["turn"]) is not int:
+                    raise ValueError("invalid revision")
+                base = revisions[action["turn"]]
+                action = {k: v for k, v in action.items() if k != "turn"}
+                action["tool"] = "inspect"
+            program, feedback = act(action, base, public, folder)
+            if action["tool"] in ("build", "edit"):
+                revisions[turn] = program
+        except FeatureError as exc:
+            feedback = {
+                "invalid_action": True,
+                "source_index": exc.index,
+                "code": exc.code,
+            }
         except (OSError, subprocess.SubprocessError) as exc:
             return save(status="adapter_error", error=type(exc).__name__)
         except (
@@ -231,9 +304,22 @@ def run(task, root, propose, identity, turns=10):
         ):
             feedback = {"invalid_action": True}
         write(folder / "observation.json", feedback)
+        history.append(
+            {
+                "turn": turn,
+                "status": feedback.get("status", "invalid"),
+                "values": feedback.get("values", {}),
+                "volume_mm3": (feedback.get("facts") or {}).get("volume_mm3"),
+                "failed": [
+                    k
+                    for k, v in (feedback.get("checks") or {}).items()
+                    if v.get("status") != "pass"
+                ][:6],
+            }
+        )
     else:
         return save(status="exhausted")
-    write(root / "submission.json", {"program": program, **public})
+    write(root / "submission.json", {"language": VERSION, "program": program, **public})
     save(program_id=key(program))
     try:
         result = evaluate(program, grid, spec, root)
@@ -249,7 +335,7 @@ def dispatch(args, caller):
         raise ValueError("invalid input")
     data = loads(path.read_bytes())
     if probe:
-        fields(data, ["program", "bounds"], ["values", "regions"])
+        fields(data, ["program", "bounds"], ["values", "regions", "faces"])
         with TemporaryDirectory() as tmp:
             return measure(
                 data["program"],
@@ -257,6 +343,7 @@ def dispatch(args, caller):
                 data.get("values", {}),
                 data.get("regions", []),
                 Path(tmp),
+                data.get("faces", _NO_FACES),
             )
     if args.command == "cad-openai":
         from ..live import pilot
