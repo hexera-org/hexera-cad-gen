@@ -91,27 +91,42 @@ def _preview_body(request, identity, send_sections):
     return body
 
 
-def propose(book, request, *, send_sections=False):
+def propose(book, request, *, send_sections=False, stage="author"):
     privacy.check_request("author", request)
-    if set(request["spec"]) != {"bounds"}:
+    if stage not in ("brief", "checks", "author"):
+        raise ledger.Halt("invalid design stage")
+    if stage == "brief":
+        if set(request) != {"instructions", "brief"}:
+            raise ledger.Halt("invalid goal request")
+    elif set(request["spec"]) != {"bounds"}:
         raise ledger.Halt("nonpublic spec")
+    if stage == "checks" and set(request) != {
+        "instructions",
+        "brief",
+        "spec",
+        "parameters",
+    }:
+        raise ledger.Halt("unexpected gauge input")
     state = book.state
     calls = state["calls"]
     if book.usage()["unknown"]:
         raise ledger.Halt("unsettled call")
-    identity = key([state["run_id"], len(calls), request])
-    body = _preview_body(request, identity, send_sections)
+    identity = key([state["run_id"], len(calls), stage, request])
+    if stage == "author":
+        body = _preview_body(request, identity, send_sections)
+        body["instructions"] += (
+            " Reserve the final call for submit. Use inspect to check your own geometry before submission when budget permits."
+        )
+    else:
+        body = responses.request_body("author", request, MODEL, MAXIMUM, identity)
     body["text"] = {"format": {"type": "json_object"}}
     body["reasoning"] = {"effort": "low"}
-    body["instructions"] += (
-        " Reserve the final call for submit. Use inspect to check your own geometry before submission when budget permits."
-    )
     wire = json.dumps(body, allow_nan=False).encode()
     if len(wire) > 131072:
         raise ledger.Halt("oversized request")
     # Reserve the entire model context, not an estimate based on prompt bytes.
     entry = ledger.reserve(calls, state["limits"], CONTEXT)
-    entry.update(request=identity, wire_digest=key(body))
+    entry.update(request=identity, wire_digest=key(body), stage=stage)
     calls.append(entry)
     ledger.checkpoint(book.path, state)
     reply = post(wire)
@@ -138,18 +153,23 @@ def propose(book, request, *, send_sections=False):
     return action
 
 
-def pilot(task, root, turns, cents, consent, *, send_sections=False):
+def pilot(task, root, turns, cents, consent, *, send_sections=False, from_goal=False):
+    from .cad.invention import generate, validate_goal
     from .cad.session import run, validate
 
     if (
         consent is not True
+        or type(from_goal) is not bool
         or type(send_sections) is not bool
         or not 2 <= turns <= 8
         or not 1 <= cents <= 100
         or root.resolve().is_relative_to(ROOT)
     ):
         raise ValueError("invalid live authorization or directory")
-    validate(task)
+    if from_goal:
+        validate_goal(task, turns)
+    else:
+        validate(task)
     # Integer micro-USD per token rounded up; no discount for cached input.
     limits = {
         "calls": turns,
@@ -164,16 +184,22 @@ def pilot(task, root, turns, cents, consent, *, send_sections=False):
         "model": MODEL,
         "task": key(task),
         "send_sections": send_sections,
+        "from_goal": from_goal,
     }
     with ledger.session(root, plan) as book:
 
-        def adapter(request):
+        def adapter(stage, request):
             try:
-                return propose(book, request, send_sections=send_sections)
+                return propose(book, request, send_sections=send_sections, stage=stage)
             except Exception:  # noqa: BLE001 - never log provider errors or retry
                 raise ConnectionError("live session stopped") from None
 
-        result = run(task, root / "design", adapter, MODEL, turns)
+        if from_goal:
+            result = generate(task, root / "design", adapter, MODEL, turns)
+        else:
+            result = run(
+                task, root / "design", lambda req: adapter("author", req), MODEL, turns
+            )
         summary = {**result, "model": MODEL, "conservative_usage": book.usage()}
         book.state["result"] = summary
         ledger.checkpoint(book.path, book.state)

@@ -1,5 +1,48 @@
 # Reference-free design sessions
 
+## From a goal to a design
+
+Use `cad-session GOAL NEW_DIRECTORY --from-goal --turns 10 --author NAME
+--command ABSOLUTE_EXECUTABLE ...` for a trusted offline adapter. `GOAL`
+is plain UTF-8 prose of up to 2048 characters, e.g.
+[`examples/goal.txt`](../examples/goal.txt). The adapter is not bundled.
+Do not supply task JSON or private data. Braces and square brackets are
+rejected before the first call to catch accidental task-file uploads.
+With this flag each invocation receives an extra `stage` field:
+
+1. `brief`: receives only the goal as `brief` and instructions. Return
+   `{"brief":"...","bounds":[...],"parameters":{"name":[nominal,alternate]}}`.
+   Specify functional dimensions and interfaces in prose, not a CAD program.
+   Choose 1–3 axes with two settings each, all fitting the same exact bounds.
+2. `checks`: receives the new public brief, parameters and `spec.bounds`,
+   never a solution. Return `{"regions":[...]}` with both material and void,
+   at most 16 after expansion. Use the existing gauge syntax. Do not specify
+   feature IDs or construction operations. The checks must distinguish every
+   axis with each combination of the others held fixed.
+3. `author`: the normal design protocol below, starting with `previous:[]`.
+   Author calls do not receive the hidden checks, their results, or planning
+   transcripts. The designer decides the construction. Empty, malformed or
+   insufficient plans stop the run instead of triggering a reference fallback.
+
+The first two one-shot calls count toward `--turns` (minimum 4). All commands
+are separate invocations; operator-provided adapter files and runtimes must
+not contain answers or private tasks. Stage separation is **not** model
+independence or a guarantee that the brief is original or well posed.
+
+Before the first design call, `origin.json` records the goal and hashes of
+the generated brief, hidden checks and frozen task. The normal checks must
+pass for all combinations. Before release, the evaluator substitutes one
+setting's solid for the other in each single-axis contrast. It verifies the
+rebuilt STEP digest against the corresponding correct run. At least one
+direction must fail a region by more than 1e-6 mm³; if the first direction
+does not, the evaluator tries the reverse. Otherwise `insensitive_gauges`
+blocks release, even if both solids are different and pass their own checks.
+The private evidence binds `origin.json` and `parameter-challenges.json`.
+Keep those files and all run logs private. These checks do not validate
+the prose, certify manufacturing or prove novelty.
+
+## From an externally specified task
+
 Run from the checkout with the normal offline environment:
 
 ```sh
@@ -440,8 +483,14 @@ whether a model can invent it, choose the right gauges or author a novel design.
 
 ## Paid pilot
 
-Only `cad-openai TASK NEW_DIRECTORY --turns 6 --approve-cents 50 --send-public-design`
-opts into one online design session. Keep both paths outside the repository.
+`cad-openai TASK NEW_DIRECTORY --turns 6 --approve-cents 50 --send-public-design`
+opts into one online design session. Add `--from-goal` to use a text goal
+instead of a task, with 4–8 calls **total**, including both planning calls
+under the same spending cap. This additionally sends the goal to the provider,
+which generates the public brief and then the private gauges in separate
+requests. Those generated gauges are never sent back to the designer. Do not
+use this mode for confidential or independently held-out specifications.
+Keep both paths outside the repository.
 The trusted host reads OPENAI_API_KEY from the parent directory's .env, not
 from shell arguments. It sends OpenAI the public brief, dimensions, generated
 program and numeric preview observations as text with store=false. Only with

@@ -1,0 +1,1 @@
+Invent a single editable component for a fixture that must keep two moving mechanisms from interfering while preserving access for servicing. Choose the interfaces, dimensions, and adjustable clearances. Specify geometry only, not strength or performance.

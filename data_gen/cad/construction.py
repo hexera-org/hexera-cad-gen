@@ -1,9 +1,8 @@
 """Resolve declared parameter inputs into an ordered, executable construction graph."""
 
-from .. import flange
 from ..program import identifier, number
 from ..strict import key
-from . import VERSION, catalog, language
+from . import VERSION, language
 
 
 def _literal(tree):
@@ -26,11 +25,15 @@ def resolve(record, overrides):
         number(value)
     recipe = source["recipe"]
     if recipe == VERSION:
+        from . import catalog
+
         tree, _, _, _ = catalog.design(record["family"], edited)
         if not overrides and tree != source["program"]:
             raise ValueError("inconsistent catalog tree")
         return _literal(tree), {}, [sorted(s["depends_on"]) for s in tree]
     if recipe == "data-gen/carrier/1":
+        from .. import flange
+
         role = record["role"]
         tree = flange.assembly(edited["od_mm"])[role]["steps"]
         if not overrides and tree != source["program"]:

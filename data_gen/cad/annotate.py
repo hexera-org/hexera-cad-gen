@@ -4,7 +4,6 @@ from pathlib import Path
 
 import gmsh
 
-from .. import flange
 from ..inspect import geometry_checks, import_step, shape_facts, verdict
 from ..program import build
 from ..recheck import stable_step
@@ -83,6 +82,7 @@ def run(work):
     if record["source"]["construction"] == "coordinated_carrier":
         # OCC numbers PRODUCT names in export order. Reproduce earlier writes
         # rather than ignoring product identity when comparing component bytes.
+        from .. import flange
         from ..worker import measure
 
         for role, case in flange.assembly(record["source"]["values"]["od_mm"]).items():

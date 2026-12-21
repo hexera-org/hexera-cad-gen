@@ -5,7 +5,7 @@ from itertools import product
 from math import dist, fsum, isclose, isfinite, pi, prod, radians, sin
 
 from ..strict import key
-from . import VERSION, catalog
+from . import VERSION
 
 
 def _check(ok, message):
@@ -365,6 +365,8 @@ def _settings(record):
         "invalid nominal settings",
     )
     if recipe == VERSION:
+        from . import catalog
+
         catalog.validate(record["family"], values)
         ranges = catalog.CATALOG[record["family"]]["ranges"]
         _check(

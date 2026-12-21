@@ -5,6 +5,21 @@ labels are declarations, not authenticated model traces. Catalog builders and
 the four-component assembly are outside this inventory. One operation can
 encode a complex profile; operation counts are not quality scores.
 
+The extended regression archive includes 117 fixed configurations across
+seven section families (148 recipes overall, 324 tested assignments, 146
+packages covering 314 assignments after withholding two families). None
+of these counts estimates the number of original designs. These programs
+are not inputs to `cad-session` or `cad-openai`.
+
+Goal-only sessions test whether the hidden gauges actually distinguish
+parameter edits. This is evidence of functional sensitivity to those gauges,
+not of task quality, originality or generalization. The same model may have
+proposed the problem and the checks in separate calls. To measure transfer,
+freeze an external task set before generation, hold out whole interface and
+construction families, report failures as well as successes, and audit for
+geometric duplicates across splits. Never split parameter siblings between
+training and evaluation.
+
 ## Nominal CAD handoff (`data-gen/handoff/1`)
 
 Run `./data-gen cad-handoff DIRECTORY` on a manifold, rectangular tube or

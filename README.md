@@ -5,11 +5,31 @@ off design intent and measured facts. This repository does not configure
 analyses, generate meshes or run solvers. Physical performance and manufacturing
 qualification are outside the scope of a CAD pass.
 
-**Offline by default.** Only `cad-openai` enables a paid network session; see
-[consent, limits and data transfer](docs/session.md#paid-pilot). The example
-adapter is scripted. A replay pass is not a claim of AI authorship, novelty,
-generalization or manufacturability. Run `./data-gen cad-inventory` for the
-recipe breakdown. See [quality evidence and limitations](docs/quality.md).
+## Generate from scratch
+
+Start with a goal, not a component name. In `--from-goal` mode an agent writes
+a functional brief with editable dimensions. A second, isolated request
+writes hidden material and clearance checks **before** the designer starts
+with an empty program. No reference part, feature tree, family list, or
+example solution is supplied by the harness. The designer chooses how to
+build the part and can inspect and repair its own STEP output.
+
+```sh
+./data-gen cad-session examples/goal.txt /private/new-run --from-goal \
+  --turns 10 --author local-v1 --command /usr/bin/python3 /opt/agent/adapter.py
+```
+
+Supply your own trusted offline adapter. **Offline by default.** Only
+`cad-openai` enables paid network calls; see [consent and limits](docs/session.md#paid-pilot).
+Both commands support [goal-only generation](docs/session.md#from-a-goal-to-a-design)
+or an externally specified task. For a generalization benchmark, use unseen
+operator-written tasks and independent checks, not model-generated tasks.
+
+**Do not count the fixture archive as generated data.** `cad-library`,
+`cad-collection` and `cad-inventory` exercise historical regression cases.
+One accepted program is one candidate, not one design per parameter value.
+Neither successful replay nor a new program ID establishes novelty.
+See [quality evidence and limitations](docs/quality.md).
 
 ![Section through the housing seat, face groove and two counterbored mounting holes](docs/housing-section.svg)
 
@@ -119,7 +139,7 @@ In a session, `repair` compares proposed edits, while `fit` searches up to
 can promote a shortlisted candidate; neither pixels nor sampled points can.
 See [search protocol, evidence and limits](docs/session.md#measured-repair).
 
-## Run offline
+## Offline environment and regression fixtures
 
 Use Linux with Python 3.11, the pinned `requirements.txt`, Gmsh runtime libraries,
 Ruff, `/usr/bin/prlimit` and `/usr/bin/bwrap` with namespace isolation enabled.
@@ -154,7 +174,7 @@ library also rejects matching nominal measurement signatures.
 The carrier is a coordinated four-component assembly. These are synthetic
 references, not a general manufacturability or model-performance benchmark.
 
-## Rebuild archived sections
+## Rebuild archived sections (regression only)
 
 ```sh
 ./data-gen cad-briefs
@@ -163,14 +183,12 @@ references, not a general manufacturability or model-performance benchmark.
 ./data-gen cad-library artifacts/extended --include-sections
 ```
 
-The extended library adds 117 fixed configurations across seven section
-families (148 recipes, 324 tested assignments, 146 packages covering 314
-assignments after withholding two families). These are variants,
-not 117 independent design concepts. Use `cad-briefs` to see dimensions and
-which historical edits exceed the original stock limits. The default library
-is unchanged. See [section conventions](docs/cad.md#section-configurations).
+These fixtures check compatibility with old section configurations. They
+are not a vocabulary for generation, a training corpus or evidence of
+generalization. See [archive counts](docs/quality.md) and
+[section conventions](docs/cad.md#section-configurations).
 
-## Author a complete program
+## Author against an archived brief (regression only)
 
 ```sh
 ./data-gen cad-author manifold artifacts/repair --author scripted-v1 \

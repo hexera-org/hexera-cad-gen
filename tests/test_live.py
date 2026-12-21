@@ -26,7 +26,15 @@ class LiveTests(unittest.TestCase):
     def test_real_kernel_mock_image_transport(self):
         self._exercise(True)
 
-    def _exercise(self, images):
+    def test_goal_uses_one_ledger_without_sending_hidden_checks(self):
+        self._exercise(False, from_goal=True)
+        calls = ledger.restore(self.root / "ledger.json")["calls"]
+        self.assertEqual(
+            [row["stage"] for row in calls], ["brief", "checks", "author", "author"]
+        )
+        self.assertEqual(len(calls), 4)
+
+    def _exercise(self, images, *, from_goal=False):
         conn = self.http.return_value
         reply = conn.getresponse.return_value
         reply.status = 200
@@ -44,7 +52,18 @@ class LiveTests(unittest.TestCase):
                 "reserved",
             )
             self.assertNotIn(b'"mask"', wire)
-            if conn.request.call_count == 1:
+            turn = conn.request.call_count - (2 if from_goal else 0)
+            if turn < 1:
+                data = loads(body["input"])
+                self.assertNotIn("submit", body["instructions"])
+                if turn == -1:
+                    self.assertEqual(data, {"brief": "Invent a fixture"})
+                    action = TASK["public"]
+                else:
+                    self.assertEqual(set(data), {"brief", "parameters", "spec"})
+                    self.assertEqual(data["spec"], {"bounds": TASK["public"]["bounds"]})
+                    action = TASK["private"]
+            elif turn == 1:
                 self.assertFalse(loads(body["input"])["previous"])
                 action = {
                     "tool": "build",
@@ -93,15 +112,35 @@ class LiveTests(unittest.TestCase):
             ).encode()
 
         reply.read.side_effect = read
-        result = live.pilot(TASK, self.root, 4, 50, True, send_sections=images)
+        result = live.pilot(
+            "Invent a fixture" if from_goal else TASK,
+            self.root,
+            4,
+            50,
+            True,
+            send_sections=images,
+            from_goal=from_goal,
+        )
         self.assertEqual(result["status"], "passed_checks")
         self.assertEqual(
             result["conservative_usage"],
-            {"calls": 2, "tokens": 3400, "micro_usd": 5000, "unknown": 0},
+            {
+                "calls": 4 if from_goal else 2,
+                "tokens": 6800 if from_goal else 3400,
+                "micro_usd": 10000 if from_goal else 5000,
+                "unknown": 0,
+            },
         )
         self.assertNotIn("test-credential", (self.root / "ledger.json").read_text())
 
     def test_no_consent_or_budget(self):
+        with self.assertRaises(ValueError):
+            live.pilot(json.dumps(TASK), self.root, 6, 50, True, from_goal=True)
+        self.http.assert_not_called()
+        with self.assertRaises(ValueError):
+            live.pilot("New component", self.root, 3, 50, True, from_goal=True)
+        with self.assertRaises(ValueError):
+            live.pilot("New component", self.root, 6, 50, False, from_goal=True)
         with self.assertRaises(ValueError):
             live.pilot(TASK, self.root, 4, 50, False)
         result = live.pilot(TASK, self.root, 4, 1, True)

@@ -276,17 +276,20 @@ def act(action, previous, public, root):
     return program, result
 
 
-def validate(task):
-    fields(task, ["schema", "public", "private"])
-    public = task["public"]
+def validate_public(public):
     fields(public, ["brief", "parameters", "bounds"])
-    if (
-        task["schema"] != "data-gen/task/1"
-        or not isinstance(public["brief"], str)
-        or not public["brief"].strip()
-    ):
+    if not isinstance(public["brief"], str) or not public["brief"].strip():
         raise ValueError("invalid task")
     privacy.check_payload(public)
+    bounds = public["bounds"]
+    if (
+        not isinstance(bounds, list)
+        or len(bounds) != 6
+        or any(
+            number(a) >= number(b) for a, b in zip(bounds[:3], bounds[3:], strict=True)
+        )
+    ):
+        raise ValueError("invalid public bounds")
     params = public["parameters"]
     if not isinstance(params, dict) or len(params) > 6:
         raise ValueError("invalid parameters")
@@ -300,6 +303,15 @@ def validate(task):
             raise ValueError("invalid axis")
     if prod(map(len, params.values())) > 64:
         raise ValueError("too many assignments")
+
+
+def validate(task):
+    fields(task, ["schema", "public", "private"])
+    if task["schema"] != "data-gen/task/1":
+        raise ValueError("invalid task schema")
+    public = task["public"]
+    validate_public(public)
+    params = public["parameters"]
     fields(
         task["private"],
         ["regions"],
@@ -418,7 +430,9 @@ def _confirmed(case, row, root):
     return step
 
 
-def evaluate(program, grid, spec, root, *, public=None, revision_id=None):
+def evaluate(
+    program, grid, spec, root, *, public=None, revision_id=None, origin_id=None
+):
     seen = set()
     manifest = []
     settings = []
@@ -467,6 +481,28 @@ def evaluate(program, grid, spec, root, *, public=None, revision_id=None):
         if signature in seen:
             return {"status": "indistinguishable_edits", "checked": i + 1}
         seen.add(signature)
+    extra = {}
+    if origin_id is not None:
+        from .invention import challenge
+
+        try:
+            trials = challenge(program, spec, manifest, root)
+        except (
+            ValueError,
+            KeyError,
+            TypeError,
+            ArithmeticError,
+            OSError,
+            subprocess.SubprocessError,
+        ):
+            return {
+                "status": "unverified",
+                "checked": len(grid),
+                "stage": "parameter_challenge",
+            }
+        if not all(t["detected"] for t in trials):
+            return {"status": "insensitive_gauges", "checked": len(grid)}
+        extra = {"origin_id": origin_id, "parameter_challenges_id": key(trials)}
     comparisons = []
     if "edit_scopes" in spec:
         try:
@@ -503,6 +539,7 @@ def evaluate(program, grid, spec, root, *, public=None, revision_id=None):
         return {"status": "unverified", "checked": len(grid), "history_verified": False}
     evidence = {
         "schema": "data-gen/session-evidence/1",
+        **extra,
         "revision_id": revision_id,
         "edit_checks_id": key(comparisons) if comparisons else None,
         "released_step_sha256": sha256(released).hexdigest(),
@@ -529,7 +566,7 @@ def evaluate(program, grid, spec, root, *, public=None, revision_id=None):
     }
 
 
-def run(task, root, propose, identity, turns=10):
+def run(task, root, propose, identity, turns=10, *, origin=None):
     task = deepcopy(task)
     grid, spec = validate(task)
     if not 2 <= turns <= 24 or not identity.strip():
@@ -538,6 +575,8 @@ def run(task, root, propose, identity, turns=10):
     write(root / "task.json", task)
     record = {
         "language": VERSION,
+        "initial_program_empty": True,
+        "novelty_established": False,
         "evaluation_id": key(task),
         "declared_author": identity,
         "budget": turns,
@@ -545,6 +584,13 @@ def run(task, root, propose, identity, turns=10):
         "status": "incomplete",
         "qualified_parent": False,
     }
+    if origin is not None:
+        if origin["task_id"] != key(task):
+            raise ValueError("changed generated task")
+        write(root / "origin.json", origin)
+        record.update(
+            origin_id=key(origin), planning_calls=2, total_call_limit=turns + 2
+        )
 
     def save(**updates):
         record.update(updates)
@@ -674,6 +720,7 @@ def run(task, root, propose, identity, turns=10):
             root,
             public=public,
             revision_id=key(loads((root / "revisions.json").read_bytes())),
+            origin_id=record.get("origin_id"),
         )
     except (ValueError, TypeError, OverflowError):
         return save(status="invalid_submission")
@@ -685,7 +732,12 @@ def dispatch(args, caller):
     path = caller / (args.request if probe else args.task)
     if path.is_symlink() or not path.is_file() or path.stat().st_size > 65536:
         raise ValueError("invalid input")
-    data = loads(path.read_bytes())
+    from_goal = not probe and args.from_goal
+    data = (
+        path.read_text(encoding="utf-8").strip()
+        if from_goal
+        else loads(path.read_bytes())
+    )
     if probe:
         fields(data, ["program", "bounds"], _QUERIES)
         with TemporaryDirectory() as tmp:
@@ -718,6 +770,7 @@ def dispatch(args, caller):
             args.approve_cents,
             args.send_public_design,
             send_sections=args.send_sections,
+            from_goal=from_goal,
         )
     argv = args.adapter_argv
     if not argv or any(
@@ -733,6 +786,16 @@ def dispatch(args, caller):
         for tree in ("/usr", sys.prefix, sys.base_prefix)
     ):
         raise ValueError("session inside shared runtime")
+    if from_goal:
+        from .invention import generate
+
+        return generate(
+            data,
+            directory,
+            lambda stage, req: author.adapter(argv, {"stage": stage, **req}, 120),
+            args.author,
+            args.turns,
+        )
     return run(
         data,
         directory,

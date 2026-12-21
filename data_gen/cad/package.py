@@ -10,7 +10,6 @@ from ..isolation import ENV, kernel
 from ..recheck import stable_step
 from ..strict import key, loads
 from . import VERSION, history
-from .catalog import CATALOG, defaults, design
 
 
 def encode(obj):
@@ -18,6 +17,8 @@ def encode(obj):
 
 
 def build(family, parameters):
+    from .catalog import CATALOG, design
+
     tree, selectors, _, _ = design(family, parameters)
     job = {"family": family, "parameters": parameters}
     with TemporaryDirectory() as temp:
@@ -163,10 +164,26 @@ def inspect_handoff(brief, step):
         return result
 
 
+def _archived_brief(name):
+    # Validate only on the archive path. Starting a design must not enumerate
+    # reference programs or require an installed catalog.
+    from .exchange import ALL_BRIEFS
+
+    if name not in ALL_BRIEFS:
+        raise ValueError("unknown archived brief")
+    return name
+
+
+def _catalog_family(name):
+    from .catalog import CATALOG
+
+    if name not in CATALOG:
+        raise ValueError("unknown catalog family")
+    return name
+
+
 def register(commands):
     import argparse
-
-    from .exchange import ALL_BRIEFS
 
     diff = commands.add_parser(
         "cad-diff",
@@ -197,7 +214,7 @@ def register(commands):
     author = commands.add_parser(
         "cad-author", help="run an isolated offline full-program adapter"
     )
-    author.add_argument("brief", choices=ALL_BRIEFS, metavar="BRIEF")
+    author.add_argument("brief", type=_archived_brief, metavar="BRIEF")
     author.add_argument("directory", type=Path)
     author.add_argument("--author", required=True)
     author.add_argument(
@@ -212,7 +229,7 @@ def register(commands):
     program = commands.add_parser(
         "cad-program", help="verify a complete feature program against a fixed brief"
     )
-    program.add_argument("brief", choices=ALL_BRIEFS, metavar="BRIEF")
+    program.add_argument("brief", type=_archived_brief, metavar="BRIEF")
     program.add_argument("directory", type=Path)
     program.add_argument(
         "--proposal",
@@ -220,14 +237,16 @@ def register(commands):
         help="JSON object containing program; defaults to reference",
     )
     commands.add_parser("cad-list", help="list component briefs and parameter ranges")
-    build_parser = commands.add_parser("cad-build", help="build one checked component")
-    build_parser.add_argument("family", choices=CATALOG)
+    build_parser = commands.add_parser(
+        "cad-build", help="rebuild one catalog component"
+    )
+    build_parser.add_argument("family", type=_catalog_family)
     build_parser.add_argument("directory", type=Path)
     build_parser.add_argument(
         "--parameters", default="{}", help="JSON integer overrides"
     )
     for name, help_text in [
-        ("cad-library", "export reference programs and check parameter grids"),
+        ("cad-library", "replay archived regression fixtures, not generated designs"),
         ("cad-verify", "reconstruct and check a CAD package"),
         (
             "cad-handoff",
@@ -280,6 +299,8 @@ def dispatch(args, caller):
             "sections": {k: sections.dimensions(k) for k in sections.CONFIGS},
         }
     if args.command == "cad-list":
+        from .catalog import CATALOG
+
         return CATALOG
     root = caller / args.directory
     if args.command == "cad-library":
@@ -311,6 +332,8 @@ def dispatch(args, caller):
         files = program_files(args.brief, proposal(args.brief, path))
         return {"quality": quality_summary(files), "design_id": publish(root, files)}
     if args.command == "cad-build":
+        from .catalog import defaults
+
         overrides = loads(args.parameters)
         if not isinstance(overrides, dict):
             raise ValueError("expected object")

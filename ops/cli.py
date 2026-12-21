@@ -15,7 +15,6 @@ def main(argv=None):
     parser = argparse.ArgumentParser(prog="data-gen", description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("test", help="run CAD regression tests")
-    package.register(commands)
     probe = commands.add_parser(
         "cad-probe",
         help="measure a free-form CAD program and optional agent-selected gauges",
@@ -25,7 +24,7 @@ def main(argv=None):
         "--sheet", type=Path, help="write requested STEP sections to a new PNG"
     )
     session = commands.add_parser(
-        "cad-session", help="run a bounded offline design agent on an external task"
+        "cad-session", help="design from an empty program with an offline adapter"
     )
     session.add_argument("task", type=Path)
     session.add_argument("directory", type=Path)
@@ -47,6 +46,13 @@ def main(argv=None):
         action="store_true",
         help="also send agent-requested preview sections as an image",
     )
+    for command in (session, live):
+        command.add_argument(
+            "--from-goal",
+            action="store_true",
+            help="read plain-text goal instead of task JSON; reserve two turns for a new brief and blind gauges",
+        )
+    package.register(commands)
     args = parser.parse_args(argv)
     if args.command == "test":
         return subprocess.call(
