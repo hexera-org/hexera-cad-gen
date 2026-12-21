@@ -5,6 +5,12 @@ off design intent and measured facts. This repository does not configure
 analyses, generate meshes or run solvers. Physical performance and manufacturing
 qualification are outside the scope of a CAD pass.
 
+![Section through the housing seat, face groove and two counterbored mounting holes](docs/housing-section.svg)
+
+This section comes from a plane cut through the exported STEP solid, not the
+feature sketch. Change the bearing seat diameter, depth or bolt circle and
+rebuild to inspect how the shoulder, register and mounting pattern move.
+
 ## Run offline
 
 Use Linux with Python 3.11, the pinned `requirements.txt`, Gmsh runtime libraries,
@@ -18,6 +24,8 @@ mkdir -p artifacts
 ./data-gen cad-carrier artifacts/bearing --od 34
 ./data-gen cad-verify artifacts/bearing
 ./data-gen cad-build sink artifacts/sink --parameters '{"fins":10}'
+./data-gen cad-build housing artifacts/housing --parameters '{"seat":48,"depth":20,"pcd":84}'
+./data-gen cad-verify artifacts/housing
 ./data-gen cad-library artifacts/library
 ./ops/ci.sh
 ```
@@ -25,7 +33,7 @@ mkdir -p artifacts
 Use new destinations. `cad-library` exports the 31 archived design briefs in
 `briefs`, `studio` and `pilot` (207 total parameter combinations, **not** 207
 distinct designs). It tests each grid and rejects matching nominal measurement
-signatures. `cad-collection` separately exercises three dimensional recipes.
+signatures. `cad-collection` separately exercises four dimensional recipes.
 The carrier is a coordinated four-component assembly. These are synthetic
 references, not a general manufacturability or model-performance benchmark.
 

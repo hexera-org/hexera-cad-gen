@@ -32,6 +32,11 @@ def build(family, parameters):
         )
         report = loads((work / "report.json").read_bytes())
         views = (work / "views.svg").read_bytes()
+        extra = (
+            {"section.svg": (work / "section.svg").read_bytes()}
+            if family == "housing"
+            else {}
+        )
         step = stable_step((work / "model.step").read_bytes())
     brief = CATALOG[family]
     metadata = {
@@ -50,6 +55,7 @@ def build(family, parameters):
         "measured_regions": report["nominal"]["interfaces"],
     }
     files = {
+        **extra,
         "model.step": step,
         "views.svg": views,
         "metadata.json": encode(metadata),

@@ -94,6 +94,22 @@ Do not edit the exported STEP or restamp the manifest. Parametric editing
 requires this version of the catalog, not just a STEP viewer. The ordered
 features are resolved construction operations, not native CAD system sketches.
 
+### Piloted bearing housing
+
+`housing` is a standalone component, not a replacement part for the V20
+assembly. `seat` is the nominal bearing outside diameter, `depth` includes
+the 1 mm lead, and `pcd` is the bolt circle diameter. The 4 mm radial shoulder
+and 6 mm hub wall follow the seat. The flange radius follows half the bolt
+circle plus 11 mm. Six holes start on +X and advance 60° toward +Y.
+
+The worker checks axial and radial dimensions from matched STEP faces,
+including each head seat, hole alignment, rim and groove clearances. It
+intersects that same imported solid with Y=0 through bolts 0 and 3 and
+compares the four island areas with independent axial layer calculations.
+`section.svg` hatches the nominal cut. These are local checks, not a global
+minimum-wall search. The groove is nominal geometry; no seal, bolt, bearing
+fit, retention method or tolerance class has been qualified.
+
 ## Consumer contract
 
 Validate `metadata.json` against the [consumer schema](cad-metadata.schema.json)
@@ -107,8 +123,9 @@ inertia, not a mass tensor for the proposed material.
 - `manifest.json` is written last. It identifies the version, family, design
   input identity and SHA-256 of every other file. Identity is not a signature.
   `cad-verify` rebuilds from the family and parameters rather than trusting
-  hashes, labels or imported third-party files. Only the six regular package
-  files are allowed. Byte replay assumes the same CAD runtime and platform.
+  hashes, labels or imported third-party files. The housing requires a seventh
+  file, `section.svg`, alongside the six standard catalog files. Byte replay
+  assumes the same CAD runtime and platform.
   STEP FILE_NAME uses a fixed 2000 epoch for reproducibility, not provenance.
 - `design.json` carries family requirements, editable values, resolved feature
   order and direct parameter dependencies. The kernel accepts only the
@@ -121,7 +138,7 @@ inertia, not a mass tensor for the proposed material.
   have negligible axial span; full cylindrical walls require transverse
   diameters and axial length consistent with area and radius. Reject missing,
   ambiguous or reused faces. No kernel face numbers cross the contract.
-  Pattern IDs are ordered from negative X; a count change adds or removes
+  Fin IDs are ordered from negative X; a count change adds or removes
   slots. Do not infer material-point correspondence across revisions.
 - `verification.json` carries the operation history, nominal measurements,
   family-specific dimensional screens and independent low/high challenges
@@ -141,7 +158,7 @@ The collection uses nominal scripted responses, writes `attempts.jsonl`
 outside individual packages and finishes with `collection.json`. No raw
 responses are retained. A partial directory is not a completed collection.
 
-The three families exercise turned, milled and extruded design intent.
+The four families exercise turned, milled and extruded design intent.
 One parent per family plus an exact measured-signature check is not a general
 near-duplicate detector. Live model feature authoring, paid accounting,
 visual review, broader family coverage and multi-part qualification remain

@@ -1,24 +1,59 @@
 import json
 import unittest
+from copy import deepcopy
 from hashlib import sha256
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 from xml.etree import ElementTree
 
-from data_gen.cad import agent, package
+from data_gen.cad import agent, housing, package
 from data_gen.cad.catalog import CATALOG, defaults, design
 from data_gen.strict import loads
 from ops import cli
 
 
 class CadPackage(unittest.TestCase):
+    def test_housing_section_and_faults(self):
+        p = defaults("housing")
+        files = package.build("housing", p)
+        report = loads(files["verification.json"])["nominal"]
+        self.assertEqual(len(report["interfaces"]), 30)
+        self.assertEqual(len(report["operations"]), 19)
+        self.assertEqual(report["step"]["boundary_euler"], -12)
+        polygons = ElementTree.fromstring(files["section.svg"]).findall(".//{*}polygon")
+        areas = report["rules"]["axial_section_mm2"]["measured_left_to_right"]
+        self.assertEqual(len(areas), 4)
+        for polygon, area in zip(polygons, areas, strict=True):
+            pts = [
+                tuple(map(float, xy.split(","))) for xy in polygon.get("points").split()
+            ]
+            twice = sum(
+                x * v - y * u
+                for (x, y), (u, v) in zip(pts, pts[1:] + pts[:1], strict=True)
+            )
+            self.assertAlmostEqual(abs(twice) / (2 * 7**2), area, places=6)
+        for key, field, axis, reason in (
+            ("bolt_0:clearance", "center_mm", 0, "pcd"),
+            ("recess_2:head_clearance", "center_mm", 1, "offset"),
+            ("recess_3:head_clearance", "extent_mm", 2, "recess_depth"),
+            ("recess_4:head_seat", "center_mm", 2, "web"),
+            ("groove:floor", "center_mm", 2, "groove_depth"),
+            ("seat:shoulder", "center_mm", 2, "seat_depth"),
+            ("pilot:register", "center_mm", 0, "offset"),
+        ):
+            with self.subTest(key=key):
+                faces = deepcopy(report["interfaces"])
+                faces[key][field][axis] -= 0.25
+                with self.assertRaisesRegex(ValueError, reason):
+                    housing.check(p, faces)
+
     def test_reference(self):
         with TemporaryDirectory() as temp:
             root = Path(temp) / "collection"
             result = agent.collection(root)
-            self.assertEqual(result["distinct_measurements"], 3)
-            self.assertEqual(len((root / "attempts.jsonl").read_text().splitlines()), 3)
+            self.assertEqual(result["distinct_measurements"], 4)
+            self.assertEqual(len((root / "attempts.jsonl").read_text().splitlines()), 4)
             for family in CATALOG:
                 path = root / family
                 self.assertEqual(

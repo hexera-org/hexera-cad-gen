@@ -121,6 +121,10 @@ def measure(family, p, nominal):
     gmsh.write(path)
     imported = inspect.import_step(path)
     measured = resolve(regions)
+    if family == "housing":
+        from .housing import check
+
+        rules.update(check(p, measured))
     if family == "clevis":
         left, right = (
             measured[f"pivot:{side}_pin_bearing"] for side in ("left", "right")
@@ -145,6 +149,13 @@ def measure(family, p, nominal):
     require(all(close(native[k], imported[k]) for k in native), "round_trip")
     if nominal:
         preview()
+    if family == "housing":
+        from .housing import drawing, section
+
+        areas, contours = section(p)
+        rules["axial_section_mm2"] = {"measured_left_to_right": areas}
+        if nominal:
+            Path("section.svg").write_text(drawing(p, contours, measured))
     return {
         "parameters": p,
         "step": imported,

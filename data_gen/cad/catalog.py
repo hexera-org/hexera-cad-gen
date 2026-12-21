@@ -1,8 +1,28 @@
 """Reviewed design envelopes and reference feature builders. Dimensions in mm."""
 
-from math import pi
+from math import cos, pi, sin
 
 CATALOG = {
+    "housing": {
+        "purpose": "Locate a bearing outer ring against a shoulder and register on a mounting plate",
+        "frame": "Origin at mounting face center; +Z toward bearing entry; first bolt on +X",
+        "process": "Turn the register, bore and face groove; index drill and counterbore from +Z",
+        "material": "Aluminum alloy",
+        "context": "Check bearing fit, retention, seal compression and fastener selection separately",
+        "ranges": {"seat": [40, 44, 48], "depth": [14, 17, 20], "pcd": [84, 90, 96]},
+        "constants": {
+            "flange_thickness": 12,
+            "pilot_length": 3,
+            "bolt_count": 6,
+            "clearance_diameter": 6.6,
+            "counterbore_diameter": 11,
+            "counterbore_depth": 7,
+            "groove_width": 3,
+            "groove_depth": 2,
+            "entry_chamfer": 1,
+        },
+        "handles": 7,
+    },
     "bushing": {
         "purpose": "Guide a rotating shaft and seat axially against a housing shoulder",
         "frame": "Origin at shaft center on housing shoulder; +Z toward flange",
@@ -200,7 +220,98 @@ def sink(fins, height, base):
     )
 
 
-BUILDERS = {"bushing": bushing, "clevis": clevis, "sink": sink}
+def housing(seat, depth, pcd):
+    r, pitch = seat / 2, pcd / 2
+    outer, hub, pilot = pitch + 11, r + 6, r + 4
+    top = 6 + depth
+    tree = [
+        feature("flange", "add", ["z", 0, 0, 0, 12, outer], "pcd"),
+        feature("pilot", "add", ["z", 0, 0, -3, 3, pilot], "seat"),
+        feature("hub", "add", ["z", 0, 0, 12, top - 12, hub], "seat", "depth"),
+        feature("passage", "cut", ["z", 0, 0, -4, top + 5, r - 4], "seat", "depth"),
+        feature("seat", "cut", ["z", 0, 0, 6, depth + 1, r], "seat", "depth"),
+        feature(
+            "lead",
+            "cut",
+            ["frustum", 0, 0, top - 1, 0, 0, 2, r, r + 2],
+            "seat",
+            "depth",
+        ),
+        feature("groove", "cut", ["ring_z", 0, 0, -1, 3, r + 7, r + 10], "seat"),
+    ]
+    regions = []
+
+    def wall(name, role, radius, z0, z1, x=0, y=0):
+        regions.append(
+            surface(
+                name,
+                role,
+                "Cylinder",
+                [x, y, (z0 + z1) / 2],
+                2 * pi * radius * (z1 - z0),
+                radius=radius,
+            )
+        )
+
+    def land(name, role, rin, rout, z, x=0, y=0):
+        regions.append(surface(name, role, "Plane", [x, y, z], pi * (rout**2 - rin**2)))
+
+    wall("flange", "rim", outer, 0, 12)
+    wall("pilot", "register", pilot, -3, 0)
+    wall("hub", "outside", hub, 12, top)
+    wall("passage", "shaft clearance", r - 4, -3, 6)
+    wall("seat", "bearing fit", r, 6, top - 1)
+    land("seat", "shoulder", r - 4, r, 6)
+    land("lead", "entry face", r + 1, hub, top)
+    wall("groove", "inner", r + 7, 0, 2)
+    wall("groove", "outer", r + 10, 0, 2)
+    land("groove", "floor", r + 7, r + 10, 2)
+    land("flange", "inner contact", pilot, r + 7, 0)
+    regions.append(
+        surface(
+            "flange",
+            "outer contact",
+            "Plane",
+            [0, 0, 0],
+            pi * (outer**2 - (r + 10) ** 2 - 6 * 3.3**2),
+        )
+    )
+    for i in range(6):
+        x, y = (round(pitch * f(i * pi / 3), 10) for f in (cos, sin))
+        hole, pocket = f"bolt_{i}", f"recess_{i}"
+        tree.extend(
+            [
+                feature(hole, "cut", ["z", x, y, -1, 14, 3.3], "pcd"),
+                feature(pocket, "cut", ["z", x, y, 5, 8, 5.5], "pcd"),
+            ]
+        )
+        wall(hole, "clearance", 3.3, 0, 5, x, y)
+        wall(pocket, "head clearance", 5.5, 5, 12, x, y)
+        land(pocket, "head seat", 3.3, 5.5, 5, x, y)
+    volume = pi * (
+        12 * outer**2
+        + 3 * pilot**2
+        + (top - 12) * hub**2
+        - 9 * (r - 4) ** 2
+        - depth * r**2
+        - r
+        - 1 / 3
+        - 2 * ((r + 10) ** 2 - (r + 7) ** 2)
+        - 6 * (5 * 3.3**2 + 7 * 5.5**2)
+    )
+    return (
+        tree,
+        regions,
+        volume,
+        {
+            "pilot_land_mm": (r + 7 - pilot, 3),
+            "hub_to_recess_mm": (pitch - 5.5 - hub, 6),
+            "groove_to_hole_mm": (pitch - 3.3 - r - 10, 4),
+        },
+    )
+
+
+BUILDERS = {"bushing": bushing, "clevis": clevis, "sink": sink, "housing": housing}
 
 
 def design(family, p):
