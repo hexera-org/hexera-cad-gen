@@ -1,0 +1,6 @@
+#!/bin/sh
+set -eu
+export DATA_GEN_CALLER="$PWD"
+cd "$(dirname "$0")"
+export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1
+exec "${PYTHON:-python3}" -B -m ops.cli "$@"

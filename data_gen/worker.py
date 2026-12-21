@@ -1,0 +1,55 @@
+"""CAD-only path of the original disposable construction worker."""
+
+import json
+from pathlib import Path
+
+import gmsh
+
+from .crosscheck import compare, gauge_conflicts
+from .inspect import import_step, inspect_step, shape_facts, verdict
+from .program import build
+from .strict import loads
+
+
+def measure(case, directory):
+    path = directory / "part.step"
+    trace = []
+    gmsh.clear()
+    gmsh.model.add("candidate")
+    build(case["steps"], trace)
+    before = shape_facts()
+    gmsh.write(str(path))
+    result = inspect_step(path, case["spec"], case["values"], before)
+    checks = result["checks"]
+    if result["structure"] == "pass":
+        checks.update(gauge_conflicts(case, checks))
+    import_step(path)
+    comparison = compare(result["facts"]["bounds"], case["steps"])
+    ineffective = [s["id"] for s in trace if not s["effective"]]
+    checks["effective_steps"] = {
+        "status": "fail" if ineffective else "pass",
+        "ineffective": ineffective,
+    }
+    status = verdict(checks)
+    if comparison["status"] == "disagreement" or (
+        status == "pass" and comparison["status"] != "consistent"
+    ):
+        status = "unverified"
+    return {
+        **result,
+        "before": before,
+        "status": status,
+        "trace": trace,
+        "crosscheck": comparison,
+    }
+
+
+if __name__ == "__main__":
+    root = Path("/work")
+    gmsh.initialize()
+    gmsh.option.setNumber("General.Terminal", 0)
+    try:
+        row = measure(loads((root / "case.json").read_bytes()), root)
+        (root / "report.json").write_text(json.dumps(row, allow_nan=False))
+    finally:
+        gmsh.finalize()

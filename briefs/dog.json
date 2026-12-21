@@ -1,0 +1,196 @@
+{
+  "family": "dog",
+  "brief": "Hex drive lug on a stepped bed; keep the side approach spaces clear and retain the raised stop.",
+  "parameters": {
+    "x": [
+      0,
+      -4,
+      4
+    ],
+    "angle": [
+      0,
+      -28,
+      42
+    ]
+  },
+  "program": [
+    {
+      "id": "bed",
+      "op": "add",
+      "shape": [
+        "box",
+        -24,
+        -12,
+        0,
+        48,
+        24,
+        7
+      ]
+    },
+    {
+      "id": "stop",
+      "op": "add",
+      "shape": [
+        "box",
+        -24,
+        -12,
+        7,
+        48,
+        3,
+        6
+      ]
+    },
+    {
+      "id": "step",
+      "op": "cut",
+      "shape": [
+        "box",
+        -12,
+        9,
+        4,
+        24,
+        3,
+        3
+      ]
+    },
+    {
+      "id": "feature",
+      "op": "add",
+      "shape": [
+        "prism",
+        "$x",
+        2,
+        7,
+        5,
+        5,
+        6,
+        7
+      ]
+    },
+    {
+      "id": "relief",
+      "op": "cut",
+      "shape": [
+        "rotbox",
+        0,
+        -2,
+        0,
+        8,
+        3,
+        2,
+        "$angle"
+      ]
+    }
+  ],
+  "edits": [
+    {
+      "id": "suppress",
+      "kind": "control",
+      "step": "relief",
+      "replace": null,
+      "target": null
+    },
+    {
+      "id": "blocked_0",
+      "kind": "mutant",
+      "step": "feature",
+      "replace": [
+        "prism",
+        -15,
+        2,
+        7,
+        5,
+        5,
+        6,
+        7
+      ],
+      "target": "region:regions_0"
+    },
+    {
+      "id": "blocked_1",
+      "kind": "mutant",
+      "step": "feature",
+      "replace": [
+        "prism",
+        15,
+        2,
+        7,
+        5,
+        5,
+        6,
+        7
+      ],
+      "target": "region:regions_1"
+    }
+  ],
+  "source": "Original AI-authored Forge V14 feature transfer",
+  "spec": {
+    "bounds": [
+      -24,
+      -12,
+      0,
+      24,
+      12,
+      13
+    ],
+    "topology": {
+      "handles": 0,
+      "cavities": 0
+    },
+    "parameter_regions": [],
+    "regions": [
+      {
+        "expect": "void",
+        "shape": [
+          "box",
+          -18,
+          -1,
+          7,
+          6,
+          6,
+          6
+        ],
+        "id": "regions_0"
+      },
+      {
+        "expect": "void",
+        "shape": [
+          "box",
+          12,
+          -1,
+          7,
+          6,
+          6,
+          6
+        ],
+        "id": "regions_1"
+      },
+      {
+        "expect": "material",
+        "shape": [
+          "box",
+          -24,
+          -12,
+          0,
+          48,
+          3,
+          13
+        ],
+        "id": "regions_2"
+      },
+      {
+        "expect": "material",
+        "shape": [
+          "box",
+          -10,
+          -5,
+          2,
+          20,
+          13,
+          5
+        ],
+        "id": "regions_3"
+      }
+    ]
+  }
+}

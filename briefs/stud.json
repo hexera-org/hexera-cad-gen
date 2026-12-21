@@ -1,0 +1,199 @@
+{
+  "family": "stud",
+  "brief": "Tapered locating stud on a channel shoe. Keep tool clearances at the sides and both raised rails.",
+  "parameters": {
+    "x": [
+      0,
+      -4,
+      4
+    ],
+    "angle": [
+      0,
+      -28,
+      42
+    ]
+  },
+  "program": [
+    {
+      "id": "web",
+      "op": "add",
+      "shape": [
+        "box",
+        -21,
+        -11,
+        0,
+        42,
+        22,
+        6
+      ]
+    },
+    {
+      "id": "cap_a",
+      "op": "add",
+      "shape": [
+        "box",
+        -21,
+        8,
+        6,
+        42,
+        3,
+        7
+      ]
+    },
+    {
+      "id": "cap_b",
+      "op": "add",
+      "shape": [
+        "box",
+        -21,
+        -11,
+        6,
+        42,
+        3,
+        7
+      ]
+    },
+    {
+      "id": "feature",
+      "op": "add",
+      "shape": [
+        "frustum",
+        "$x",
+        0,
+        6,
+        0,
+        0,
+        6,
+        5,
+        2.5
+      ]
+    },
+    {
+      "id": "relief",
+      "op": "cut",
+      "shape": [
+        "rotbox",
+        0,
+        0,
+        0,
+        8,
+        3,
+        2,
+        "$angle"
+      ]
+    }
+  ],
+  "edits": [
+    {
+      "id": "suppress",
+      "kind": "control",
+      "step": "relief",
+      "replace": null,
+      "target": null
+    },
+    {
+      "id": "blocked_0",
+      "kind": "mutant",
+      "step": "feature",
+      "replace": [
+        "frustum",
+        -13,
+        0,
+        6,
+        0,
+        0,
+        6,
+        5,
+        2.5
+      ],
+      "target": "region:regions_0"
+    },
+    {
+      "id": "blocked_1",
+      "kind": "mutant",
+      "step": "feature",
+      "replace": [
+        "frustum",
+        13,
+        0,
+        6,
+        0,
+        0,
+        6,
+        5,
+        2.5
+      ],
+      "target": "region:regions_1"
+    }
+  ],
+  "source": "Original AI-authored Forge V14 feature transfer",
+  "spec": {
+    "bounds": [
+      -21,
+      -11,
+      0,
+      21,
+      11,
+      13
+    ],
+    "topology": {
+      "handles": 0,
+      "cavities": 0
+    },
+    "parameter_regions": [],
+    "regions": [
+      {
+        "expect": "void",
+        "shape": [
+          "box",
+          -16,
+          -3,
+          6,
+          6,
+          6,
+          7
+        ],
+        "id": "regions_0"
+      },
+      {
+        "expect": "void",
+        "shape": [
+          "box",
+          10,
+          -3,
+          6,
+          6,
+          6,
+          7
+        ],
+        "id": "regions_1"
+      },
+      {
+        "expect": "material",
+        "shape": [
+          "box",
+          -21,
+          8,
+          0,
+          42,
+          3,
+          13
+        ],
+        "id": "regions_2"
+      },
+      {
+        "expect": "material",
+        "shape": [
+          "box",
+          -21,
+          -11,
+          0,
+          42,
+          3,
+          13
+        ],
+        "id": "regions_3"
+      }
+    ]
+  }
+}

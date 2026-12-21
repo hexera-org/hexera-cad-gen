@@ -1,0 +1,280 @@
+{
+  "family": "angle_seat",
+  "source": "Original AI-authored V15 profile study",
+  "brief": "Translate the elbow cut feature on a relieved link. Preserve all four interface boxes and both solid end pads.",
+  "parameters": {
+    "x": [
+      19,
+      23
+    ]
+  },
+  "program": [
+    {
+      "id": "stock",
+      "op": "add",
+      "shape": [
+        "profile",
+        0,
+        0,
+        0,
+        7,
+        12,
+        0,
+        0,
+        5,
+        0,
+        7,
+        1,
+        31,
+        1,
+        33,
+        0,
+        38,
+        0,
+        38,
+        26,
+        34,
+        26,
+        31,
+        25,
+        7,
+        25,
+        4,
+        26,
+        0,
+        26
+      ]
+    },
+    {
+      "id": "feature",
+      "op": "cut",
+      "shape": [
+        "profile",
+        "$x",
+        13,
+        3,
+        4,
+        10,
+        6,
+        -2,
+        2,
+        -2,
+        2,
+        2,
+        -2,
+        2,
+        -2,
+        6,
+        -6,
+        6,
+        -6,
+        -2,
+        -2,
+        -2,
+        -2,
+        -6,
+        6,
+        -6
+      ]
+    }
+  ],
+  "edits": [
+    {
+      "id": "move_0",
+      "kind": "mutant",
+      "step": "feature",
+      "replace": [
+        "profile",
+        15,
+        13,
+        3,
+        4,
+        10,
+        6,
+        -2,
+        2,
+        -2,
+        2,
+        2,
+        -2,
+        2,
+        -2,
+        6,
+        -6,
+        6,
+        -6,
+        -2,
+        -2,
+        -2,
+        -2,
+        -6,
+        6,
+        -6
+      ],
+      "target": "region:regions_0"
+    },
+    {
+      "id": "move_2",
+      "kind": "mutant",
+      "step": "feature",
+      "replace": [
+        "profile",
+        19,
+        9,
+        3,
+        4,
+        10,
+        6,
+        -2,
+        2,
+        -2,
+        2,
+        2,
+        -2,
+        2,
+        -2,
+        6,
+        -6,
+        6,
+        -6,
+        -2,
+        -2,
+        -2,
+        -2,
+        -6,
+        6,
+        -6
+      ],
+      "target": "region:regions_2"
+    },
+    {
+      "id": "move_3",
+      "kind": "control",
+      "step": "feature",
+      "replace": [
+        "profile",
+        19,
+        17,
+        3,
+        4,
+        10,
+        6,
+        -2,
+        2,
+        -2,
+        2,
+        2,
+        -2,
+        2,
+        -2,
+        6,
+        -6,
+        6,
+        -6,
+        -2,
+        -2,
+        -2,
+        -2,
+        -6,
+        6,
+        -6
+      ],
+      "target": null
+    }
+  ],
+  "spec": {
+    "bounds": [
+      0,
+      0,
+      0,
+      38,
+      26,
+      7
+    ],
+    "topology": {
+      "handles": 0,
+      "cavities": 0
+    },
+    "regions": [
+      {
+        "expect": "material",
+        "shape": [
+          "box",
+          10,
+          12,
+          4,
+          2,
+          2,
+          2
+        ],
+        "id": "regions_0"
+      },
+      {
+        "expect": "material",
+        "shape": [
+          "box",
+          26,
+          12,
+          4,
+          2,
+          2,
+          2
+        ],
+        "id": "regions_1"
+      },
+      {
+        "expect": "material",
+        "shape": [
+          "box",
+          18,
+          4,
+          4,
+          2,
+          2,
+          2
+        ],
+        "id": "regions_2"
+      },
+      {
+        "expect": "material",
+        "shape": [
+          "box",
+          18,
+          20,
+          4,
+          2,
+          2,
+          2
+        ],
+        "id": "regions_3"
+      },
+      {
+        "expect": "material",
+        "shape": [
+          "box",
+          0,
+          0,
+          0,
+          4,
+          26,
+          7
+        ],
+        "id": "regions_4"
+      },
+      {
+        "expect": "material",
+        "shape": [
+          "box",
+          34,
+          0,
+          0,
+          4,
+          26,
+          7
+        ],
+        "id": "regions_5"
+      }
+    ],
+    "parameter_regions": []
+  }
+}

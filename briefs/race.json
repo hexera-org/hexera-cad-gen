@@ -1,0 +1,185 @@
+{
+  "family": "race",
+  "brief": "Semicircular race on a circular flange. Preserve index holes and opposed radial lands.",
+  "parameters": {
+    "x": [
+      0,
+      -4,
+      4
+    ],
+    "angle": [
+      0,
+      -28,
+      42
+    ]
+  },
+  "program": [
+    {
+      "id": "flange",
+      "op": "add",
+      "shape": [
+        "z",
+        0,
+        0,
+        0,
+        8,
+        24
+      ]
+    },
+    {
+      "id": "pin_a",
+      "op": "cut",
+      "shape": [
+        "z",
+        0,
+        -17,
+        0,
+        8,
+        3.2
+      ]
+    },
+    {
+      "id": "pin_b",
+      "op": "cut",
+      "shape": [
+        "z",
+        0,
+        17,
+        0,
+        8,
+        3.2
+      ]
+    },
+    {
+      "id": "feature",
+      "op": "cut",
+      "shape": [
+        "torus",
+        "$x",
+        0,
+        8,
+        6,
+        2
+      ]
+    },
+    {
+      "id": "relief",
+      "op": "cut",
+      "shape": [
+        "rotbox",
+        0,
+        0,
+        0,
+        8,
+        4,
+        2,
+        "$angle"
+      ]
+    }
+  ],
+  "edits": [
+    {
+      "id": "suppress",
+      "kind": "control",
+      "step": "relief",
+      "replace": null,
+      "target": null
+    },
+    {
+      "id": "blocked_0",
+      "kind": "mutant",
+      "step": "feature",
+      "replace": [
+        "torus",
+        -14,
+        0,
+        8,
+        6,
+        2
+      ],
+      "target": "region:regions_0"
+    },
+    {
+      "id": "blocked_1",
+      "kind": "mutant",
+      "step": "feature",
+      "replace": [
+        "torus",
+        14,
+        0,
+        8,
+        6,
+        2
+      ],
+      "target": "region:regions_1"
+    }
+  ],
+  "source": "Original AI-authored Forge V14 feature transfer",
+  "spec": {
+    "bounds": [
+      -24,
+      -24,
+      0,
+      24,
+      24,
+      8
+    ],
+    "topology": {
+      "handles": 2,
+      "cavities": 0
+    },
+    "parameter_regions": [],
+    "regions": [
+      {
+        "expect": "material",
+        "shape": [
+          "box",
+          -17,
+          4,
+          0,
+          4,
+          4,
+          8
+        ],
+        "id": "regions_0"
+      },
+      {
+        "expect": "material",
+        "shape": [
+          "box",
+          13,
+          4,
+          0,
+          4,
+          4,
+          8
+        ],
+        "id": "regions_1"
+      },
+      {
+        "expect": "void",
+        "shape": [
+          "z",
+          0,
+          -17,
+          0,
+          8,
+          2.5
+        ],
+        "id": "regions_2"
+      },
+      {
+        "expect": "void",
+        "shape": [
+          "z",
+          0,
+          17,
+          0,
+          8,
+          2.5
+        ],
+        "id": "regions_3"
+      }
+    ]
+  }
+}

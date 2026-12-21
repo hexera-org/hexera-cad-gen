@@ -1,0 +1,200 @@
+{
+  "family": "bumper",
+  "brief": "Rounded contact on the side of a carriage. Preserve side clearances and rear end stops.",
+  "parameters": {
+    "x": [
+      0,
+      -4,
+      4
+    ],
+    "angle": [
+      0,
+      -28,
+      42
+    ]
+  },
+  "program": [
+    {
+      "id": "carriage",
+      "op": "add",
+      "shape": [
+        "box",
+        -22,
+        -10,
+        0,
+        44,
+        20,
+        12
+      ]
+    },
+    {
+      "id": "left",
+      "op": "add",
+      "shape": [
+        "box",
+        -22,
+        10,
+        0,
+        4,
+        4,
+        12
+      ]
+    },
+    {
+      "id": "right",
+      "op": "add",
+      "shape": [
+        "box",
+        18,
+        10,
+        0,
+        4,
+        4,
+        12
+      ]
+    },
+    {
+      "id": "hook",
+      "op": "cut",
+      "shape": [
+        "box",
+        -8,
+        -10,
+        5,
+        16,
+        3,
+        7
+      ]
+    },
+    {
+      "id": "feature",
+      "op": "add",
+      "shape": [
+        "sphere",
+        "$x",
+        8,
+        6,
+        5
+      ]
+    },
+    {
+      "id": "relief",
+      "op": "cut",
+      "shape": [
+        "rotbox",
+        0,
+        0,
+        0,
+        9,
+        4,
+        2,
+        "$angle"
+      ]
+    }
+  ],
+  "edits": [
+    {
+      "id": "suppress",
+      "kind": "control",
+      "step": "relief",
+      "replace": null,
+      "target": null
+    },
+    {
+      "id": "blocked_0",
+      "kind": "mutant",
+      "step": "feature",
+      "replace": [
+        "sphere",
+        -13,
+        8,
+        6,
+        5
+      ],
+      "target": "region:regions_0"
+    },
+    {
+      "id": "blocked_1",
+      "kind": "mutant",
+      "step": "feature",
+      "replace": [
+        "sphere",
+        13,
+        8,
+        6,
+        5
+      ],
+      "target": "region:regions_1"
+    }
+  ],
+  "source": "Original AI-authored Forge V14 feature transfer",
+  "spec": {
+    "bounds": [
+      -22,
+      -10,
+      0,
+      22,
+      14,
+      12
+    ],
+    "topology": {
+      "handles": 0,
+      "cavities": 0
+    },
+    "parameter_regions": [],
+    "regions": [
+      {
+        "expect": "void",
+        "shape": [
+          "box",
+          -16,
+          10,
+          1,
+          6,
+          4,
+          10
+        ],
+        "id": "regions_0"
+      },
+      {
+        "expect": "void",
+        "shape": [
+          "box",
+          10,
+          10,
+          1,
+          6,
+          4,
+          10
+        ],
+        "id": "regions_1"
+      },
+      {
+        "expect": "material",
+        "shape": [
+          "box",
+          -22,
+          10,
+          0,
+          4,
+          4,
+          12
+        ],
+        "id": "regions_2"
+      },
+      {
+        "expect": "material",
+        "shape": [
+          "box",
+          18,
+          10,
+          0,
+          4,
+          4,
+          12
+        ],
+        "id": "regions_3"
+      }
+    ]
+  }
+}

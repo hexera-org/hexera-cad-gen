@@ -1,0 +1,187 @@
+{
+  "family": "detent",
+  "brief": "Spherical detent recess in the side of a slide. Preserve the two guide lands and top rail.",
+  "parameters": {
+    "x": [
+      0,
+      -4,
+      4
+    ],
+    "angle": [
+      0,
+      -28,
+      42
+    ]
+  },
+  "program": [
+    {
+      "id": "slide",
+      "op": "add",
+      "shape": [
+        "box",
+        -23,
+        -9,
+        0,
+        46,
+        18,
+        14
+      ]
+    },
+    {
+      "id": "rail",
+      "op": "add",
+      "shape": [
+        "box",
+        -20,
+        4,
+        14,
+        40,
+        4,
+        3
+      ]
+    },
+    {
+      "id": "keyway",
+      "op": "cut",
+      "shape": [
+        "box",
+        -18,
+        5,
+        7,
+        36,
+        4,
+        3
+      ]
+    },
+    {
+      "id": "feature",
+      "op": "cut",
+      "shape": [
+        "sphere",
+        "$x",
+        -11,
+        7,
+        5
+      ]
+    },
+    {
+      "id": "relief",
+      "op": "cut",
+      "shape": [
+        "rotbox",
+        0,
+        1,
+        0,
+        10,
+        3,
+        2,
+        "$angle"
+      ]
+    }
+  ],
+  "edits": [
+    {
+      "id": "suppress",
+      "kind": "control",
+      "step": "relief",
+      "replace": null,
+      "target": null
+    },
+    {
+      "id": "blocked_0",
+      "kind": "mutant",
+      "step": "feature",
+      "replace": [
+        "sphere",
+        -14,
+        -11,
+        7,
+        5
+      ],
+      "target": "region:regions_0"
+    },
+    {
+      "id": "blocked_1",
+      "kind": "mutant",
+      "step": "feature",
+      "replace": [
+        "sphere",
+        14,
+        -11,
+        7,
+        5
+      ],
+      "target": "region:regions_1"
+    }
+  ],
+  "source": "Original AI-authored Forge V14 feature transfer",
+  "spec": {
+    "bounds": [
+      -23,
+      -9,
+      0,
+      23,
+      9,
+      17
+    ],
+    "topology": {
+      "handles": 0,
+      "cavities": 0
+    },
+    "parameter_regions": [],
+    "regions": [
+      {
+        "expect": "material",
+        "shape": [
+          "box",
+          -17,
+          -9,
+          2,
+          6,
+          4,
+          10
+        ],
+        "id": "regions_0"
+      },
+      {
+        "expect": "material",
+        "shape": [
+          "box",
+          11,
+          -9,
+          2,
+          6,
+          4,
+          10
+        ],
+        "id": "regions_1"
+      },
+      {
+        "expect": "material",
+        "shape": [
+          "box",
+          -20,
+          4,
+          14,
+          40,
+          4,
+          3
+        ],
+        "id": "regions_2"
+      },
+      {
+        "expect": "void",
+        "shape": [
+          "box",
+          -18,
+          5,
+          7,
+          36,
+          4,
+          3
+        ],
+        "id": "regions_3"
+      }
+    ]
+  }
+}

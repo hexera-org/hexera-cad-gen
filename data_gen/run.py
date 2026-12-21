@@ -1,0 +1,25 @@
+"""One bounded, isolated invocation per CAD program and parameter assignment."""
+
+import subprocess
+
+from .isolation import ENV, kernel
+from .ledger import durable as write
+from .strict import loads
+
+
+def attempt(case, root, timeout):
+    directory = root / case["id"]
+    directory.mkdir(mode=0o700)
+    write(directory / "case.json", {k: case[k] for k in ("steps", "values", "spec")})
+    try:
+        subprocess.run(
+            kernel(directory, "worker"),
+            check=True,
+            timeout=timeout,
+            env=ENV,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
+        return loads((directory / "report.json").read_bytes())
+    except (OSError, subprocess.SubprocessError, ValueError):
+        return {"status": "unverified", "error": {"stage": "worker"}}

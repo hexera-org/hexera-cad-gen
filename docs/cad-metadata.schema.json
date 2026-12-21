@@ -1,0 +1,87 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "data-gen/cad/1 metadata.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["units", "handedness", "authored", "proposed", "unknown", "selectors", "measured_regions", "measured_step"],
+  "properties": {
+    "units": {"const": "mm"},
+    "handedness": {"const": "right"},
+    "authored": {
+      "type": "object", "additionalProperties": false,
+      "required": ["purpose", "frame", "context"],
+      "properties": {
+        "purpose": {"$ref": "#/$defs/text"},
+        "frame": {"$ref": "#/$defs/text"},
+        "context": {"$ref": "#/$defs/text"}
+      }
+    },
+    "proposed": {
+      "type": "object", "additionalProperties": false,
+      "required": ["material", "process"],
+      "properties": {
+        "material": {"$ref": "#/$defs/text"},
+        "process": {"$ref": "#/$defs/text"}
+      }
+    },
+    "unknown": {
+      "type": "array", "uniqueItems": true, "minItems": 4,
+      "items": {"enum": ["service_conditions", "tolerances", "mating_part_dimensions", "material_properties"]}
+    },
+    "selectors": {
+      "type": "array", "minItems": 1, "uniqueItems": true,
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["id", "feature", "role", "type", "axis", "radius_mm", "area_mm2", "center_mm"],
+        "properties": {
+          "id": {"$ref": "#/$defs/id"},
+          "feature": {"type": "string", "pattern": "^[a-z][a-z0-9_]{0,47}$"},
+          "role": {"$ref": "#/$defs/text"},
+          "type": {"enum": ["Cylinder", "Plane"]},
+          "axis": {"enum": ["x", "y", "z"]},
+          "radius_mm": {"type": ["null", "number"]},
+          "area_mm2": {"$ref": "#/$defs/positive"},
+          "center_mm": {"$ref": "#/$defs/vector"}
+        },
+        "if": {"properties": {"type": {"const": "Plane"}}},
+        "then": {"properties": {"radius_mm": {"type": "null"}}},
+        "else": {"properties": {"radius_mm": {"$ref": "#/$defs/positive"}}}
+      }
+    },
+    "measured_regions": {
+      "type": "object", "minProperties": 1,
+      "propertyNames": {"$ref": "#/$defs/id"},
+      "additionalProperties": {
+        "type": "object", "additionalProperties": false,
+        "required": ["type", "center_mm", "extent_mm", "area_mm2"],
+        "properties": {
+          "type": {"enum": ["Cylinder", "Plane"]},
+          "center_mm": {"$ref": "#/$defs/vector"},
+          "extent_mm": {"$ref": "#/$defs/vector", "items": {"minimum": 0}},
+          "area_mm2": {"$ref": "#/$defs/positive"}
+        }
+      }
+    },
+    "measured_step": {
+      "type": "object", "additionalProperties": false,
+      "required": ["solids", "shells", "faces", "edge_incidence_errors", "loose_entities", "boundary_euler", "bounds", "inertia_mm5", "center_mm", "area_mm2", "volume_mm3"],
+      "properties": {
+        "solids": {"const": 1}, "shells": {"const": 1},
+        "faces": {"type": "integer", "minimum": 1},
+        "edge_incidence_errors": {"const": 0}, "loose_entities": {"const": 0},
+        "boundary_euler": {"type": "integer", "multipleOf": 2, "maximum": 2},
+        "bounds": {"type": "array", "minItems": 6, "maxItems": 6, "items": {"type": "number"}},
+        "inertia_mm5": {"type": "array", "minItems": 9, "maxItems": 9, "items": {"type": "number"}},
+        "center_mm": {"$ref": "#/$defs/vector"},
+        "area_mm2": {"$ref": "#/$defs/positive"},
+        "volume_mm3": {"$ref": "#/$defs/positive"}
+      }
+    }
+  },
+  "$defs": {
+    "text": {"type": "string", "minLength": 1},
+    "id": {"type": "string", "pattern": "^[a-z][a-z0-9_]*:[a-z][a-z0-9_]*$"},
+    "positive": {"type": "number", "exclusiveMinimum": 0},
+    "vector": {"type": "array", "minItems": 3, "maxItems": 3, "items": {"type": "number"}}
+  }
+}

@@ -1,0 +1,182 @@
+{
+  "family": "broach",
+  "brief": "Polygonal relief on a hexagonal tooling plate; keep both side lands and the central witness hole.",
+  "parameters": {
+    "x": [
+      0,
+      -4,
+      4
+    ],
+    "angle": [
+      0,
+      -28,
+      42
+    ]
+  },
+  "program": [
+    {
+      "id": "plate",
+      "op": "add",
+      "shape": [
+        "prism",
+        0,
+        0,
+        0,
+        28,
+        10,
+        6,
+        0
+      ]
+    },
+    {
+      "id": "locator",
+      "op": "cut",
+      "shape": [
+        "z",
+        0,
+        -14,
+        0,
+        10,
+        3.8
+      ]
+    },
+    {
+      "id": "feature",
+      "op": "cut",
+      "shape": [
+        "prism",
+        "$x",
+        7,
+        4,
+        5,
+        6,
+        5,
+        13
+      ]
+    },
+    {
+      "id": "relief",
+      "op": "cut",
+      "shape": [
+        "rotbox",
+        0,
+        -3,
+        0,
+        9,
+        3,
+        2,
+        "$angle"
+      ]
+    }
+  ],
+  "edits": [
+    {
+      "id": "suppress",
+      "kind": "control",
+      "step": "relief",
+      "replace": null,
+      "target": null
+    },
+    {
+      "id": "blocked_0",
+      "kind": "mutant",
+      "step": "feature",
+      "replace": [
+        "prism",
+        -14,
+        7,
+        4,
+        5,
+        6,
+        5,
+        13
+      ],
+      "target": "region:regions_0"
+    },
+    {
+      "id": "blocked_1",
+      "kind": "mutant",
+      "step": "feature",
+      "replace": [
+        "prism",
+        14,
+        7,
+        4,
+        5,
+        6,
+        5,
+        13
+      ],
+      "target": "region:regions_1"
+    }
+  ],
+  "source": "Original AI-authored Forge V14 feature transfer",
+  "spec": {
+    "bounds": [
+      -28,
+      -24.24871130596428,
+      0,
+      28,
+      24.24871130596428,
+      10
+    ],
+    "topology": {
+      "handles": 1,
+      "cavities": 0
+    },
+    "parameter_regions": [],
+    "regions": [
+      {
+        "expect": "material",
+        "shape": [
+          "box",
+          -17,
+          4,
+          0,
+          6,
+          6,
+          10
+        ],
+        "id": "regions_0"
+      },
+      {
+        "expect": "material",
+        "shape": [
+          "box",
+          11,
+          4,
+          0,
+          6,
+          6,
+          10
+        ],
+        "id": "regions_1"
+      },
+      {
+        "expect": "void",
+        "shape": [
+          "z",
+          0,
+          -14,
+          0,
+          10,
+          3
+        ],
+        "id": "regions_2"
+      },
+      {
+        "expect": "material",
+        "shape": [
+          "box",
+          -9,
+          2,
+          0,
+          18,
+          11,
+          4
+        ],
+        "id": "regions_3"
+      }
+    ]
+  }
+}

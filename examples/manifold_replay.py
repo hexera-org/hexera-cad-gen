@@ -27,4 +27,4 @@ def propose(request):
 
 
 if __name__ == "__main__":
-    print(json.dumps(propose(json.load(sys.stdin))))
+    print(json.dumps({"program": propose(json.load(sys.stdin))}))
