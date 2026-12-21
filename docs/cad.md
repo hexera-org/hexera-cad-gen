@@ -20,6 +20,28 @@ This is not proof of geometric uniqueness or correctness outside the grid.
 Hidden fault edits are not passed to the author or scored as grid entries.
 `cad-author` retains up to three trials separately, then rechecks the winner.
 
+### Section configurations
+
+`cad-briefs` lists the fixed section IDs accepted by `cad-program` and
+`cad-author`. Each is a single-assignment `data-gen/program/1` brief: select
+another ID to regenerate linked dimensions. There is no expression evaluator.
+
+* V28A: `heat_bar`, `tie_tube`, `torsion` (round shaft) and `flexure` (T)
+  plus single-axis increases of 10, 25, 50 or 100 percent. For instance,
+  `flexure_web_25` widens the centred web from 3 to 3.75 mm. The sleeve bore
+  stays at radius 4 mm. `section.exceeds_stock` in metadata names dimensions
+  over the archived ceilings. These stress cases are retained for geometry
+  testing and are not stock-qualified designs.
+* V28C: `i_beam`, `channel` and `tube` (rectangular), 600 mm along +X.
+  Suffixes give width along Y (16/20/24), height along Z (20/24/28) and
+  uniform thickness (2/3/4), in mm. The channel opens toward +Y.
+
+`measured_section` records area and centroidal second moment about the Y
+axis derived from the imported volume and inertia. Publication checks both
+against section formulas, checks the centroid and, for round sections, the
+polar second moment. These are geometric quantities only. The historical
+material, load and response models are not part of these packages.
+
 ## data-gen/carrier/1 — coordinated assembly
 
 `cad-carrier --od N` accepts integer bearing outer diameters 28–34 mm.

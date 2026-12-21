@@ -29,6 +29,21 @@ signatures. `cad-collection` separately exercises three dimensional recipes.
 The carrier is a coordinated four-component assembly. These are synthetic
 references, not a general manufacturability or model-performance benchmark.
 
+## Rebuild archived sections
+
+```sh
+./data-gen cad-briefs
+./data-gen cad-program channel_20_24_3 artifacts/channel
+./data-gen cad-verify artifacts/channel
+./data-gen cad-library artifacts/extended --include-sections
+```
+
+The extended library adds 117 fixed configurations across seven section
+families (148 packages, 324 checked assignments in total). These are variants,
+not 117 independent design concepts. Use `cad-briefs` to see dimensions and
+which historical edits exceed the original stock limits. The default library
+is unchanged. See [section conventions](docs/cad.md#section-configurations).
+
 ## Author a complete program
 
 ```sh

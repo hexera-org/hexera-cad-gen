@@ -10,6 +10,7 @@ from ..isolation import ENV, ROOT, kernel
 from ..recheck import stable_step
 from ..run import attempt
 from ..strict import loads
+from . import sections
 from .package import encode, publish, seal
 
 ASSEMBLY = "data-gen/carrier/1"
@@ -19,20 +20,23 @@ BRIEFS = {
     for folder in ("briefs", "studio", "pilot")
     for path in sorted((ROOT / folder).glob("*.json"))
 }
+ALL_BRIEFS = tuple(sorted(BRIEFS.keys() | sections.CONFIGS.keys()))
 
 
 def document(name):
-    if not isinstance(name, str) or name not in BRIEFS:
+    if not isinstance(name, str) or name not in ALL_BRIEFS:
         raise ValueError("unknown brief")
+    if name in sections.CONFIGS:
+        return sections.document(name)
     return loads(BRIEFS[name].read_bytes())
 
 
-def library(root):
+def library(root, *, include_sections=False):
     root.mkdir(mode=0o700)
     parents = {}
     seen = set()
     grids = 0
-    for name in sorted(BRIEFS):
+    for name in ALL_BRIEFS if include_sections else sorted(BRIEFS):
         files = program_files(name, document(name)["program"])
         facts = loads(files["metadata.json"])["measured_step"]
         signature = measurement_key(facts)
@@ -108,12 +112,19 @@ def program_files(name, steps):
                 files["model.step"] = stable_step(
                     (Path(temp) / case["id"] / "part.step").read_bytes()
                 )
+    section = {}
+    if name in sections.CONFIGS:
+        section = {
+            "section": sections.dimensions(name),
+            "measured_section": sections.verify(name, reports[0]["facts"]),
+        }
     files["design.json"] = encode(
         {**job, "recipe": PROGRAM, "parameters": doc["parameters"]}
     )
     files["metadata.json"] = encode(
         {
             "units": "mm",
+            **section,
             "authored": doc["brief"],
             "requirements": doc["spec"],
             "measured_step": reports[0]["facts"],

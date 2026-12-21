@@ -120,12 +120,12 @@ def verify(root):
 def register(commands):
     import argparse
 
-    from .exchange import BRIEFS
+    from .exchange import ALL_BRIEFS
 
     author = commands.add_parser(
         "cad-author", help="run an isolated offline full-program adapter"
     )
-    author.add_argument("brief", choices=BRIEFS)
+    author.add_argument("brief", choices=ALL_BRIEFS, metavar="BRIEF")
     author.add_argument("directory", type=Path)
     author.add_argument("--author", required=True)
     author.add_argument(
@@ -140,7 +140,7 @@ def register(commands):
     program = commands.add_parser(
         "cad-program", help="verify a complete feature program against a fixed brief"
     )
-    program.add_argument("brief", choices=BRIEFS)
+    program.add_argument("brief", choices=ALL_BRIEFS, metavar="BRIEF")
     program.add_argument("directory", type=Path)
     program.add_argument(
         "--proposal",
@@ -155,24 +155,36 @@ def register(commands):
         "--parameters", default="{}", help="JSON integer overrides"
     )
     for name, help_text in [
-        (
-            "cad-library",
-            "export all reference programs and check their full parameter grids",
-        ),
+        ("cad-library", "export reference programs and check parameter grids"),
         ("cad-verify", "reconstruct and check a CAD package"),
         ("cad-collection", "generate one reference per family"),
     ]:
-        commands.add_parser(name, help=help_text).add_argument("directory", type=Path)
+        parser = commands.add_parser(name, help=help_text)
+        parser.add_argument("directory", type=Path)
+        if name == "cad-library":
+            parser.add_argument(
+                "--include-sections",
+                action="store_true",
+                help="also export V28 sectional configurations",
+            )
+    commands.add_parser("cad-briefs", help="list program briefs and section dimensions")
 
 
 def dispatch(args, caller):
+    if args.command == "cad-briefs":
+        from .exchange import BRIEFS, sections
+
+        return {
+            "programs": sorted(BRIEFS),
+            "sections": {k: sections.dimensions(k) for k in sections.CONFIGS},
+        }
     if args.command == "cad-list":
         return CATALOG
     root = caller / args.directory
     if args.command == "cad-library":
         from .exchange import library
 
-        return library(root)
+        return library(root, include_sections=args.include_sections)
     if args.command == "cad-author":
         from ..author import adapter
         from .exchange import author_package
