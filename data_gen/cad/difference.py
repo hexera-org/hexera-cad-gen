@@ -79,7 +79,45 @@ def compare(work, policy):
     return measure(before, after, policy)
 
 
+def _partition(body, windows):
+    """Measure both halves independently, not by subtracting scalar masses."""
+    occ = gmsh.model.occ
+    exterior = _protected(body, windows)
+    tools = [piece for shape in windows for piece in primitive(shape)]
+    interior, _ = occ.intersect(occ.copy(body), tools)
+    return exterior, {
+        "whole": _moments(body),
+        "inside": _moments(interior),
+        "outside": _moments(exterior),
+    }
+
+
+def _locality(before, after, policy):
+    from .edits import locality_status
+
+    windows = policy["windows"]
+    a, first = _partition(before, windows)
+    b, second = _partition(after, windows)
+    if not a or not b:
+        raise ValueError("no protected material to compare")
+    # On the protected side, retain the original two differences, intersection,
+    # mass balance and independent first-moment check. Never infer unchanged
+    # material just because the mass happens to match.
+    exterior = measure(a, b, {"windows": [], "mode": "either", "minimum_change_mm3": 0})
+    result = {
+        "proof": "locality",
+        "before": first,
+        "after": second,
+        "exterior": exterior,
+        "outside_mm3": exterior["symmetric_difference_mm3"],
+    }
+    result["status"], result["change_lower_bound_mm3"] = locality_status(result, policy)
+    return result
+
+
 def measure(before, after, policy):
+    if policy.get("proof") == "locality":
+        return _locality(before, after, policy)
     occ = gmsh.model.occ
     first, second = _mass(before), _mass(after)
     if not first or not second:

@@ -108,8 +108,10 @@ It is a regression control, not a measure of autonomous design ability.
 changing `bore` from 2 to 1.5 passed with swept edit windows at both bend
 settings. Changing `bend` from 10 to 12 regenerated and verified both
 solids, but the pairwise OCC subtraction and intersection volumes failed
-the existing balance tolerance. This edit comparison stays unverified;
-individually valid STEPs do not certify a protected edit.
+the existing balance tolerance. Whole-part comparison stays unverified.
+The separate [locality contract](session.md#protected-exterior-without-a-whole-part-overlap-estimate)
+checked the exterior of the first bend at both bore settings and measured
+zero exterior change. It does not recover the whole-part overlap.
 
 ## Research context
 

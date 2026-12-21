@@ -11,9 +11,11 @@ EPS = 1e-6
 MAX_PAIRS = 8192
 
 
-def _face(face, *, bends=False):
+def _face(face, *, bends=False, ruled=False):
     m = gmsh.model
     kind = m.getType(*face)
+    if ruled and kind == "BSpline surface":
+        return (kind, None, None, np.array(m.getBoundingBox(*face)))
     if kind not in ("Plane", "Cylinder") and not (bends and kind == "Torus"):
         return None
     props = m.getEntityProperties(*face)[1]
@@ -47,6 +49,18 @@ def _points(a, b, first, second, p, q):
     # both feet along their shared tangents into the trimmed overlap.
     ka, na, ca, _ = first
     kb, nb, cb, _ = second
+    if "BSpline surface" in (ka, kb):
+        yield p, q
+        m = gmsh.model
+        for face, other in ((a, b), (b, a)):
+            if m.getType(*face) != "BSpline surface":
+                continue
+            lo, hi = m.getParametrizationBounds(*face)
+            for uv in product((0.5, 0.25, 0.75), repeat=2):
+                point = m.getValue(*face, lo + (hi - lo) * uv)
+                target, _ = m.getClosestPoint(*other, point)
+                yield (point, target) if face == a else (target, point)
+        return
     if "Torus" in (ka, kb):
         yield p, q
         # Concentric elbows have a continuum of equal minima. The kernel
@@ -163,15 +177,21 @@ def _solid_segment(body, p, q, length):
             occ.remove(parts, recursive=True)
 
 
-def screen(minimum=MIN_WEB_MM, *, bends=False):
+def screen(minimum=MIN_WEB_MM, *, bends=False, ruled=False):
     m = gmsh.model
     (body,) = m.getEntities(3)
     faces = m.getEntities(2)
-    info = {f: props for f in faces if (props := _face(f, bends=bends)) is not None}
+    info = {
+        f: props
+        for f in faces
+        if (props := _face(f, bends=bends, ruled=ruled)) is not None
+    }
+    spline_count = sum(row[0] == "BSpline surface" for row in info.values())
     report = {
         "status": "pass",
         "minimum_mm": minimum,
-        "analytic_faces": len(info),
+        "analytic_faces": len(info) - spline_count,
+        **({"spline_faces": spline_count} if ruled else {}),
         "other_faces": len(faces) - len(info),
         "distance_queries": 0,
         "candidate_intervals": 0,
@@ -221,6 +241,14 @@ def screen(minimum=MIN_WEB_MM, *, bends=False):
                     "from_mm": p.tolist(),
                     "to_mm": q.tolist(),
                     "cylindrical_faces": int(ka == "Cylinder") + int(kb == "Cylinder"),
+                    **(
+                        {
+                            "spline_pair_faces": int(ka == "BSpline surface")
+                            + int(kb == "BSpline surface")
+                        }
+                        if ruled
+                        else {}
+                    ),
                     **(
                         {"toroidal_faces": int(ka == "Torus") + int(kb == "Torus")}
                         if bends

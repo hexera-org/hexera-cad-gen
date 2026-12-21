@@ -248,6 +248,8 @@ stage order and compares directional supports, topology, area and volume.
 For tangent line/arc routes see [round sweeps](sweeps.md). Use `sweep` as
 an add, cut or gauge, inspect toroidal faces with `faces:{"kind":"Torus"}`,
 and require intact inner or outer bend surfaces with `required_bends`.
+For changing polygon sections see [ruled lofts and section measurements](lofts.md).
+`required_sections` is available for any program, independently of lofts.
 
 Use a literal, `$name`, or an `=` formula for shape coordinates and dimensions.
 Inside a formula use plain names, parentheses, unary minus, `+ - * /`, and
@@ -439,6 +441,37 @@ not part of the recovered STEP history or agent feedback. A missing comparison
 or a contradiction between a zero residual and separately measured moments
 blocks release. Kernel tolerances can still obscure tiny changes. These tests
 do not replace dimensional requirements on features inside the windows.
+
+### Protected exterior without a whole-part overlap estimate
+
+`proof:"volume"` is the default. For `mode:"either"` only, a task author
+can instead request `proof:"locality"` **before** evaluation. Example for
+the first turn of the [routed tube](sweeps.md):
+
+```json
+{"edit_scopes":{"bend":{"proof":"locality","windows":[["box",26,-4,-4,18,19,8]],"minimum_change_mm3":1}}}
+```
+
+This is a different contract, not a fallback on failed Booleans. For each
+STEP, cut away the windows and independently intersect with them. Require
+nonempty protected material and balance of volume and all three first
+moments between these partitions and the original. The report's `whole`,
+`inside` and `outside` arrays contain volume in mm³ followed by the three
+first moments in mm⁴. Compare the **protected bodies** in both directions,
+including intersection volume, conservation and a separate moment check.
+Any measured exterior difference blocks a pass.
+
+The absolute volume change is at most the volume of the symmetric difference.
+`change_lower_bound_mm3` uses the smaller net change from the interior and
+whole-part measurements, each reduced by both volume guards (per input:
+max of 1e-7 mm³ and 1e-8 times its measured volume), floored at zero. This
+is a numerical screen, not a certified OCC error bound. Insufficient evidence
+for a positive minimum is `unverified`, including equal-volume relocations.
+With minimum zero the contract requires only an unchanged exterior. No
+whole-part IoU, separate gains/losses or exact change volume are inferred.
+Use the default proof for those quantities or one-way edits. `cad-diff`
+accepts the same policy; competition and corpus comparisons still use the
+default volume proof.
 
 ## Wall and bore inspection
 

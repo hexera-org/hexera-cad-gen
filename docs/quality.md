@@ -32,6 +32,12 @@ identical material. See [competing starts](session.md#competing-starts).
   faces in this screen. They bypass the bounding-box shortcut for pairs
   involving a torus and check additional locations for concentric elbows.
   A local flat cut can thin a bend while leaving both straight legs intact.
+* Programs containing a [loft](lofts.md) also include imported B-spline
+  surfaces. `spline_faces` counts those separately from `analytic_faces`.
+  In addition to the kernel's closest pair, project a 3×3 grid from each
+  spline onto the other face. The same trim, distance, normal, material and
+  segment tests apply. A narrow wedge need not have opposing normals; this
+  is not a minimum-thickness guarantee.
 * The default 0.5 mm limit is a project screen, not a universal shop rule.
   Distances within 1e-6 mm of zero or the limit are not classified as thin.
   Counts of supported/other faces, distance queries and candidate intervals

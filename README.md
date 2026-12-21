@@ -138,6 +138,12 @@ The [round sweep](docs/sweeps.md) can add a bar or tube, cut a passage,
 or define a gauge. This example checks a continuous bore and a specific
 outlet bend against the reimported STEP.
 
+For a [variable-section loft](docs/lofts.md), run
+`./data-gen cad-probe examples/loft.json --sheet /tmp/loft.png`.
+Edit the height or inset of the middle polygon. `required_sections` checks
+the area, centroid and topology of a plane cut through the finished STEP,
+without requiring the design to use any particular feature.
+
 With `data-gen/features/2`, a single named cut can describe a row or bolt
 circle. Change the count, pitch or hole diameter without rewriting individual
 cuts. The [runnable probe](docs/session.md#session-feature-language-data-genfeatures2)

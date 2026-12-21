@@ -18,10 +18,12 @@ def policy(data):
         "windows",
         "mode",
         "minimum_change_mm3",
+        "proof",
     }:
         raise ValueError("invalid edit policy")
     windows = data.get("windows", [])
     minimum = data.get("minimum_change_mm3", 0)
+    proof = data.get("proof", "volume")
     mode = data.get("mode", "either")
     if (
         not isinstance(windows, list)
@@ -30,12 +32,15 @@ def policy(data):
         or type(minimum) not in (int, float)
         or not 0 <= minimum <= 1e12
         or ("windows" in data and not windows)
+        or proof not in ("volume", "locality")
+        or (proof == "locality" and (not windows or mode != "either"))
     ):
         raise ValueError("invalid edit scope")
     return {
         "windows": [resolve(s, {}) for s in windows],
         "mode": mode,
         "minimum_change_mm3": minimum,
+        **({"proof": proof} if proof == "locality" else {}),
     }
 
 
@@ -61,7 +66,82 @@ def _step(path):
     return path.read_bytes()
 
 
+def locality_status(report, rule):
+    """Certify unchanged exterior and a conservative minimum change, not IoU."""
+    if (
+        report.get("proof") != "locality"
+        or not rule["windows"]
+        or rule["mode"] != "either"
+    ):
+        raise ValueError("invalid locality contract")
+    exterior = report["exterior"]
+    _validate_volume(exterior, policy({}))
+    if (
+        type(report["outside_mm3"]) not in (int, float)
+        or report["outside_mm3"] != exterior["symmetric_difference_mm3"]
+    ):
+        raise ValueError("invalid exterior difference")
+    for side in ("before", "after"):
+        part = report[side]
+        for name in ("whole", "inside", "outside"):
+            row = part[name]
+            if (
+                not isinstance(row, list)
+                or len(row) != 4
+                or not all(type(v) in (float, int) and math.isfinite(v) for v in row)
+                or row[0] < 0
+            ):
+                raise ValueError("invalid partition moments")
+        if (
+            part["outside"][0] != exterior[side + "_mm3"]
+            or part["outside"][0] <= 0
+            or part["whole"][0] <= 0
+        ):
+            raise ValueError("incorrect exterior binding")
+        for total, inside, outside in zip(
+            part["whole"], part["inside"], part["outside"], strict=True
+        ):
+            if not math.isclose(total, inside + outside, rel_tol=1e-8, abs_tol=1e-7):
+                raise ValueError("unbalanced partition")
+    a, b = report["before"], report["after"]
+    # |volume(A)-volume(B)| <= volume(A symmetric difference B).
+    # Use the weaker of the two measurements, less both numerical guards.
+    lower = max(
+        0.0,
+        min(
+            abs(a[k][0] - b[k][0]) - sum(max(1e-7, 1e-8 * p[k][0]) for p in (a, b))
+            for k in ("inside", "whole")
+        ),
+    )
+    if exterior["status"] != "pass":
+        return "unverified", lower
+    if report["outside_mm3"]:
+        return "fail", lower
+    if any(
+        not math.isclose(x, y, rel_tol=1e-12, abs_tol=1e-8)
+        for x, y in zip(a["outside"], b["outside"], strict=True)
+    ):
+        return "unverified", lower
+    return ("pass" if lower >= rule["minimum_change_mm3"] else "unverified"), lower
+
+
 def _validate(report, rule):
+    if rule.get("proof") == "locality":
+        if (
+            not isinstance(report, dict)
+            or type(report["change_lower_bound_mm3"]) not in (int, float)
+            or (
+                report["status"],
+                report["change_lower_bound_mm3"],
+            )
+            != locality_status(report, rule)
+        ):
+            raise ValueError("invalid locality evidence")
+    else:
+        _validate_volume(report, rule)
+
+
+def _validate_volume(report, rule):
     if not isinstance(report, dict) or report.get("status") not in (
         "pass",
         "fail",

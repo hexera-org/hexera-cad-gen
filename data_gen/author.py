@@ -13,6 +13,7 @@ PRIMITIVES = (
     'Use mm. A box is ["box",x,y,z,dx,dy,dz]. '
     'Positive-axis cylinders are ["x" or "y" or "z",x,y,z,length,radius]. '
     "Tubes use ring_x, ring_y or ring_z and end with length,inner_radius,outer_radius. "
+    "For a variable polygon section use [loft,x,y,z,nx,ny,nz,ux,uy,uz,N,h0,u1,v1,...,uN,vN,h1,u1,v1,...,uN,vN,...]. Project U hint normal to axis n; V=n cross U after normalization. Use 2..5 increasing heights, same 3..12 vertices per station (integer N), max 86 array items. Match corners by index; keep all interpolated sections strictly convex CCW. "
     "For a routed round section use [sweep,x0,y0,z0,outer_radius,inner_radius,x1,y1,z1,bend_radius1,...,xEnd,yEnd,zEnd]. Inner radius zero means solid. Give 1..6 noncollinear interior waypoints with bend radii greater than outer radius; leave straight runs between tangent bends. "
     "Use [cylinder,x,y,z,dx,dy,dz,r] for an arbitrary axis vector, or frustum with two "
     "distinct positive end radii instead of r. [rotbox,cx,cy,z,w,h,depth,degrees] "

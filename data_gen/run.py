@@ -18,6 +18,7 @@ def attempt(case, root, timeout, *, preview=False):
         "required_finishes",
         "required_arcs",
         "required_bends",
+        "required_sections",
     ):
         if field in case:
             payload[field] = case[field]

@@ -5,6 +5,7 @@ from pathlib import Path
 
 import gmsh
 
+from .. import loft
 from ..inspect import geometry_checks, import_step, shape_facts, verdict
 from ..program import build
 from ..recheck import stable_step
@@ -21,6 +22,9 @@ def _verify_setting(row, facts, before, trace, path, steps, features, setting_in
     if key(actual) != key(row):
         raise ValueError("inconsistent setting measurements")
     _, checks = geometry_checks(facts, row["bounds"], {}, before)
+    if loft.standalone(steps):
+        shape = steps[0]["shape"]
+        loft.validate(shape, facts, loft.inspect(shape))
     if routes.standalone(steps):
         shape = steps[0]["shape"]
         routes.validate_sweep(
@@ -52,7 +56,11 @@ def _verify_setting(row, facts, before, trace, path, steps, features, setting_in
     if (
         not all(s["effective"] for s in trace)
         or verdict(checks) != "pass"
-        or walls.screen(bends=any("sweep" in op for op in trace))["status"] != "pass"
+        or walls.screen(
+            bends=any("sweep" in op for op in trace),
+            ruled=any("loft" in op for op in trace),
+        )["status"]
+        != "pass"
     ):
         raise ValueError("invalid geometry after edit")
 

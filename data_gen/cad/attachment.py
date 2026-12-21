@@ -74,7 +74,7 @@ def validate(record):
             raise ValueError("inconsistent history")
         integrity.coverage(record)
         integrity.topology(record)
-        integrity.sweeps(record)
+        integrity.tool_properties(record)
         integrity.sketch_solutions(record)
         integrity.finishes(record)
     except (KeyError, IndexError, TypeError, AttributeError, ArithmeticError) as exc:

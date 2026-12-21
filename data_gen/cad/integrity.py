@@ -216,7 +216,7 @@ def topology(record):
     )
 
 
-def sweeps(record):
+def tool_properties(record):
     """Check dimensions and graph bindings without executing CAD or expressions."""
     ops = record["operations"]
     for feature, node in zip(
@@ -225,6 +225,18 @@ def sweeps(record):
         routed = feature["shape"][0] == "sweep"
         for idx in node["operations"]:
             op = ops[_index(idx, len(ops))]
+            lofted = feature["shape"][0] == "loft"
+            _check(
+                lofted == (op["shape"][0] == "loft") == ("loft" in op),
+                "missing or unexpected loft",
+            )
+            if lofted:
+                from .. import loft
+
+                _check(
+                    key(op["loft"]) == key(loft.properties(op["shape"])),
+                    "invalid loft dimensions",
+                )
             _check(
                 routed == (op["shape"][0] == "sweep") == ("sweep" in op),
                 "missing or unexpected sweep",

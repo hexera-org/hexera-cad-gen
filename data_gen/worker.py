@@ -6,8 +6,8 @@ from pathlib import Path
 
 import gmsh
 
-from . import sweep
-from .cad import bores, brep, finishing, milling, routes, walls
+from . import loft, sweep
+from .cad import bores, brep, finishing, milling, routes, stations, walls
 from .cad.slices import sections
 from .crosscheck import compare, gauge_conflicts
 from .inspect import geometry_checks, import_step, inspect_step, shape_facts, verdict
@@ -63,6 +63,12 @@ def measure(case, directory):
     gmsh.model.add("candidate")
     try:
         build(case["steps"], trace, export_prefixes=path)
+    except loft.LoftError as exc:
+        return {
+            "status": "unverified",
+            "loft_error": {"operation_index": len(trace), str(exc): True},
+            "trace": trace,
+        }
     except sweep.SweepError as exc:
         return {
             "status": "unverified",
@@ -95,6 +101,13 @@ def measure(case, directory):
     if result["structure"] == "pass" and case["spec"]["regions"]:
         checks.update(gauge_conflicts({**case, "steps": tools}, checks))
     import_step(path)
+    if loft.standalone(case["steps"]):
+        shape = case["steps"][0]["shape"]
+        try:
+            checks["loft_geometry"] = loft.inspect(shape)
+            loft.validate(shape, result["facts"], checks["loft_geometry"])
+        except loft.LoftError as exc:
+            checks["loft_geometry"] = {"status": "unverified", str(exc): True}
     if routes.standalone(case["steps"]):
         shape = case["steps"][0]["shape"]
         try:
@@ -131,6 +144,13 @@ def measure(case, directory):
     if case.get("preview") and "edges" in case and result["structure"] == "pass":
         result["edge_page"] = finishing.page(case["edges"])
     comparison = compare(result["facts"]["bounds"], tools)
+    if "required_sections" in case and result["structure"] == "pass":
+        try:
+            checks["required_sections"] = stations.inspect(
+                case["required_sections"], result["facts"]["bounds"]
+            )
+        except Exception:  # noqa: BLE001 - incomplete cuts never establish a section
+            checks["required_sections"] = {"status": "unverified"}
     ineffective = [s["id"] for s in trace if not s["effective"]]
     checks["effective_steps"] = {
         "status": "fail" if ineffective else "pass",
@@ -143,6 +163,7 @@ def measure(case, directory):
             wall = walls.screen(
                 case.get("minimum_web_mm", walls.MIN_WEB_MM),
                 bends=any("sweep" in op for op in trace),
+                ruled=any("loft" in op for op in trace),
             )
         except Exception:  # noqa: BLE001 - do not publish on failed kernel evidence
             wall = {"status": "unverified"}
@@ -150,6 +171,7 @@ def measure(case, directory):
             wall["status"] == "fail"
             and wall["cylindrical_faces"] == 0
             and not wall.get("toroidal_faces")
+            and not wall.get("spline_pair_faces")
         )
         checks["thin_planar_web" if planar else "wall_screen"] = wall
     if "billet_milling" in case and result["structure"] == "pass":
@@ -185,6 +207,7 @@ def measure(case, directory):
                     "required_finishes",
                     "required_arcs",
                     "required_bends",
+                    "required_sections",
                 )
                 if k in case
             }

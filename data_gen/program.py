@@ -5,7 +5,7 @@ import re
 
 import gmsh
 
-from . import sketch, sweep
+from . import loft, sketch, sweep
 
 
 def identifier(name):
@@ -29,6 +29,8 @@ def resolve(shape, parameters):
     arity.update(cylinder=7, frustum=8, rotbox=7, sphere=4, torus=5, prism=7)
     if kind == "sweep" and len(shape) <= 9 + 4 * sweep.MAX_BENDS:
         arity[kind] = len(shape) - 1
+    if kind == "loft" and len(shape) <= sketch.ARC_ITEMS:
+        arity[kind] = len(shape) - 1
     if kind in ("profile", "revolve") and 12 <= len(shape) <= sketch.MAX_ITEMS:
         arity[kind] = len(shape) - 1
     if kind == "profile3d" and 18 <= len(shape) <= sketch.PLANE_ITEMS:
@@ -50,6 +52,8 @@ def resolve(shape, parameters):
         coords.append(number(v))
     if kind == "sweep":
         sweep.route([kind, *coords])
+    elif kind == "loft":
+        loft.parse([kind, *coords])
     elif kind in sketch.KINDS:
         sketch.validate([kind, *coords])
     elif kind in ("cylinder", "frustum"):
@@ -86,6 +90,8 @@ def primitive(shape):
     kind, x, y, z, *dims = shape
     if kind == "sweep":
         return sweep.build(shape)
+    if kind == "loft":
+        return loft.build(shape)
     if kind in ("profile", "profile3d", *sketch.CURVED):
         return sketch.extrude(shape)
     if kind == "revolve":
@@ -170,6 +176,8 @@ def build(steps, history, *, export_prefixes=None):
             tool = primitive(step["shape"])
             if step["shape"][0] == "sweep":
                 selected["sweep"] = sweep.properties(step["shape"])
+            if step["shape"][0] == "loft":
+                selected["loft"] = loft.properties(step["shape"])
             if not bodies:
                 bodies = tool
             else:

@@ -64,6 +64,28 @@ class EditChecks(unittest.TestCase):
         report = edits.compare_files(a, b, {"windows": [["box", 0, 0, 0, 2, 2, 2]]})
         self.assertIn(report["status"], ("fail", "unverified"))
 
+    def test_locality_requires_exterior_identity_and_conservative_change(self):
+        left, right = self.part("left", 6), self.part("right", 24)
+        rule = {"proof": "locality", "windows": [["box", 2, 6, 0, 8, 8, 6]]}
+        leak = edits.compare_files(left, right, rule)
+        self.assertEqual(leak["status"], "fail")
+        self.assertAlmostEqual(leak["outside_mm3"], 24 * math.pi)
+        rule["windows"].append(["box", 20, 6, 0, 8, 8, 6])
+        report = edits.compare_files(left, right, rule)
+        self.assertEqual(report["status"], "pass")
+        self.assertEqual(report["change_lower_bound_mm3"], 0)
+        self.assertNotIn("iou", report)
+        self.assertNotIn("symmetric_difference_mm3", report)
+        self.assertEqual(
+            edits.compare_files(left, right, {**rule, "minimum_change_mm3": 0.01})[
+                "status"
+            ],
+            "unverified",
+        )
+        report["before"]["outside"][1] += 1
+        with self.assertRaises(ValueError):
+            edits._validate(report, edits.policy(rule))
+
     def test_incomplete_pass_is_not_a_certificate(self):
         task = {**TASK, "private": {**TASK["private"], "edit_scopes": {"radius": RULE}}}
         with patch("data_gen.cad.edits.compare", return_value={"status": "pass"}):
@@ -129,6 +151,9 @@ class EditChecks(unittest.TestCase):
             {},
             {"windows": []},
             {**RULE, "mode": "unknown"},
+            {**RULE, "proof": "locality"},
+            {**RULE, "proof": "other"},
+            {"proof": "locality"},
             {**RULE, "windows": RULE["windows"] * 17},
             {**RULE, "minimum_change_mm3": True},
             {**RULE, "windows": [["box", 0, 0, 0, -1, 1, 1]]},

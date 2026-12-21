@@ -45,7 +45,11 @@
         },
         "operations": {"type":"array", "minItems":1, "maxItems":64, "items":{
           "type":"object", "required":["id","op","shape","delta_mm3","volume_mm3","effective","solids"],
-          "properties":{"sweep":{"$ref":"#/$defs/sweep"}},
+          "properties":{"sweep":{"$ref":"#/$defs/sweep"},"loft":{"$ref":"#/$defs/loft"}},
+          "allOf":[{
+            "if":{"properties":{"shape":{"type":"array","minItems":1,"prefixItems":[{"const":"loft"}]}}},
+            "then":{"required":["loft"]},"else":{"not":{"required":["loft"]}}
+          }],
           "if":{"properties":{"shape":{"type":"array","minItems":1,"prefixItems":[{"const":"sweep"}]}}},
           "then":{"required":["sweep"]},"else":{"not":{"required":["sweep"]}}
         }},
@@ -109,6 +113,18 @@
   },
   "$defs": {
     "positive":{"type":"number","exclusiveMinimum":0},
+    "loft":{
+      "type":"object","additionalProperties":false,
+      "required":["section_areas_mm2","span_volumes_mm3","panel_areas_mm2","volume_mm3","area_mm2","center_mm","bounds"],
+      "properties":{
+        "section_areas_mm2":{"type":"array","minItems":2,"maxItems":5,"items":{"$ref":"#/$defs/positive"}},
+        "span_volumes_mm3":{"type":"array","minItems":1,"maxItems":4,"items":{"$ref":"#/$defs/positive"}},
+        "panel_areas_mm2":{"type":"array","minItems":3,"maxItems":28,"items":{"$ref":"#/$defs/positive"}},
+        "volume_mm3":{"$ref":"#/$defs/positive"},"area_mm2":{"$ref":"#/$defs/positive"},
+        "center_mm":{"$ref":"#/$defs/xyz"},
+        "bounds":{"type":"array","minItems":6,"maxItems":6,"items":{"type":"number"}}
+      }
+    },
     "sweep":{
       "type":"object","additionalProperties":false,
       "required":["length_mm","runs_mm","section_mm2","volume_mm3","area_mm2","bounds","bends"],

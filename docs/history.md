@@ -117,6 +117,17 @@ replay reconstructs geometry for every tested assignment. Standalone sweeps
 also require the [full face correspondence check](sweeps.md). Approval of
 private bend or edit requirements is not embedded in the portable STEP.
 
+## Ruled lofts
+
+An expanded `loft` operation records section areas in ascending station
+order, span volumes and the panel areas (span order, closing edge first,
+then successive edges). `volume_mm3`, `area_mm2`, `center_mm` and `bounds`
+inside the `loft` object describe the isolated tool, not the post-Boolean
+part. The reader recomputes them from resolved coordinates. Standalone
+replay additionally verifies the imported caps and ruled panels against
+the [station geometry](lofts.md). Private section targets and edit policies
+are not stored in the STEP history.
+
 ## Storage and confidentiality
 
 The companion holds `step_sha256`, `history_sha256` and `history`. The latter

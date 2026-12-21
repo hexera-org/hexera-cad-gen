@@ -2,7 +2,7 @@ import math
 
 import numpy as np
 
-from . import sketch, sweep
+from . import loft, sketch, sweep
 
 
 def cylinder_frame(shape):
@@ -17,6 +17,8 @@ def cylinder_frame(shape):
 def margin(points, shape):
     """Positive strictly inside. Minimum distance to a primitive constraint in mm."""
     kind, x, y, z, *dims = shape
+    if kind == "loft":
+        return loft.margin(points, shape)
     if kind == "sweep":
         return sweep.margin(points, shape)
     p = points - [x, y, z]

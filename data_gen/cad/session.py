@@ -9,7 +9,7 @@ from math import prod
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from .. import author, privacy
+from .. import author, loft, privacy
 from ..cases import measurement_key
 from ..crosscheck import validate_comparison
 from ..inspect import geometry_checks, requirements
@@ -17,7 +17,7 @@ from ..program import identifier, number
 from ..recheck import stable_step
 from ..run import attempt, write
 from ..strict import key, loads
-from . import bores, brep, edits, finishing, milling, routes, walls
+from . import bores, brep, edits, finishing, milling, routes, stations, walls
 from .history import session_history, setting
 from .language import VERSION, FeatureError, gauges, lower
 from .repair import fit, patch, search
@@ -41,6 +41,7 @@ TOOLS = (
     'Optional feature constraints on all sketches solve literal seed vertices (zero-based across loops). Example triangle: [["at",0,0,0],["horizontal",0,1],["du",0,1,8],["vertical",0,2],["dv",0,2,4]]. '
     'On arcprofile or arcprofile3d use ["radius",a,b,r] on a directed arc and ["smooth",a,b,c] for forward tangency at b on consecutive edges. Bulges are fixed literals when constrained. Other segment rules use chords. '
     'Inspect circular STEP edges with arcs:{} or arcs:{"near":[0,0,0],"within":5,"offset":0} filtering by circle center. '
+    'Use required_sections:[{"id":"waist","shape":["station",cx,cy,cz,nx,ny,nz,area,components,holes],"area_tolerance_mm2":0.01,"center_tolerance_mm":0.01}] to check STEP cross sections through desired centroid C normal to N. '
     'For sweep elbows inspect faces:{"kind":"Torus"}. Test complete bends with required_bends:[{"id":"turn","shape":["bend",cx,cy,cz,nx,ny,nz,ux,uy,uz,major,minor,degrees,inward]}]. N is unit bend plane normal, U the perpendicular unit radial at mid-turn, inward is 1 for a bore and 0 outside. '
     "Use exactly two independent scalar equations per vertex. at, midpoint(point,end1,end2), mirror_u or mirror_v(pair,axis position) count twice. Other rules: u/v(vertex,value), du/dv/length(pair,value), horizontal/vertical(pair), equal/parallel/perpendicular(two pairs). Targets allow formulas. "
     "tangent(a,b,cu,cv,signed_radius) places a line segment tangent to a datum circle, positive when center lies left of a to b. At most 192 constrained vertices after expansion. "
@@ -86,11 +87,16 @@ _QUERIES = [
     "minimum_web_mm",
     "billet_milling",
     "required_bends",
+    "required_sections",
 ]
 
 
 def _inspection(options, values, bounds, *, preview=False):
     extra = {}
+    if "required_sections" in options:
+        extra["required_sections"] = stations.contract(
+            options["required_sections"], values
+        )
     if "required_bends" in options:
         extra["required_bends"] = routes.contract(options["required_bends"], values)
     if "billet_milling" in options:
@@ -142,7 +148,13 @@ def measure(
     fields(
         inspection,
         [],
-        ["through_bores", "minimum_web_mm", "billet_milling", "required_bends"],
+        [
+            "through_bores",
+            "minimum_web_mm",
+            "billet_milling",
+            "required_bends",
+            "required_sections",
+        ],
     )
     case = {
         **_inspection(inspection, values, bounds, preview=True),
@@ -227,6 +239,16 @@ def measure(
             "source_indices": sources,
             **(
                 {
+                    "loft_error": {
+                        **row["loft_error"],
+                        "source_index": sources[row["loft_error"]["operation_index"]],
+                    }
+                }
+                if "loft_error" in row
+                else {}
+            ),
+            **(
+                {
                     "sweep_error": {
                         **row["sweep_error"],
                         "source_index": sources[row["sweep_error"]["operation_index"]],
@@ -265,7 +287,14 @@ def measure(
     ]
     if sweeps:
         result["sweeps"] = sweeps
-    for name in ("sweep_geometry", "required_bends"):
+    lofts = [
+        {"operation_index": i, "source_index": sources[i], **s["loft"]}
+        for i, s in enumerate(row.get("trace", []))
+        if "loft" in s
+    ]
+    if lofts:
+        result["lofts"] = lofts
+    for name in ("sweep_geometry", "required_bends", "loft_geometry"):
         check = (result.get("checks") or {}).get(name)
         if check and "faces" in check:
             # Keep per-face evidence on disk; use paged face queries for details.
@@ -369,6 +398,7 @@ def validate(task):
             "required_finishes",
             "required_arcs",
             "required_bends",
+            "required_sections",
             "minimum_web_mm",
             "edit_scopes",
             "billet_milling",
@@ -396,6 +426,7 @@ def _case_spec(spec, values):
             "required_finishes",
             "required_arcs",
             "required_bends",
+            "required_sections",
         )
     }
     basic["regions"] = gauges(spec["regions"], values)
@@ -427,6 +458,14 @@ def _confirmed(case, row, root):
         *("bore_count:" + b["shape"][0] for b in case.get("through_bores", [])),
         *(k for k in ("rectangular_pocket", "coaxial_taper") if k in spec),
     }
+    if loft.standalone(case["steps"]):
+        expected.add("loft_geometry")
+        if (
+            checks["wall_screen"]["other_faces"] != 0
+            or checks["wall_screen"]["spline_faces"] != facts["faces"] - 2
+        ):
+            raise ValueError("incomplete loft wall screen")
+        loft.validate(case["steps"][0]["shape"], facts, checks["loft_geometry"])
     if routes.standalone(case["steps"]):
         expected.add("sweep_geometry")
         if (
@@ -437,6 +476,9 @@ def _confirmed(case, row, root):
         routes.validate_sweep(
             case["steps"][0]["shape"], facts, checks["sweep_geometry"]
         )
+    if "required_sections" in case:
+        expected.add("required_sections")
+        stations.validate(case["required_sections"], checks["required_sections"])
     if "required_bends" in case:
         expected.add("required_bends")
         routes.validate(case["required_bends"], checks["required_bends"])
@@ -474,6 +516,11 @@ def _confirmed(case, row, root):
         raise ValueError("inconsistent release checks")
     for step, record in zip(case["steps"], row["trace"], strict=True):
         routes.verify_trace(step, record)
+        if step["shape"][0] == "loft":
+            if key(record["loft"]) != key(loft.properties(step["shape"])):
+                raise ValueError("invalid loft properties")
+        elif "loft" in record:
+            raise ValueError("unexpected loft evidence")
         if record["effective"] is not True or any(
             record[k] != v for k, v in step.items()
         ):

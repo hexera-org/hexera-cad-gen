@@ -65,6 +65,13 @@ def architecture(record):
                 sorted({ops[j]["shape"][0] for j in node["operations"]}),
             ]
         )
+        if feature["shape"][0] == "loft":
+            sequence[-1].append(
+                [
+                    [ops[j]["shape"][10], len(ops[j]["loft"]["section_areas_mm2"])]
+                    for j in node["operations"]
+                ]
+            )
         if feature["shape"][0] == "sweep":
             # No lengths, bend sizes or coordinates: distinguish routing
             # structure without counting dimensional siblings as new designs.

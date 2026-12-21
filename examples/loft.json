@@ -1,0 +1,19 @@
+{
+  "bounds": [0,0,0,40,32,48],
+  "values": {"inset":5,"rise":21},
+  "program": [
+    {"id":"transition","op":"add","shape":["loft",0,0,0,0,0,1,1,0,0,4,
+      0,0,0,40,0,40,32,0,32,
+      "$rise","$inset",3,35,5,34,27,"=inset-1",29,
+      48,10,8,32,6,32,26,8,24]}
+  ],
+  "regions":[
+    {"id":"core","expect":"material","shape":["box",12,10,0,14,10,48]},
+    {"id":"relief","expect":"void","shape":["box",0,8,40,5,10,8]}
+  ],
+  "faces":{"kind":"BSpline surface"},
+  "required_sections":[
+    {"id":"waist","shape":["station","=16.6+inset/2",16,"$rise",0,0,1,"=840-24*inset",1,0],"area_tolerance_mm2":0.01,"center_tolerance_mm":0.05}
+  ],
+  "sections":{"x":20,"z":12}
+}

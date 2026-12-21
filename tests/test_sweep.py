@@ -146,9 +146,24 @@ class PathTests(unittest.TestCase):
                 else {"tool": "build", "program": PROGRAM, "faces": {"kind": "Torus"}}
             )
 
-        result = session.run(TASK, folder, author, "scripted", 2)
+        task = deepcopy(TASK)
+        task["private"]["edit_scopes"] = {
+            "bend": {
+                "proof": "locality",
+                "windows": [["box", 26, -4, -4, 18, 19, 8]],
+                "minimum_change_mm3": 1,
+            }
+        }
+        result = session.run(task, folder, author, "scripted", 2)
         self.assertEqual(result["status"], "passed_checks")
         self.assertEqual(result["checked"], 4)
+        checks = loads((folder / "edit-checks.json").read_bytes())
+        self.assertEqual(len(checks), 2)
+        for row in checks:
+            self.assertEqual(row["proof"], "locality")
+            self.assertEqual(row["outside_mm3"], 0)
+            self.assertGreater(row["change_lower_bound_mm3"], 13)
+            self.assertNotIn("common_mm3", row)
         original = history.recover(folder / "model.step", replay=True)["history"]
         self.assertNotIn("hidden_elbow", str(original))
         self.assertEqual(
