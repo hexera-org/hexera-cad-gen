@@ -30,6 +30,8 @@ class CADExchange(unittest.TestCase):
             self.assertEqual([t["passed_probes"] for t in history], [False, True])
             self.assertIn("region:branch", history[0]["feedback"]["violations"])
             self.assertTrue((root / "accepted/model.step").is_file())
+            self.assertTrue(package.verify(root / "accepted")["verified"])
+            self.assertFalse((root / "collection.json").exists())
             self.assertFalse((root / "accepted/history.json").exists())
 
     def test_reference_population(self):

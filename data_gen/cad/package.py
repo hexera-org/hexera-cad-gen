@@ -128,7 +128,9 @@ def register(commands):
     author.add_argument("brief", choices=BRIEFS)
     author.add_argument("directory", type=Path)
     author.add_argument("--author", required=True)
-    author.add_argument("--command", nargs=argparse.REMAINDER, required=True)
+    author.add_argument(
+        "--command", dest="adapter_argv", nargs=argparse.REMAINDER, required=True
+    )
 
     carrier = commands.add_parser(
         "cad-carrier", help="rebuild the four-component bearing carrier"
@@ -176,7 +178,10 @@ def dispatch(args, caller):
         from .exchange import author_package
 
         return author_package(
-            args.brief, root, lambda req: adapter(args.command, req, 120), args.author
+            args.brief,
+            root,
+            lambda req: adapter(args.adapter_argv, req, 120),
+            args.author,
         )
     if args.command == "cad-verify":
         return verify(root)
@@ -196,6 +201,8 @@ def dispatch(args, caller):
             raise ValueError("expected object")
         files = build(args.family, defaults(args.family) | overrides)
         return {"design_id": publish(root, files)}
+    if args.command != "cad-collection":
+        raise ValueError("unknown CAD command")
     from .agent import collection
 
     return collection(root)
