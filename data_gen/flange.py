@@ -23,7 +23,7 @@ def component(role, ops, bounds, handles, gauge):
     steps = [{"id": name, "op": op, "shape": shape} for name, op, shape in ops]
     doc = {
         "family": role,
-        "source": "forge-flange-v1",
+        "source": "data-gen-flange-v1",
         "brief": "Flanged carrier in assembled coordinates.",
         "parameters": {},
         "edits": [],

@@ -1,5 +1,5 @@
 {
-  "family":"bleed", "source":"Original AI design, Forge V6",
+  "family":"bleed", "source":"Original AI design, V6",
   "brief":"Eccentric bleed port in a 40 mm diameter, 9 mm thick coupon. Preserve the central 26 mm land. Pass a 4 mm gauge through the port centered at (7.688454,15.105965). Vary the reamer radius up to 3 mm to study thin outer ligaments; radius is exact only on CAD.",
   "parameters":{"ream":[2.05,2.4,2.7,2.9,2.99,3]},
   "spec":{"bounds":[-20,-20,0,20,20,9],"topology":{"handles":1,"cavities":0},"openings":{"zmin":1,"zmax":1},"regions":[

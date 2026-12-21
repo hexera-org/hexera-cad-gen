@@ -1,5 +1,5 @@
 {
-  "family":"manifold", "source":"Original AI design, OpenAI assistant, forge 1",
+  "family":"manifold", "source":"Original AI design, OpenAI assistant, V1",
   "brief":"T manifold: a straight 8 mm horizontal passage feeds a 6 mm outlet through a raised boss. The bottom stays sealed. Preserve the back wall. A shallow rectangular relief on the front face is optional. Millimetres.",
   "parameters":{"relief_length":[10,8,12,14],"relief_depth":[2,1,2.5,3]},
   "spec":{"bounds":[0,0,0,48,24,30],"topology":{"cavities":0,"handles":2},"regions":[

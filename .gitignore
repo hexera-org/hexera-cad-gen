@@ -9,4 +9,4 @@ artifacts/
 simulator.key
 **/account/provider/
 **/account/book.json
-.*.forge-authority/
+.*.*-authority/

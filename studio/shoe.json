@@ -1,5 +1,5 @@
 {
-  "family":"shoe", "source":"Original AI design, Forge V5",
+  "family":"shoe", "source":"Original AI design, V5",
   "brief":"Clocked sensor shoe. A 44 by 28 by 8 mm blank locates a rectangular insert on a 25 degree datum. Preserve the four mounting flats and a 3 mm floor below the insert. Slot dimensions are adjustable.",
   "parameters":{"slot_w":[12,15,18],"slot_h":[5,8]},
   "spec":{"bounds":[0,0,0,44,28,8],"topology":{"handles":0,"cavities":0},"regions":[

@@ -1,5 +1,5 @@
 {
-  "family":"axle", "source":"Original AI design, Forge V6",
+  "family":"axle", "source":"Original AI design, V6",
   "brief":"Horizontal axle saddle. A 34 mm long barrel on a 24 mm wide mounting foot must pass a straight 8 mm shaft at height 14 mm. Maintain a 2 mm bearing wall and preserve the base. The ream radius and barrel radius are exact CAD dimensions, not mesh tolerances.",
   "parameters":{"ream":[4.04,4.35,4.9,5.5],"barrel":[8,9]},
   "spec":{"bounds":[0,-12,0,34,12,24],"topology":{"handles":1,"cavities":0},"regions":[

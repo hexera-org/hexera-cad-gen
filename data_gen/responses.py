@@ -100,7 +100,7 @@ def request_body(role, request, model, maximum, identity):
         "input": json.dumps(
             data, sort_keys=True, allow_nan=False, separators=(",", ":")
         ),
-        "metadata": {"forge_request": identity},
+        "metadata": {"data_gen_request": identity},
         "max_output_tokens": maximum,
         "store": False,
         "stream": False,
@@ -109,7 +109,7 @@ def request_body(role, request, model, maximum, identity):
         "text": {
             "format": {
                 "type": "json_schema",
-                "name": "forge_" + role,
+                "name": "data_gen_" + role,
                 "strict": True,
                 "schema": schema(role),
             }
@@ -192,7 +192,7 @@ def usage(response, *, identity, model, incoming, maximum):
             and response["status"] in ("completed", "incomplete", "failed")
             and isinstance(response["id"], str)
             and response["id"].startswith("resp_")
-            and response["metadata"] == {"forge_request": identity}
+            and response["metadata"] == {"data_gen_request": identity}
             and response["model"] == model
             and all(type(n) is int and n >= 0 for n in (*tokens, cached, reasoning))
             and tokens[0] == incoming

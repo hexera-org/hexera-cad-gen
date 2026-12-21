@@ -97,14 +97,14 @@ class CadPackage(unittest.TestCase):
             package.publish(root, files)
             self.assertEqual(len(loads(files["verification.json"])["regenerations"]), 4)
             for name in ("model.step", "metadata.json", "verification.json"):
-                forged = (
+                tampered = (
                     files[name].replace(b"bronze", b"steel")
                     if name == "metadata.json"
                     else files[name] + b" "
                 )
-                (root / name).write_bytes(forged)
+                (root / name).write_bytes(tampered)
                 manifest = loads(files["manifest.json"])
-                manifest["sha256"][name] = sha256(forged).hexdigest()
+                manifest["sha256"][name] = sha256(tampered).hexdigest()
                 (root / "manifest.json").write_bytes(package.encode(manifest))
                 with self.assertRaisesRegex(ValueError, "replay mismatch"):
                     package.verify(root)

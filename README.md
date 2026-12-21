@@ -123,7 +123,6 @@ Only the successfully rebuilt package belongs in a dataset; keep `attempts/`
 private. To check one proposal without an adapter, use `cad-program` with
 `--proposal FILE`. These offline commands do not call the API.
 
-See [exchange contracts](docs/cad.md). The original `forge` name remains a
-compatibility symlink; use `data_gen` for imports. Original numerical research
-is outside the active tree. The offline broker's `simulator.py` is a fixture
-provider for agent accounting tests, not an engineering simulator.
+Use `data_gen` for Python imports. See [exchange contracts](docs/cad.md).
+The offline broker's `simulator.py` is a fixture provider for agent
+accounting tests, not an engineering simulator.

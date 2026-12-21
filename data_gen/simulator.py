@@ -10,7 +10,7 @@ from . import responses
 from .ledger import Halt, checkpoint, restore
 from .strict import key, loads
 
-MODEL = "forge-scripted-v1"
+MODEL = "data-gen-scripted-v1"
 
 
 def tokens(text):

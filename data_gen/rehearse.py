@@ -13,7 +13,12 @@ from .strict import loads
 
 
 def private_location(account):
-    for tree in (ROOT / "forge", Path("/usr"), Path(sys.prefix), Path(sys.base_prefix)):
+    for tree in (
+        ROOT / "data_gen",
+        Path("/usr"),
+        Path(sys.prefix),
+        Path(sys.base_prefix),
+    ):
         if account.resolve().is_relative_to(tree.resolve()):
             raise Halt("broker directory inside shared runtime or kernel source")
 
@@ -36,7 +41,9 @@ def exchange(account, message, fixture=None):
         "privacy",
         "authority",
     )
-    files = [(ROOT / "forge" / f"{name}.py", f"/src/forge/{name}.py") for name in names]
+    files = [
+        (ROOT / "data_gen" / f"{name}.py", f"/src/data_gen/{name}.py") for name in names
+    ]
     if fixture is not None:
         files.append((fixture, "/fixture.json"))
     argv = [
@@ -48,7 +55,7 @@ def exchange(account, message, fixture=None):
         os.path.normpath(sys.executable),
         "-B",
         "-m",
-        "forge.broker",
+        "data_gen.broker",
     ]
     try:
         process = subprocess.run(

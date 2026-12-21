@@ -1,5 +1,5 @@
 {
-  "family":"return_line", "source":"Original AI design, Forge V6",
+  "family":"return_line", "source":"Original AI design, V6",
   "brief":"Two-circuit return-line extrusion along X, 34 mm long with an integral foot on the first 11 mm. Keep a 5 mm return clearance at y=-2,z=12, a 1.8 mm feed clearance at y=4.11057,z=18.232401 and a continuous separating web. The feed radius is exact for CAD only. Retain the bottom 5 mm of the foot.",
   "parameters":{"feed_r":[1,1.4,1.8,2]},
   "spec":{"bounds":[0,-10,0,34,10,22],"topology":{"handles":2,"cavities":0},"openings":{"xmin":2,"xmax":2},

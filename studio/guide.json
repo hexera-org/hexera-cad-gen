@@ -1,5 +1,5 @@
 {
-  "family":"guide", "source":"Original AI design, Forge V5",
+  "family":"guide", "source":"Original AI design, V5",
   "brief":"Inclined probe guide, 36 by 24 by 16 mm. Maintain an open 6 mm diameter diagonal path from (10,12,0) to (18,12,16). Preserve two opposite peripheral flats. The adjustable rectangular step begins at x=26,y=0,z=offset with the declared width along y; preserve all remaining stock in that corner.",
   "parameters":{"offset":[4,6,8],"width":[3,5]},
   "spec":{"bounds":[0,0,0,36,24,16],"topology":{"handles":1,"cavities":0},"regions":[

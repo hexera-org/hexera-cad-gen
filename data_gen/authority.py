@@ -15,7 +15,7 @@ from .strict import key
 
 
 def directory(account):
-    return account.with_name("." + account.name + ".forge-authority")
+    return account.with_name("." + account.name + ".data-gen-authority")
 
 
 def location(root):

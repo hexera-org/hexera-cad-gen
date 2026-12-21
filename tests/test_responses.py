@@ -259,7 +259,7 @@ class ResponsesTests(unittest.TestCase):
             with self.assertRaises(Halt):
                 responses.usage(
                     {**receipt, **updates},
-                    identity=receipt["metadata"]["forge_request"],
+                    identity=receipt["metadata"]["data_gen_request"],
                     model=simulator.MODEL,
                     incoming=counts["input_tokens"],
                     maximum=8192,

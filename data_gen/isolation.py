@@ -68,13 +68,13 @@ def sandbox(work, *, files=(), output_limit=134217728, cwd="/work"):
 
 
 def kernel(work, module, *arguments):
-    files = [(ROOT / "data_gen", "/src/forge")]
+    files = [(ROOT / "data_gen", "/src/data_gen")]
     return [
         *sandbox(work, files=files, cwd="/src"),
         "--",
         os.path.normpath(sys.executable),
         "-B",
         "-m",
-        "forge." + module,
+        "data_gen." + module,
         *arguments,
     ]

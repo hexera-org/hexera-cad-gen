@@ -14,12 +14,12 @@ class Isolation(unittest.TestCase):
     def test_adapter_cannot_reach_other_roles_host_or_network(self):
         with (
             tempfile.TemporaryDirectory() as tmp,
-            patch.dict(os.environ, FORGE_SECRET="secret"),
+            patch.dict(os.environ, DATA_GEN_SECRET="secret"),
         ):
             hidden = Path(tmp) / "other-role.json"
             hidden.write_text("not public")
             code = """import json, os, resource, socket, sys
-print(json.dumps([os.getenv('FORGE_SECRET'),os.path.exists(json.load(sys.stdin)),
+print(json.dumps([os.getenv('DATA_GEN_SECRET'),os.path.exists(json.load(sys.stdin)),
     os.path.exists('/proc/1/root/etc/passwd'), socket.if_nameindex(),
     resource.getrlimit(resource.RLIMIT_FSIZE)]))"""
             with self.assertRaisesRegex(Halt, "private content"):
@@ -35,14 +35,14 @@ print(json.dumps([os.getenv('FORGE_SECRET'),os.path.exists(json.load(sys.stdin))
 
         with (
             tempfile.TemporaryDirectory() as tmp,
-            patch.dict(os.environ, FORGE_SECRET="secret"),
+            patch.dict(os.environ, DATA_GEN_SECRET="secret"),
         ):
             command = kernel(Path(tmp), "worker", "/work")
             probe = command[: command.index("-m")] + [
                 "-c",
                 """import os, socket
-assert 'FORGE_SECRET' not in os.environ
-assert os.path.exists('/src/forge/worker.py') and not os.path.exists('/src/data')
+assert 'DATA_GEN_SECRET' not in os.environ
+assert os.path.exists('/src/data_gen/worker.py') and not os.path.exists('/src/data')
 assert socket.if_nameindex() == [(1, 'lo')]
 """,
             ]

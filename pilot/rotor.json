@@ -1,5 +1,5 @@
 {
-  "family":"rotor", "source":"Original AI design, Forge V6",
+  "family":"rotor", "source":"Original AI design, V6",
   "brief":"Twin-port index rotor. A 40 mm diameter, 9 mm thick disc has two independent vertical ports at x=-9 and +9 mm, each passing a 5 mm gauge. Keep the outer band and a central drive land. Port radii are exact for CAD only.",
   "parameters":{"left":[2.55,2.9,3.6],"right":[2.55,3.1,4.1]},
   "spec":{"bounds":[-20,-20,0,20,20,9],"topology":{"handles":2,"cavities":0},"openings":{"zmin":2,"zmax":2},"regions":[

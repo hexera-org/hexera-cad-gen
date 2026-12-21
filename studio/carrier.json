@@ -1,5 +1,5 @@
 {
-  "family":"carrier", "source":"Original AI design, Forge V5",
+  "family":"carrier", "source":"Original AI design, V5",
   "brief":"Cable carrier with 4 mm minimum clear diameter and 8 mm maximum opening through a 10 mm web. The protective cap is clocked about the web center. Preserve a continuous support ring and four corner pads. The bore radius is a CAD dimension; the mesh needs only the functional cable clearance.",
   "parameters":{"radius":[2.04,2.25,2.6,3.1,3.8],"clock":[15,35]},
   "spec":{"bounds":[0,0,0,36,28,14],"topology":{"handles":1,"cavities":0},"openings":{"zmin":1},"regions":[

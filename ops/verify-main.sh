@@ -20,7 +20,7 @@ git clone --quiet --depth 1 --single-branch --branch main "$remote" "$work/repo"
 (
     cd "$work/repo"
     test "$(git rev-parse HEAD)" = "$expected"
-    test -x ./data-gen && test -x ./ops/ci.sh && test "$(readlink forge)" = data_gen || exit 1
+    test -x ./data-gen && test -x ./ops/ci.sh && test -f ./data_gen/__init__.py || exit 1
     ./ops/ci.sh
     ./data-gen cad-inventory
     test -z "$(git status --porcelain)"

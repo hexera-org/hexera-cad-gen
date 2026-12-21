@@ -1,6 +1,6 @@
 {
   "family": "bell_channel",
-  "source": "Original AI-authored Forge V16 annular interfaces",
+  "source": "Original AI-authored V16 annular interfaces",
   "brief": "Place the flare cut on a square carrier. Preserve all four interface gauges and the continuous base.",
   "parameters": {
     "inner": [

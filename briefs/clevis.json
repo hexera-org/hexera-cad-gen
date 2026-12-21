@@ -1,5 +1,5 @@
 {
-  "family":"clevis", "source":"Original AI design, OpenAI assistant, forge 1",
+  "family":"clevis", "source":"Original AI design, OpenAI assistant, V1",
   "brief":"Forked hinge end with 12 mm inner gap and coaxial 8 mm pin seats along Y at x=30,z=10. Preserve the upper and lower longitudinal rails of both arms and both pin seats. An added rib on the back face is allowed. Millimetres.",
   "parameters":{"rib_w":[5,3,4,6],"rib_h":[7,5,6,8]},
   "spec":{"bounds":[0,0,0,40,24,20],"topology":{"cavities":0,"handles":2},"regions":[
