@@ -18,7 +18,7 @@ def _worker(step, record=None):
         subprocess.run(
             kernel(work, "cad.annotate"),
             env=ENV,
-            timeout=30,
+            timeout=120,
             check=True,
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
@@ -49,9 +49,10 @@ def release(step, *, design_id, family, role, source, intent, facts, trace, sett
     return annotated, wire.sidecar(annotated)
 
 
-def setting(values, facts):
+def setting(values, facts, *, extended=True):
     return {
         "values": values,
+        **({k: facts[k] for k in ("center_mm", "inertia_mm5")} if extended else {}),
         **{
             k: facts[k]
             for k in ("volume_mm3", "area_mm2", "bounds", "faces", "boundary_euler")

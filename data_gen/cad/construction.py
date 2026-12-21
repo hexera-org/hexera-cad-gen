@@ -123,6 +123,11 @@ def edit_effects(record):
                 },
             }
         )
+        for field in ("center_mm", "inertia_mm5"):
+            if field in item:
+                effects[-1]["delta"][field] = [
+                    a - b for a, b in zip(item[field], settings[0][field], strict=True)
+                ]
     return effects
 
 

@@ -5,14 +5,45 @@ from pathlib import Path
 import gmsh
 
 from .. import flange
-from ..inspect import import_step, shape_facts
+from ..inspect import geometry_checks, import_step, shape_facts, verdict
 from ..program import build
 from ..recheck import stable_step
 from ..strict import key, loads
 from . import attachment as wire
+from . import integrity, language, walls
 from .brep import graph
-from .construction import construction, edit_effects
+from .construction import construction, edit_effects, resolve
 from .history import setting
+
+
+def _verify_setting(row, facts, before, trace):
+    actual = setting(row["values"], facts, extended="inertia_mm5" in row)
+    if key(actual) != key(row):
+        raise ValueError("inconsistent setting measurements")
+    _, checks = geometry_checks(facts, row["bounds"], {}, before)
+    if (
+        not all(s["effective"] for s in trace)
+        or verdict(checks) != "pass"
+        or walls.screen()["status"] != "pass"
+    ):
+        raise ValueError("invalid geometry after edit")
+
+
+def _rebuild_edits(record, work):
+    # Re-execute every non-nominal assignment, not just the scalar contrasts.
+    # Reuse one disposable file so space is bounded independently of grid size.
+    path = work / "edit.step"
+    for row in record["tested_settings"][1:]:
+        program, values, _ = resolve(record, row["values"])
+        steps, _ = language.lower(program, values, require_all=True)
+        gmsh.clear()
+        gmsh.model.add("edit")
+        trace = []
+        build(steps, trace)
+        before = shape_facts()
+        gmsh.write(str(path))
+        facts = import_step(path)
+        _verify_setting(row, facts, before, trace)
 
 
 def run(work):
@@ -23,6 +54,7 @@ def run(work):
         bare = step
     else:
         bare, record = wire.extract(step)
+    integrity.coverage(record)
     steps, features = construction(record)
     trace = []
     if record["source"]["construction"] == "coordinated_carrier":
@@ -44,7 +76,7 @@ def run(work):
         else "candidate"
     )
     build(steps, trace)
-    shape_facts()
+    before = shape_facts()
     rebuilt = work / "rebuilt.step"
     gmsh.write(str(rebuilt))
     if stable_step(rebuilt.read_bytes()) != bare or key(trace) != key(
@@ -52,9 +84,8 @@ def run(work):
     ):
         raise ValueError("history does not reproduce STEP")
     facts = import_step(rebuilt)
-    if key(facts) != key(record["measured_step"]) or key(
-        setting(record["source"]["values"], facts)
-    ) != key(record["tested_settings"][0]):
+    _verify_setting(record["tested_settings"][0], facts, before, trace)
+    if key(facts) != key(record["measured_step"]):
         raise ValueError("inconsistent measurements")
     record.update(
         construction_graph=features,
@@ -70,6 +101,7 @@ def run(work):
         record["brep"]
     ):
         raise ValueError("annotated STEP geometry changed")
+    _rebuild_edits(record, work)
 
 
 if __name__ == "__main__":

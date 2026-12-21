@@ -12,14 +12,21 @@ need their original checkout for exact byte replay.
 
 * `cad-history STEP` prints the [companion JSON](history.schema.json), even
   after copying or renaming the STEP alone. If a companion exists it must match
-  exactly. The command checks bounded decoding, record structure and checksums.
-* `cad-history STEP --replay` additionally rebuilds the nominal program in a
-  disposable CAD worker. It compares normalized STEP bytes, the operation trace,
-  nominal properties, the construction graph and measured topology. The worker
-  reads the annotated STEP back again. Use the same pinned runtime. This does
-  **not** authenticate authorship, repeat other settings, certify declared
-  intent or reconstruct hidden requirements. For packages use `cad-verify`
-  for all member bytes, other settings and assembly checks.
+  exactly. Checks include bounded decoding, checksums, declared grid coverage,
+  closed edge walks, reciprocal face/edge references, surface and curve counts,
+  Euler characteristic, face area sum and sampled attribution indices.
+* `cad-history STEP --replay` additionally reconstructs **every recorded setting**
+  in an isolated CAD worker. For nominal, it compares normalized STEP bytes,
+  the operation trace, properties, construction graph and topology, then reads
+  the annotated file back again. For each edit it exports and reimports a fresh
+  STEP and compares the recorded measurements. All rows must pass the default
+  wall screen and structural checks. Session and program axes require the full
+  Cartesian product, catalog parts require the individual range endpoints, and
+  carrier components record the supplied assembly diameter only. The worker has
+  a 120-second limit for the complete replay. Use the same pinned runtime.
+  This does **not** authenticate authorship, certify intent, rerun private
+  requirements or verify the complete assembly. Use `cad-verify` for whole
+  packages and their additional checks.
 * `cad-history STEP --probe --parameters '{"bore":18}'` emits input for
   `cad-probe`. Omit the override to recover nominal input. `--replay` can be
   combined with `--probe` to check the original first. Programs and sessions
@@ -46,7 +53,12 @@ need their original checkout for exact byte replay.
 * `tested_settings` reports measurements at each tested assignment. For catalog
   parts these are nominal plus individual endpoint challenges. `edit_effects`
   contrasts single-axis changes with nominal volume, area, face count and
-  boundary Euler characteristic. They are measured differences, not derivatives.
+  boundary Euler characteristic. New exports also preserve the center of
+  volume and 3×3 geometric inertia tensor at each setting and their deltas.
+  The tensor is about each solid's own centroid in common XYZ directions,
+  in mm⁵ (not material mass inertia). These are differences, not derivatives.
+  Earlier histories without these two fields still replay their recorded
+  measurements. Keep the original checkout for exact legacy package bytes.
 * `measured_step` is the nominal STEP readback. `brep` is a geometry graph:
   `faces[].loops` lists edge indices per wire; `edges[].vertices` references
   `vertices_mm`. `face_uses` records both incident uses, including twice on

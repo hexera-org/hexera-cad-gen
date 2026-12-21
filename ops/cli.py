@@ -70,6 +70,8 @@ def main(argv=None):
         print(f"data-gen: CAD operation failed ({type(exc).__name__})", file=sys.stderr)
         return 1
     print(json.dumps(result, sort_keys=True))
+    if args.command == "cad-diff":
+        return int(result["status"] != "pass")
     return int(
         args.command in ("cad-session", "cad-openai")
         and result["status"] != "passed_checks"

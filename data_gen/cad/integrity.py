@@ -1,0 +1,243 @@
+"""Cross-check portable CAD graph references without loading a CAD kernel."""
+
+from collections import Counter
+from itertools import product
+from math import fsum, isclose, isfinite, prod
+
+from ..strict import key
+from . import VERSION, catalog
+
+
+def _check(ok, message):
+    if not ok:
+        raise ValueError(message)
+
+
+def _index(i, size):
+    _check(type(i) is int and 0 <= i < size, "invalid graph reference")
+    return i
+
+
+def _numeric(value):
+    return type(value) in (int, float) and isfinite(value)
+
+
+def _vector(values, size):
+    _check(
+        isinstance(values, list) and len(values) == size and all(map(_numeric, values)),
+        "invalid measurement vector",
+    )
+
+
+def _closed(wire, edges):
+    # A seam can occur twice and a circle may start and finish at one vertex.
+    # Even degree alone is insufficient: two disjoint rings aren't one wire.
+    for start in edges[wire[0]]["vertices"]:
+        current = start
+        for index in wire:
+            a, b = edges[index]["vertices"]
+            if current not in (a, b):
+                break
+            current = b if current == a else a
+        else:
+            if current == start:
+                return True
+    return False
+
+
+def topology(record):
+    graph = record["brep"]
+    facts = record["measured_step"]
+    vertices, edges, faces = (graph[k] for k in ("vertices_mm", "edges", "faces"))
+    _check(
+        all(isinstance(items, list) for items in (vertices, edges, faces))
+        and len(vertices) + len(edges) + len(faces) <= 10000,
+        "invalid graph size",
+    )
+    for point in vertices:
+        _vector(point, 3)
+    referenced = set()
+    for edge in edges:
+        _check(
+            isinstance(edge["vertices"], list)
+            and len(edge["vertices"]) == 2
+            and _numeric(edge["length_mm"])
+            and edge["length_mm"] >= 0,
+            "invalid edge",
+        )
+        referenced.update(_index(v, len(vertices)) for v in edge["vertices"])
+        _check(
+            isinstance(edge["face_uses"], list) and len(edge["face_uses"]) == 2,
+            "invalid incidence",
+        )
+        for face in edge["face_uses"]:
+            _index(face, len(faces))
+    _check(len(referenced) == len(vertices), "orphan vertex")
+    uses = [[] for _ in edges]
+    supported = 0
+    for i, face in enumerate(faces):
+        _check(_numeric(face["area_mm2"]) and face["area_mm2"] > 0, "invalid face area")
+        _vector(face["centroid_mm"], 3)
+        _vector(face["occ_bounds_mm"], 6)
+        _check(isinstance(face["loops"], list) and face["loops"], "missing wires")
+        for wire in face["loops"]:
+            _check(isinstance(wire, list) and wire, "empty wire")
+            for edge in wire:
+                _index(edge, len(edges))
+                uses[edge].append(i)
+            _check(_closed(wire, edges), "open or disconnected wire")
+        support = face["sampled_support"]
+        samples = _index(support["samples"], 6)
+        if samples:
+            _vector(face["sample_mm"], 3)
+            _vector(face["normal"], 3)
+            _check(
+                isclose(fsum(x * x for x in face["normal"]), 1, abs_tol=1e-6),
+                "invalid face normal",
+            )
+        if face["surface"] == "Cylinder":
+            cylinder = face["cylinder"]
+            _vector(cylinder["axis"], 3)
+            _vector(cylinder["axis_point_mm"], 3)
+            _check(
+                isclose(fsum(x * x for x in cylinder["axis"]), 1, abs_tol=1e-6)
+                and _numeric(cylinder["diameter_mm"])
+                and cylinder["diameter_mm"] > 0
+                and type(cylinder["inward"]) is bool,
+                "invalid cylinder",
+            )
+        candidates = support["candidates"]
+        _check(isinstance(candidates, list), "invalid support")
+        seen = set()
+        for candidate in candidates:
+            op = _index(candidate["operation_index"], len(record["operations"]))
+            _check(
+                op not in seen and _index(candidate["hits"], samples + 1) > 0,
+                "invalid sampled attribution",
+            )
+            seen.add(op)
+        supported += bool(candidates)
+    euler = len(vertices) - len(edges) + sum(2 - len(f["loops"]) for f in faces)
+    _check(
+        all(
+            sorted(edge["face_uses"]) == used
+            for edge, used in zip(edges, uses, strict=True)
+        ),
+        "inconsistent edge incidence",
+    )
+    _check(
+        euler == facts["boundary_euler"]
+        and supported == graph["faces_with_support"]
+        and Counter(f["surface"] for f in faces) == graph["surface_counts"]
+        and Counter(e["curve"] for e in edges) == graph["curve_counts"]
+        and isclose(
+            fsum(f["area_mm2"] for f in faces), facts["area_mm2"], rel_tol=1e-9
+        ),
+        "inconsistent graph measurements",
+    )
+
+
+def _settings(record):
+    source = record["source"]
+    values = source["values"]
+    recipe = source["recipe"]
+    _check(
+        isinstance(values, dict)
+        and len(values) <= 6
+        and all(map(_numeric, values.values())),
+        "invalid nominal settings",
+    )
+    if recipe == VERSION:
+        catalog.validate(record["family"], values)
+        ranges = catalog.CATALOG[record["family"]]["ranges"]
+        _check(
+            source["construction"] == "catalog_recipe"
+            and key(source["ranges"]) == key(ranges),
+            "wrong catalog ranges",
+        )
+        return [
+            values,
+            *(
+                {**values, name: value}
+                for name, (lo, _, hi) in ranges.items()
+                for value in (lo, hi)
+                if value != values[name]
+            ),
+        ]
+    if recipe == "data-gen/carrier/1":
+        _check(
+            source["construction"] == "coordinated_carrier"
+            and record["family"] == "bearing_carrier"
+            and record["role"] in ("shaft", "bearing", "cover", "housing")
+            and values.keys() == {"od_mm"}
+            and type(values["od_mm"]) is int
+            and 28 <= values["od_mm"] <= 34
+            and source["ranges"] == {"od_mm": [28, 34, 34]},
+            "invalid assembly source",
+        )
+        return [values]
+    axes = source["axes"]
+    kinds = {
+        "data-gen/features/2": "session",
+        "data-gen/program/1": "bounded_feature_program",
+    }
+    _check(
+        recipe in kinds
+        and source["construction"] == kinds[recipe]
+        and isinstance(axes, dict)
+        and axes.keys() == values.keys(),
+        "invalid parametric recipe",
+    )
+    for name, axis in axes.items():
+        _check(
+            isinstance(axis, list)
+            and 1 <= len(axis) <= 8
+            and all(_numeric(v) and abs(v) <= 10000 for v in axis)
+            and len(set(axis)) == len(axis)
+            and key(axis[0]) == key(values[name]),
+            "invalid parameter axis",
+        )
+    _check(prod(map(len, axes.values())) <= 64, "oversized parameter grid")
+    return [dict(zip(axes, point, strict=True)) for point in product(*axes.values())]
+
+
+def coverage(record):
+    if record["source"]["recipe"] != "data-gen/carrier/1":
+        _check(record["role"] == "model", "wrong component role")
+    rows = record["tested_settings"]
+    _check(isinstance(rows, list) and 1 <= len(rows) <= 64, "invalid setting count")
+    expected = _settings(record)
+    _check(
+        len(rows) == len(expected)
+        and {key(r["values"]) for r in rows} == set(map(key, expected)),
+        "incomplete or duplicate settings",
+    )
+    extended = "inertia_mm5" in rows[0]
+    _check(
+        all(
+            key(value) == key(record["measured_step"][k])
+            for k, value in rows[0].items()
+            if k != "values"
+        ),
+        "nominal measurements disagree",
+    )
+    for row in rows:
+        _check(
+            all(_numeric(row[k]) and row[k] > 0 for k in ("volume_mm3", "area_mm2"))
+            and type(row["faces"]) is int
+            and row["faces"] > 0
+            and type(row["boundary_euler"]) is int,
+            "invalid geometry summary",
+        )
+        _vector(row["bounds"], 6)
+        _check(
+            all(row["bounds"][i] < row["bounds"][i + 3] for i in range(3)),
+            "invalid setting envelope",
+        )
+        _check(
+            ("inertia_mm5" in row) == extended and ("center_mm" in row) == extended,
+            "inconsistent measurement coverage",
+        )
+        if extended:
+            _vector(row["inertia_mm5"], 9)
+            _vector(row["center_mm"], 3)

@@ -4,6 +4,7 @@ import math
 import subprocess
 import unittest
 import zlib
+from copy import deepcopy
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
@@ -55,6 +56,14 @@ class ExportHistory(unittest.TestCase):
         effects = {r["parameter"]: r["delta"] for r in record["edit_effects"]}
         self.assertEqual(effects["count"]["boundary_euler"], -4)
         self.assertAlmostEqual(effects["pitch"]["volume_mm3"], 0)
+        self.assertLess(effects["pitch"]["inertia_mm5"][8], -1000)
+        self.assertAlmostEqual(effects["pitch"]["center_mm"][0], 0)
+        bare, wrong = attachment.extract(copied.read_bytes())
+        wrong["tested_settings"][-1]["volume_mm3"] += 50
+        wrong["edit_effects"] = construction.edit_effects(wrong)
+        copied.write_bytes(attachment.attach(bare, wrong))
+        with self.assertRaises((ValueError, subprocess.SubprocessError)):
+            history.recover(copied, replay=True)
         pattern = record["construction_graph"][1]
         self.assertEqual(pattern["operations"], [1, 2, 3, 4])
         self.assertEqual(pattern["parameters"], ["count", "diameter", "pitch"])
@@ -119,6 +128,57 @@ class ExportHistory(unittest.TestCase):
         tampered.write_bytes(attachment.attach(bare, record))
         with self.assertRaises((ValueError, subprocess.SubprocessError)):
             history.recover(tampered, replay=True)
+
+    def test_graph_and_grid_corruption_without_replay(self):
+        files = package.build("bushing", {"bore": 16, "length": 28, "flange": 4})
+        bare, original = attachment.extract(files["model.step"])
+        for label, corrupt in [
+            (
+                "out-of-range face",
+                lambda h: h["brep"]["edges"][0]["face_uses"].__setitem__(0, 9999),
+            ),
+            (
+                "wrong incident face",
+                lambda h: h["brep"]["edges"][0].update(face_uses=[0, 0]),
+            ),
+            (
+                "negative vertex",
+                lambda h: h["brep"]["edges"][0]["vertices"].__setitem__(0, -1),
+            ),
+            ("invalid edge", lambda h: h["brep"]["faces"][0]["loops"][0].append(True)),
+            ("extra face area", lambda h: h["brep"]["faces"][0].update(area_mm2=1)),
+            (
+                "invented contributor",
+                lambda h: h["brep"]["faces"][0]["sampled_support"].update(
+                    candidates=[{"operation_index": 99, "hits": 1}]
+                ),
+            ),
+            ("missing endpoint", lambda h: h["tested_settings"].pop()),
+            (
+                "duplicate endpoint",
+                lambda h: h["tested_settings"].__setitem__(2, h["tested_settings"][1]),
+            ),
+            ("partial tensor", lambda h: h["tested_settings"][1]["inertia_mm5"].pop()),
+            (
+                "changed ranges",
+                lambda h: h["source"]["ranges"]["bore"].__setitem__(0, 10),
+            ),
+        ]:
+            with self.subTest(fault=label):
+                record = deepcopy(original)
+                corrupt(record)
+                with self.assertRaises(ValueError):
+                    attachment.extract(attachment.attach(bare, record))
+
+    def test_legacy_scalar_settings_still_replay(self):
+        files = package.build("bushing", {"bore": 12, "length": 40, "flange": 4})
+        bare, record = attachment.extract(files["model.step"])
+        for row in record["tested_settings"]:
+            del row["center_mm"], row["inertia_mm5"]
+        record["edit_effects"] = construction.edit_effects(record)
+        path = self.root / "old.step"
+        path.write_bytes(attachment.attach(bare, record))
+        self.assertEqual(history.recover(path, replay=True)["history"], record)
 
     def test_component_records(self):
         files = exchange.assembly(32)

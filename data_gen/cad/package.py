@@ -168,6 +168,16 @@ def register(commands):
 
     from .exchange import ALL_BRIEFS
 
+    diff = commands.add_parser(
+        "cad-diff",
+        help="measure material added and removed between two single-solid STEP files",
+    )
+    diff.add_argument("before", type=Path)
+    diff.add_argument("after", type=Path)
+    diff.add_argument(
+        "--policy", default="{}", help="JSON windows, mode and minimum_change_mm3"
+    )
+
     read = commands.add_parser(
         "cad-history", help="recover the history embedded in a data-gen STEP"
     )
@@ -240,6 +250,12 @@ def register(commands):
 
 
 def dispatch(args, caller):
+    if args.command == "cad-diff":
+        from .edits import compare_files
+
+        return compare_files(
+            caller / args.before, caller / args.after, loads(args.policy)
+        )
     if args.command == "cad-history":
         result = history.recover(caller / args.step, replay=args.replay)
         if args.probe:

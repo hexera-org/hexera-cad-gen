@@ -114,6 +114,33 @@ no stable topology IDs or construction references are implied. Source formulas
 survive in submission.json; each case records literal expanded worker inputs.
 The older catalog and fixed-brief authoring dialects are unchanged.
 
+## Check which material an edit may change
+
+Add optional `edit_scopes` to the **private** object alongside `regions`.
+For the plate example, permit enlarging only the central bore:
+
+```json
+{"edit_scopes":{"radius":{"windows":[["z",15,10,0,6,4]],"mode":"remove","minimum_change_mm3":1}}}
+```
+
+Each key names a varying public parameter. For every combination of the other
+parameters, compare the first value with every alternative. For instance, two
+radii and three offsets produce three radius comparisons. Input STEP files
+are checked against their recorded hashes. The kernel computes both directions
+of solid subtraction. Any measured material change outside the union of the
+1–16 literal primitive windows rejects the submission. `remove` forbids material
+gain; `add` forbids loss; `either` (default) allows both. An optional nonnegative
+`minimum_change_mm3` applies to the **sum** of gain and loss (default zero).
+These are fixed volumes in part coordinates, not moving feature references.
+
+Checks run only after every individual case passes and stop at the first
+violation or indeterminate result. Budget up to 30 seconds per comparison.
+`edit-checks.json` and its digest in `evidence.json` stay private. They are
+not part of the recovered STEP history or agent feedback. A missing comparison
+or a contradiction between a zero residual and separately measured moments
+blocks release. Kernel tolerances can still obscure tiny changes. These tests
+do not replace dimensional requirements on features inside the windows.
+
 ## Wall and bore inspection
 
 `build`, `edit`, `inspect`, `restore`, `cad-probe` and the task's `private`

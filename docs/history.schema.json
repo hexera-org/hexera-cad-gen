@@ -33,7 +33,20 @@
         "measured_step": {"$ref":"cad-metadata.schema.json#/properties/measured_step"},
         "operations": {"type":"array", "minItems":1, "maxItems":64, "items":{"type":"object", "required":["id","op","shape","delta_mm3","volume_mm3","effective","solids"]}},
         "construction_graph": {"type":"array", "minItems":1, "maxItems":64, "items":{"type":"object", "required":["feature","input_body_after","parameters","operations"],"properties":{"operations":{"$ref":"#/$defs/indices"}}}},
-        "tested_settings": {"type":"array", "minItems":1, "maxItems":64, "items":{"type":"object", "required":["values","volume_mm3","area_mm2","bounds","faces","boundary_euler"],"properties":{"values":{"$ref":"#/$defs/values"}}}},
+        "tested_settings": {"type":"array", "minItems":1, "maxItems":64, "items":{
+          "type":"object", "required":["values","volume_mm3","area_mm2","bounds","faces","boundary_euler"],
+          "dependentRequired":{"center_mm":["inertia_mm5"],"inertia_mm5":["center_mm"]},
+          "properties":{
+            "values":{"$ref":"#/$defs/values"},
+            "volume_mm3":{"type":"number","exclusiveMinimum":0},
+            "area_mm2":{"type":"number","exclusiveMinimum":0},
+            "faces":{"type":"integer","minimum":1},
+            "boundary_euler":{"type":"integer"},
+            "bounds":{"type":"array","minItems":6,"maxItems":6,"items":{"type":"number"}},
+            "center_mm":{"$ref":"#/$defs/xyz"},
+            "inertia_mm5":{"type":"array","minItems":9,"maxItems":9,"items":{"type":"number"}}
+          }
+        }},
         "edit_effects": {"type":"array", "items":{"type":"object", "required":["setting_index","parameter","delta"]}},
         "brep": {
           "type":"object", "required":["vertices_mm","edges","faces","surface_counts","curve_counts","faces_with_support"],

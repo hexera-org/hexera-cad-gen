@@ -3,7 +3,7 @@
 set -eu
 cd "$(dirname "$0")/.."
 export GIT_TERMINAL_PROMPT=0
-remote=https://github.com/Raymond-dev-546730/exp.git
+remote=https://github.com/hexera-org/hexera-cad-gen.git
 expected=$(git rev-parse --verify HEAD)
 test -z "$(git status --porcelain)" || { echo 'Dirty checkout' >&2; exit 1; }
 check_remote() {

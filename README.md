@@ -38,6 +38,24 @@ Keep the companion: other tools can strip STEP comments. The accepted program
 and public design intent travel with the file; review them before sharing.
 See [history format and replay limits](docs/history.md).
 
+## Compare two STEP revisions
+
+`cad-diff` compares single solids in the same coordinate frame. It reports
+added and removed volume separately, overlap and the largest residual's
+location. Without a policy, a pass means the measurement succeeded, not
+that the designs match. To check that a larger bore removes material only
+inside a specified cylinder, try:
+
+```sh
+./data-gen cad-build bushing artifacts/larger --parameters '{"bore":18}'
+./data-gen cad-diff artifacts/original/model.step artifacts/larger/model.step \
+  --policy '{"windows":[["z",0,0,-29,34,10]],"mode":"remove","minimum_change_mm3":1}'
+```
+
+With windows, reported residual locations refer to material **outside** them.
+A failed policy or unverified comparison exits nonzero. The same rules can
+protect [unrelated geometry across parameter edits](docs/session.md#check-which-material-an-edit-may-change).
+
 ## Reference-free agent sessions
 
 `cad-session` accepts an external task, not a catalog key. An operator-supplied

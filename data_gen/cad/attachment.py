@@ -6,6 +6,7 @@ import zlib
 from hashlib import sha256
 
 from ..strict import loads
+from . import integrity
 
 VERSION = "data-gen/history/1"
 LIMIT = 4_000_000
@@ -71,7 +72,9 @@ def validate(record):
             )
         ):
             raise ValueError("inconsistent history")
-    except (KeyError, IndexError, TypeError) as exc:
+        integrity.coverage(record)
+        integrity.topology(record)
+    except (KeyError, IndexError, TypeError, AttributeError, ArithmeticError) as exc:
         raise ValueError("invalid history structure") from exc
 
 

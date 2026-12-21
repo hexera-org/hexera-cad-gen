@@ -17,7 +17,7 @@ from ..program import identifier, number
 from ..recheck import stable_step
 from ..run import attempt, write
 from ..strict import key, loads
-from . import bores, walls
+from . import bores, edits, walls
 from .history import session_history, setting
 from .language import VERSION, FeatureError, gauges, lower
 from .repair import fit, patch, search
@@ -247,9 +247,12 @@ def validate(task):
             "coaxial_taper",
             "through_bores",
             "minimum_web_mm",
+            "edit_scopes",
         ],
     )
     spec = {"bounds": public["bounds"], **task["private"]}
+    if "edit_scopes" in spec:
+        spec["edit_scopes"] = edits.contracts(spec["edit_scopes"], params)
     grid = [dict(zip(params, vals, strict=True)) for vals in product(*params.values())]
     for values in grid:
         _case_spec(spec, values)
@@ -258,7 +261,9 @@ def validate(task):
 
 def _case_spec(spec, values):
     basic = {
-        k: v for k, v in spec.items() if k not in ("through_bores", "minimum_web_mm")
+        k: v
+        for k, v in spec.items()
+        if k not in ("through_bores", "minimum_web_mm", "edit_scopes")
     }
     basic["regions"] = gauges(spec["regions"], values)
     requirements(basic, values)
@@ -356,6 +361,17 @@ def evaluate(program, grid, spec, root, *, public=None, revision_id=None):
         if signature in seen:
             return {"status": "indistinguishable_edits", "checked": i + 1}
         seen.add(signature)
+    comparisons = []
+    if "edit_scopes" in spec:
+        try:
+            comparisons = edits.check_grid(spec["edit_scopes"], manifest, root)
+            write(root / "edit-checks.json", comparisons)
+        except (ValueError, KeyError, TypeError, OSError, subprocess.SubprocessError):
+            return {"status": "unverified", "checked": len(grid)}
+        if not comparisons or any(r["status"] == "unverified" for r in comparisons):
+            return {"status": "unverified", "checked": len(grid)}
+        if any(r["status"] != "pass" for r in comparisons):
+            return {"status": "rejected", "checked": len(grid)}
     replay = {**first, "id": "nominal-replay"}
     row = attempt(replay, root, 30)
     try:
@@ -382,6 +398,7 @@ def evaluate(program, grid, spec, root, *, public=None, revision_id=None):
     evidence = {
         "schema": "data-gen/session-evidence/1",
         "revision_id": revision_id,
+        "edit_checks_id": key(comparisons) if comparisons else None,
         "released_step_sha256": sha256(released).hexdigest(),
         "sidecar_sha256": sha256(companion).hexdigest(),
         "program_id": key(program),
