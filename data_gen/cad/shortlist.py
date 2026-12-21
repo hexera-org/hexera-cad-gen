@@ -5,25 +5,26 @@ from copy import deepcopy
 from itertools import product
 from pathlib import Path
 
+import gmsh
 import numpy as np
 
 from ..crosscheck import constructive_margin, interfaces
 from ..inspect import requirements
 from ..local import depth
-from ..program import identifier
+from ..program import build, identifier
 from ..run import write
 from ..sketch import header
 from ..strict import key, loads
 from .constraints import SIGNATURES
 from .finishing import OPS as FINISHES
+from .finishing import tools
 from .language import gauges, lower
 
 
 def variables_for(program, variables):
     if not program or not isinstance(variables, list) or not 1 <= len(variables) <= 4:
         raise ValueError("invalid fit request")
-    if any(s["op"] in FINISHES for s in program):
-        raise ValueError("use measured repair for finished geometry")
+    finished = any(s["op"] in FINISHES for s in program)
     features = {step["id"]: step for step in program}
     space = {}
     for var in variables:
@@ -35,6 +36,10 @@ def variables_for(program, variables):
             raise ValueError("invalid variable")
         name, slot, choices = identifier(var["id"]), var["slot"], var["choices"]
         target = features.get(name, {})
+        if finished and (
+            target.get("op") not in FINISHES or slot != 1 or "constraint" in var
+        ):
+            raise ValueError("fit only finish sizes on a finished solid")
         rule_index = var.get("constraint")
         first = 1
         slots = target.get("shape", [])
@@ -84,6 +89,28 @@ def changes(program, space, indices):
     return list(edits.values())
 
 
+def _interfaces(shape):
+    yield from interfaces(shape)
+    if shape[0] in ("box", "rotbox"):
+        # A round can just clip a gauge corner while clearing every face
+        # center. Sample the body diagonals on both sides of each vertex.
+        center = np.array(shape[1:4], float)
+        half = np.array(shape[4:7], float) / 2
+        axes = np.eye(3)
+        if shape[0] == "rotbox":
+            center[2] += half[2]
+            angle = math.radians(shape[7])
+            c, s = math.cos(angle), math.sin(angle)
+            axes[:2, :2] = [[c, s], [-s, c]]
+        else:
+            center += half
+        for signs in product((-1, 1), repeat=3):
+            yield (
+                center + (signs * half) @ axes,
+                np.asarray(signs) @ axes / math.sqrt(3),
+            )
+
+
 def _witnesses(bounds, regions, values):
     spec = {"bounds": bounds, "regions": gauges(regions, values, preview=True)}
     _, probes = requirements(spec, values)
@@ -98,7 +125,7 @@ def _witnesses(bounds, regions, values):
                 *(
                     pair
                     for shape in [probe[1], *probe[2]]
-                    for pair in interfaces(shape)
+                    for pair in _interfaces(shape)
                 ),
                 strict=True,
             ),
@@ -119,9 +146,30 @@ def _witnesses(bounds, regions, values):
     )
 
 
+def _fixed_rails(program, grid):
+    """Resolve actual incumbent edge frames once per setting, inside the sandbox."""
+    if not gmsh.isInitialized():
+        raise ValueError("finish screening requires the isolated kernel")
+    frames = []
+    for values in grid:
+        gmsh.clear()
+        gmsh.model.add("fit")
+        trace = []
+        build(lower(program, values)[0], trace)
+        frames.append(
+            {
+                i: step["selected_edges"]
+                for i, step in enumerate(trace)
+                if step["op"] in FINISHES
+            }
+        )
+    return frames
+
+
 def rank(program, variables, bounds, regions, grid):
     space = variables_for(program, variables)
     witnesses = [_witnesses(bounds, regions, v) for v in grid]
+    frames = _fixed_rails(program, grid) if program[-1]["op"] in FINISHES else None
     scores = []
     seen = set()
     duplicates = 0
@@ -148,7 +196,15 @@ def rank(program, variables, bounds, regions, grid):
                 duplicates += 1
                 continue
             seen.add(signature)
-            for steps, (points, sign) in zip(compiled, witnesses, strict=True):
+            for i, (steps, (points, sign)) in enumerate(
+                zip(compiled, witnesses, strict=True)
+            ):
+                if frames is not None:
+                    # Approximate only. The measured search must reselect and
+                    # check all of these rails on the rebuilt candidate.
+                    for index, rails in frames[i].items():
+                        steps[index]["selected_edges"] = rails
+                    steps = tools(steps)
                 deficit = np.maximum(
                     0, 1e-8 - sign * constructive_margin(points, steps)
                 )
@@ -173,7 +229,12 @@ def rank(program, variables, bounds, regions, grid):
 if __name__ == "__main__":
     work = Path("/work")
     data = loads((work / "space.json").read_bytes())
-    result = rank(**data)
+    gmsh.initialize([], readConfigFiles=False)
+    gmsh.option.setNumber("General.Terminal", 0)
+    try:
+        result = rank(**data)
+    finally:
+        gmsh.finalize()
     write(work / "ranking.json", result)
     write(
         work / "top.json",

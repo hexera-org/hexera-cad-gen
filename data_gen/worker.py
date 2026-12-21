@@ -59,7 +59,7 @@ def measure(case, directory):
     gmsh.clear()
     gmsh.model.add("candidate")
     try:
-        build(case["steps"], trace)
+        build(case["steps"], trace, export_prefixes=path)
     except finishing.FinishError as exc:
         return {
             "status": "unverified",

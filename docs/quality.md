@@ -46,6 +46,24 @@ Any disagreement, unrelated failure or missing wall evidence exits nonzero.
 Change the seed to vary angles, lengths, offsets, thicknesses and radii.
 These synthetic cases measure regression coverage, not field error rates.
 
+## Mixed edge finishes
+
+The [edge protocol](session.md#edge-selection-and-finishing) checks the
+shape after each finish and the survival of every requested face in the
+final solid. For rotated parts, `"$PYTHON" -B -m ops.sequence_sweep --seed 49139`
+checks support bounds, volume, area, face count and Euler characteristic
+against a separate mathematical construction. Change the seed for new frames.
+The signed material check is important for machining: increasing an internal
+pocket radius can reduce tool clearance even when exterior dimensions and
+the number of faces do not change.
+
+Research context: Lambourne et al., B-rep Matching for Collaborating Across CAD
+Systems (arXiv:2306.03169), study correspondence under geometry and topology
+changes. CADIR (arXiv:2608.00891) records topology selections in a construction
+graph. Here edit-time selection is checked separately from final geometry.
+Relative edge ranks are a local heuristic, not construction provenance or a
+general naming solution. Interacting blends remain unsupported.
+
 ## Release evaluation — no autonomous results yet
 
 The [blind evaluation harness](benchmark.md) implements the single-suite

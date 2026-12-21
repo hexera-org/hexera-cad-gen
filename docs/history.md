@@ -57,11 +57,21 @@ Use the original checkout for legacy editing, replay and package verification.
   equation count, rank, remaining degrees of freedom, redundancy, maximum
   residual, row-normalized condition number and iteration count. Replay
   solves the original constraints again, not just the final coordinates.
-* A terminal session fillet or chamfer stores `selected_edges` in the nominal
+* Each session fillet, internal fillet or chamfer stores `selected_edges` in the nominal
   trace. Its construction node stores `finishes` in setting order. Each row
   includes the resolved selector, sharp endpoints, midpoint, length, inward
   local axes and verification (matched face count, predicted and measured
-  removal, and two residual volumes). Replay reselects on each rebuilt prefix
+  addition or removal, and two residual volumes). For a sequence, each stage
+  also records its source name, expanded index and normalized STEP digest.
+  The corresponding intermediate `part-finish-N.step` files belong with the
+  private session evidence for corpus import. Standalone replay regenerates
+  them from the original program. When replaying multiple settings in one
+  process, only freshly regenerated edit files have their auto-numbered
+  OpenCASCADE PRODUCT labels reset to the per-setting export order. Supplied
+  STEP files are never renumbered. Internal edges carry `concave:true`. For
+  internal or sequential finishes `peer_rank` gives the like-oriented edge
+  count followed by counts on the negative then positive sides of the local
+  U, V and rail axes (1e-6 mm tie allowance). Replay reselects on each rebuilt prefix
   and rechecks the exported solid. The selections describe the **pre-finish**
   body, not indices into the final graph. Private finish requirements stay out.
 * `tested_settings` reports measurements at each tested assignment. `edit_effects`

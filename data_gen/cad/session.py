@@ -36,7 +36,7 @@ TOOLS = (
     'Example: {"id":"row","op":"cut","repeat":4,"shape":["z","=5+idx*10",6,-1,12,2]}. '
     "Maximum 64 expanded steps. source_indices maps expanded steps to zero-based source features. "
     'Preview candidate convex 90-degree straight edges with edges:{"direction":[0,0,1]} plus optional near, within (midpoint distance in mm) and offset. '
-    'One terminal step e.g. {"id":"round","op":"fillet","shape":["edges",2,0,0,1,4]} uses radius or equal-leg chamfer size, direction XYZ and exact expected count (1..16). Append cx,cy,cz,within for midpoint filtering. Use only isolated full-length edges with square ends. For finished parts use repair, not fit. '
+    'End with up to 8 sequential fillet, chamfer or inner_fillet steps (16 edges total). Example: {"id":"round","op":"fillet","shape":["edges",2,0,0,1,4]} uses radius or equal-leg chamfer size, direction XYZ and exact expected count on the current solid. Append cx,cy,cz,within for midpoint filtering. For concave right-angle corners use inner_fillet (adds material); query edges with concave:true. Use isolated full-length edges with square ends; earlier finishes must survive intact. On finished parts fit only finish size (slot 1); use repair for other changes. '
     "For any sketch plane use [profile3d,x,y,z,height,nx,ny,nz,ux,uy,uz,n,u1,v1,...]. Project the U hint onto the plane; V = normal cross U. "
     'Optional feature constraints on all sketches solve literal seed vertices (zero-based across loops). Example triangle: [["at",0,0,0],["horizontal",0,1],["du",0,1,8],["vertical",0,2],["dv",0,2,4]]. '
     'On arcprofile or arcprofile3d use ["radius",a,b,r] on a directed arc and ["smooth",a,b,c] for forward tangency at b on consecutive edges. Bulges are fixed literals when constrained. Other segment rules use chords. '
@@ -166,7 +166,9 @@ def measure(
         fields(arcs, [], ["near", "within", "offset"])
         case["arcs"] = arcs
     if edges is not _ABSENT:
-        fields(edges, ["direction"], ["near", "within", "offset"])
+        fields(edges, ["direction"], ["near", "within", "offset", "concave"])
+        if type(edges.get("concave", False)) is not bool:
+            raise ValueError("invalid edge orientation")
         direction = edges["direction"]
         if (
             not isinstance(direction, list)
@@ -238,6 +240,12 @@ def measure(
             ],
         }
     )
+    finish = (result.get("checks") or {}).get("edge_finish", {})
+    for stage in finish.get("stages", []):
+        # No raw identifiers or digests in the feedback; use the source index.
+        stage.pop("feature", None)
+        stage.pop("step_sha256", None)
+        stage["source_index"] = sources[stage["operation_index"]]
     if "sections" in case:
         panels = row.get("sections", {})
         if panels:
@@ -403,9 +411,9 @@ def _confirmed(case, row, root):
             raise ValueError("invalid finish count")
     if case["steps"][-1]["op"] in finishing.OPS:
         expected.add("edge_finish")
-        finishing.validate_evidence(
-            case["steps"][-1], row["trace"][-1], checks["edge_finish"]
-        )
+        finishing.validate_sequence(case["steps"], row["trace"], checks["edge_finish"])
+        if "stages" in checks["edge_finish"]:
+            finishing.confirm_artifacts(root / case["id"], checks["edge_finish"])
     if (
         row["case_id"] != key(payload)
         or structure != "pass"
@@ -460,6 +468,7 @@ def evaluate(
     manifest = []
     settings = []
     selection = None
+    stage_ids = []
     for i, values in enumerate(grid):
         case = {
             "id": f"check-{i}",
@@ -477,11 +486,20 @@ def evaluate(
             }
         try:
             step = _confirmed(case, row, root)
+            if "stages" in row["checks"].get("edge_finish", {}):
+                stage_ids.append(key(row["checks"]["edge_finish"]["stages"]))
             if case["steps"][-1]["op"] in finishing.OPS:
-                rails = row["trace"][-1]["selected_edges"]
+                rails = [
+                    r["selected_edges"]
+                    for r in row["trace"]
+                    if r["op"] in finishing.OPS
+                ]
                 if not i:
                     selection = rails
-                elif not finishing.same_selection(selection, rails):
+                elif not all(
+                    finishing.same_selection(a, b)
+                    for a, b in zip(selection, rails, strict=True)
+                ):
                     return {
                         "status": "unverified",
                         "checked": i + 1,
@@ -568,7 +586,26 @@ def evaluate(
         }
     try:
         released, companion = session_history(nominal, program, settings, row, public)
-    except (ValueError, OSError, subprocess.SubprocessError):
+        released_history = loads(companion)["history"]
+        if stage_ids:
+            nodes = [
+                node
+                for node in released_history["construction_graph"]
+                if "finishes" in node
+            ]
+            if stage_ids != [
+                key([node["finishes"][i]["verification"] for node in nodes])
+                for i in range(len(grid))
+            ]:
+                raise ValueError("finish replay differs from original setting")
+    except (
+        ValueError,
+        OSError,
+        KeyError,
+        IndexError,
+        TypeError,
+        subprocess.SubprocessError,
+    ):
         return {"status": "unverified", "checked": len(grid), "history_verified": False}
     evidence = {
         "schema": "data-gen/session-evidence/1",
@@ -592,7 +629,7 @@ def evaluate(
         "checked": len(grid),
         "step_sha256": evidence["released_step_sha256"],
         "history_verified": True,
-        "design_id": loads(companion)["history"]["design_id"],
+        "design_id": released_history["design_id"],
         "evidence_id": key(evidence),
         "nominal_replayed": True,
         "manufacturing_qualified": False,

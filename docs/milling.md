@@ -100,11 +100,9 @@ STEP checks over six entry sides. The oracle uses independent closed-form
 volumes for clear, padded-holder, oversized-cutter and wrong-side cases.
 These are geometry controls, not production success rates.
 
-Research context: RotCAD (arXiv:2608.20358) distinguishes visible,
-accessible and inaccessible regions and considers tool/holder interference;
-Mill-for-Mill (arXiv:2606.12858) considers tool selection and collision in
-process planning. This screen uses explicit witnesses and simple analytic
-envelopes, not their learned models or full planning algorithms. The edit
-stress tests in [the benchmark](benchmark.md) are motivated by evaluating
-design behavior under parameter changes, as in arXiv:2606.13829 and
-arXiv:2606.24478. No datasets or model scores are imported.
+Research context: Mirzendehdel et al. (arXiv:2002.07627) model machining
+accessibility and collisions with parts and fixtures. Harabin and Behandish
+(arXiv:2205.11805) consider tool geometry and orientations in hybrid process
+planning. This screen uses explicit witnesses and simple analytic envelopes,
+not their full methods. For related research on intent-preserving edits, see
+Intent2CAD (arXiv:2611.03449). No datasets or model scores are imported.

@@ -144,18 +144,22 @@ def volume(entities):
     return math.fsum(gmsh.model.occ.getMass(d, t) for d, t in entities if d == 3)
 
 
-def build(steps, history):
+def build(steps, history, *, export_prefixes=None):
     """Record every prefix, including redundant or destructive booleans."""
     from .cad import finishing
 
     occ = gmsh.model.occ
     bodies = []
     previous = 0.0
+    sequence = sum(step["op"] in finishing.OPS for step in steps) > 1
     for step in steps:
         selected = {}
         if step["op"] in finishing.OPS:
-            bodies, rails = finishing.apply(bodies, step)
+            bodies, rails = finishing.apply(bodies, step, track_peers=sequence)
             selected["selected_edges"] = rails
+            if export_prefixes is not None and len(history) + 1 < len(steps):
+                occ.synchronize()
+                gmsh.write(str(finishing.prefix_path(export_prefixes, len(history))))
         else:
             tool = primitive(step["shape"])
             if not bodies:
@@ -174,7 +178,10 @@ def build(steps, history):
                 "solids": len(bodies),
                 "volume_mm3": current,
                 "delta_mm3": delta,
-                "effective": (delta if step["op"] == "add" else -delta) > 1e-8,
+                "effective": (
+                    delta if step["op"] in ("add", "inner_fillet") else -delta
+                )
+                > 1e-8,
             }
         )
         if not bodies or current <= 0:

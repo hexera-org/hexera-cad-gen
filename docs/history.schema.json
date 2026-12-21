@@ -53,10 +53,13 @@
               "selector":{"type":"array","minItems":6,"maxItems":10,"prefixItems":[{"const":"edges"}],"items":{"type":"number"}},
               "selected_edges":{"type":"array","minItems":1,"maxItems":16,"items":{
                 "type":"object","required":["start_mm","end_mm","midpoint_mm","inward_u","inward_v","length_mm"],
-                "properties":{"start_mm":{"$ref":"#/$defs/xyz"},"end_mm":{"$ref":"#/$defs/xyz"},"midpoint_mm":{"$ref":"#/$defs/xyz"},"inward_u":{"$ref":"#/$defs/xyz"},"inward_v":{"$ref":"#/$defs/xyz"},"length_mm":{"type":"number","exclusiveMinimum":0}}
+                "properties":{"peer_rank":{"type":"array","minItems":7,"maxItems":7,"items":{"type":"integer","minimum":0,"maximum":4096}},"concave":{"const":true},"start_mm":{"$ref":"#/$defs/xyz"},"end_mm":{"$ref":"#/$defs/xyz"},"midpoint_mm":{"$ref":"#/$defs/xyz"},"inward_u":{"$ref":"#/$defs/xyz"},"inward_v":{"$ref":"#/$defs/xyz"},"length_mm":{"type":"number","exclusiveMinimum":0}}
               }},
-              "verification":{"type":"object","required":["status","matched_faces","expected_removed_mm3","removed_mm3","excess_mm3","missing_mm3"],
-                "properties":{"status":{"const":"pass"},"matched_faces":{"type":"integer","minimum":1,"maximum":16},"expected_removed_mm3":{"type":"number","exclusiveMinimum":0},"removed_mm3":{"type":"number","exclusiveMinimum":0},"excess_mm3":{"const":0},"missing_mm3":{"const":0}}}
+              "verification":{"type":"object","required":["status","matched_faces","excess_mm3","missing_mm3"],
+                "dependentRequired":{"feature":["operation_index","step_sha256"]},
+                "allOf":[{"properties":{"step_sha256":{"$ref":"#/$defs/digest"}}}],
+                "oneOf":[{"required":["expected_removed_mm3","removed_mm3"]},{"required":["expected_added_mm3","added_mm3"]}],
+                "properties":{"status":{"const":"pass"},"feature":{"type":"string"},"operation_index":{"type":"integer","minimum":1,"maximum":63},"matched_faces":{"type":"integer","minimum":1,"maximum":16},"expected_added_mm3":{"type":"number","exclusiveMinimum":0},"added_mm3":{"type":"number","exclusiveMinimum":0},"expected_removed_mm3":{"type":"number","exclusiveMinimum":0},"removed_mm3":{"type":"number","exclusiveMinimum":0},"excess_mm3":{"const":0},"missing_mm3":{"const":0}}}
             }
           }},
           "solutions":{"type":"array","minItems":1,"maxItems":4096,"items":{"$ref":"#/$defs/solution"}}

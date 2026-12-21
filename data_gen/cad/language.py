@@ -133,7 +133,8 @@ def lower(program, values, *, require_all=False, solutions=None, dependencies=No
         raise FeatureError(-1, "expected_1_to_64_features")
     all_used = set()
     remaining_vertices = 192
-    finish = None
+    finishes = []
+    rail_count = 0
     flat = []
     sources = []
     names = set()
@@ -154,27 +155,35 @@ def lower(program, values, *, require_all=False, solutions=None, dependencies=No
         if step["op"] in FINISHES:
             if (
                 not index
-                or index != len(program) - 1
+                or len(finishes) >= 8
                 or name in names
                 or set(step) != {"id", "op", "shape"}
                 or not isinstance(step["shape"], list)
                 or len(step["shape"]) not in (6, 10)
                 or step["shape"][0] != "edges"
             ):
-                raise FeatureError(index, "expected_one_terminal_finish")
+                raise FeatureError(index, "expected_terminal_finish_max_8")
             try:
                 shape = ["edges", *(scalar(v, values, used) for v in step["shape"][1:])]
                 selector(shape)
             except (ValueError, ArithmeticError, SyntaxError):
                 raise FeatureError(index, "invalid_edge_selector") from None
-            if len(flat) >= 64 or any(s["id"] == name for s in flat):
+            rail_count += shape[5]
+            if (
+                len(sources) >= 64
+                or rail_count > 16
+                or any(s["id"] == name for s in flat)
+            ):
                 raise FeatureError(index, "invalid_finish_id_or_budget")
             if dependencies is not None:
                 dependencies.append(sorted(used))
             all_used.update(used)
             sources.append(index)
-            finish = {**step, "shape": shape}
-            break
+            names.add(name)
+            finishes.append({**step, "shape": shape})
+            continue
+        if finishes:
+            raise FeatureError(index, "booleans_must_precede_finishes")
         if name in names or step["op"] not in (("add", "cut") if index else ("add",)):
             raise FeatureError(index, "duplicate_id_or_invalid_operation")
         names.add(name)
@@ -241,8 +250,7 @@ def lower(program, values, *, require_all=False, solutions=None, dependencies=No
         raise FeatureError(-1, "unused_parameter")
     try:
         compiled = compile_steps(flat, {})
-        if finish is not None:
-            compiled.append(finish)
+        compiled.extend(finishes)
         return compiled, sources
     except (ValueError, TypeError):
         # Locate the first failing prefix only when validation fails.

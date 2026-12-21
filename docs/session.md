@@ -165,14 +165,17 @@ Inspect the sharp part before choosing a finish. For example:
 `normal` filters planar faces by outward direction. `loops` counts all
 boundary wires, including the outer wire. The edge query finds straight
 convex edges parallel to a nonzero vector, bounded by two perpendicular
-planes. `near` and `within` optionally restrict midpoint distance (mm,
+planes. Set `"concave":true` inside `edges` to find re-entrant corners instead.
+The worker classifies all four material quadrants at each edge midpoint.
+`near` and `within` optionally restrict midpoint distance (mm,
 1e-6 numerical allowance). `edge_page` includes up to 12 sorted results
 starting at `offset` (default zero), total count, endpoints, midpoint,
 length and inward support normals. These are measurements on reimported STEP,
 not permanent names. No kernel tags are accepted. A candidate may still
 lack stock for the requested size.
 
-Add **one terminal feature** (counts toward the 64 expanded operations):
+End the program with **up to eight finish steps**, at most 16 selected edges
+in total. Each step counts toward the 64 expanded operations. For example:
 
 ```json
 {"id":"corners","op":"fillet","shape":["edges","$radius",0,0,1,4]}
@@ -181,26 +184,42 @@ Add **one terminal feature** (counts toward the 64 expanded operations):
 The array encodes size (fillet radius or equal chamfer setback ≥0.001 mm),
 direction XYZ, expected count (integer 1–16), then optionally midpoint filter
 `cx,cy,cz,within`. Use `chamfer` instead of `fillet` for a 45° facet.
+Use `inner_fillet` to round a concave edge by **adding** material. Every
+selector runs on the current solid, so a later selector must count only
+the sharp edges that remain. No `add` or `cut` after finishing begins.
 Dimensions can be expressions. A wrong count fails rather than selecting
 the closest edge. The finish itself cannot have constraints or repeat.
 Only isolated, full-length prismatic corners with square end caps are
-supported. No interior blends, interacting corners or curved rails. Rotated
-parts can have smaller **finished** bounds. Diagnose `finish_error`, edit
-or restore an earlier revision; measured `repair` is available, analytical
-`fit` is not available after finishing. See `examples/finished-plate.json`.
+supported. No interacting blends, variable radii along a rail or curved
+rails. Rotated parts can have smaller **finished** bounds. Diagnose
+`finish_error`, edit or restore an earlier revision. For a worked example:
 
-Each grid setting reselects the edges. Release and replay require a unique
-match to nominal by the ordered pair of inward plane normals. This allows
-translation and resizing but rejects rotated frames and repeated parallel
-corners with indistinguishable normals across settings. It cannot detect
-every substitution by a different edge with identical normals. Protect
+```sh
+./data-gen cad-probe examples/sequence.json --sheet /tmp/sequence.png
+```
+
+The four pocket rounds add material, the two left rounds remove material,
+and the last step bevels the two remaining vertical exterior corners. The
+tool-access check verifies one approach inside the pocket, not the whole part.
+
+Each grid setting reselects every stage's edges. Release and replay require a
+unique match to nominal by ordered inward plane normals. Chains and internal
+fillets additionally compare local ranks among all like-oriented candidates
+before applying any midpoint filter. This catches moves to an equivalent
+corner in another pocket, but can reject valid edits that reorder or add
+peers. A single external finish retains the original normals-only format.
+This isn't persistent topology naming; same-rank substitutions can escape. Protect
 specific locations with private requirements and constrain edits separately.
 
 `edge_finish` checks exported face type, location, area, endpoints, adjacent
-planes and radius or bevel normal. A separate construction cuts triangular
-prisms or squares minus cylinders from the unmodified prefix. Both directed
-STEP differences must be empty. Removed volume must agree with length times
-`size² × (1 − π/4)` or `size² / 2`. Analytical membership, including samples
+planes, cylinder orientation and radius or bevel normal. Every finish face
+must still match uniquely on the final STEP. Starting from sharp stock,
+a separate construction cuts triangular prisms for bevels and cuts or adds
+squares minus cylinders for rounds. At **every stage**, both directed STEP
+differences must be empty. The signed change must agree with the rail length
+times `size² × (1 − π/4)` for rounds or `size² / 2` for bevels. The chain
+report includes separate added and removed totals so errors cannot cancel.
+Analytical membership, including samples
 on both sides of each finish, remains active. Booleans and STEP readback
 share OpenCASCADE; this is not cross-kernel validation.
 
@@ -213,12 +232,16 @@ Example for one vertical rail on the plate:
 
 After type and size specify sharp start XYZ, end XYZ and two orthogonal
 unit vectors U and V pointing into material, with U × V pointing along
-the edge. Each of 1–16 requirements must match a distinct, complete trimmed
+the edge. For `inner_fillet` the added patch lies along −U and −V. Each of
+1–16 requirements must match a distinct, complete trimmed
 STEP face even if the design does not use a finish operation. Like gauges,
 requirements allow expressions and bounded `repeat`. Unlisted corners are
 not forbidden. Use material gauges to protect shoulders and mating lands.
 Run `python -B -m ops.finish_sweep --seed 83015` for the rotated-frame
 regression using closed-form support, area and volume checks.
+Run `python -B -m ops.sequence_sweep --seed 49139` for mixed internal and
+external finishes on 64 rotated through-window solids. The sweep varies
+stage order and compares directional supports, topology, area and volume.
 
 ## Session feature language (`data-gen/features/2`)
 
@@ -493,6 +516,12 @@ For the offset-bore example, on the radius grid `[2,3]`, try:
   bounded margin deficit. Sort by worst setting, then sum and choice indices.
   Invalid programs, unchanged source and duplicate resolved alternatives are
   skipped. This screen can miss a good solution; it is not a distance oracle.
+* On finished solids `fit` accepts **only size slot 1** on finish features.
+  The sandbox builds the incumbent once per public search setting and uses
+  its selected edge frames to estimate signed patches for the candidate sizes.
+  No such estimate can win directly: the measured search rebuilds shortlisted
+  candidates, checks the finish stages and vetoes changed rail frames. Use
+  `repair` or `edit` for selector or underlying geometry changes.
 * `repair` skips screening. Supply `patches` instead of `variables`: 1–3 lists
   of full named steps, each list applied independently to the same incumbent.
   For instance, `"patches":[[{"id":"bore","op":"cut","shape":["z",15,10,-1,8,"$radius"]}]]`.

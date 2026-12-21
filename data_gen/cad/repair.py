@@ -9,7 +9,7 @@ from ..cases import measurement_key
 from ..isolation import ENV, kernel
 from ..run import write
 from ..strict import key, loads
-from . import milling
+from . import finishing, milling
 from .language import FeatureError, gauges, lower
 from .shortlist import changes, variables_for
 
@@ -143,14 +143,19 @@ def fit(previous, action, public, root, measure):
         return previous, {"selected": 0, "status": "unverified", "screen": ranking}
     patches = [changes(previous, space, s["indices"]) for s in ranking["top"]]
     chosen, feedback = search(
-        previous, {**action, "patches": patches}, public, root, measure
+        previous,
+        {**action, "patches": patches},
+        public,
+        root,
+        measure,
+        fixed_rails=previous[-1]["op"] in finishing.OPS,
     )
     feedback["screen"] = ranking
     privacy.check_payload(feedback)
     return chosen, feedback
 
 
-def search(previous, action, public, root, measure):
+def search(previous, action, public, root, measure, *, fixed_rails=False):
     patches = action["patches"]
     regions = action["regions"]
     if (
@@ -178,6 +183,7 @@ def search(previous, action, public, root, measure):
     chosen = previous
     selected = 0
     observations = []
+    incumbents = []
     for index, edits in enumerate([None, *patches]):
         folder = root / f"branch-{index}"
         folder.mkdir()
@@ -201,6 +207,28 @@ def search(previous, action, public, root, measure):
                 )
                 rows.append(row)
                 errors.append(_errors(row, ids, access[i]))
+                if fixed_rails:
+                    report = loads((case / "preview/report.json").read_bytes())
+                    trace = report["trace"]
+                    finishing.validate_sequence(
+                        lower(program, values)[0],
+                        trace,
+                        report["checks"]["edge_finish"],
+                    )
+                    if "stages" in report["checks"]["edge_finish"]:
+                        finishing.confirm_artifacts(
+                            case / "preview", report["checks"]["edge_finish"]
+                        )
+                    frames = [
+                        step["selected_edges"]
+                        for step in trace
+                        if step["op"] in finishing.OPS
+                    ]
+                    if not index:
+                        incumbents.append(frames)
+                    elif key(frames) != key(incumbents[i]):
+                        trial["selection_changed"] = True
+                        raise ValueError("finish fit changed edge selection")
                 signatures.add(measurement_key(row["facts"]))
             del trial["case"]
             if index and len(signatures) != len(grid):

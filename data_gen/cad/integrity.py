@@ -184,18 +184,38 @@ def finishes(record):
     source = record["source"]["program"]
     nodes = record["construction_graph"]
     ops = record["operations"]
+    kinds = ("fillet", "chamfer", "inner_fillet")
+    count = sum(feature["op"] in kinds for feature in source)
+    _check(count <= 8 and count < len(source), "invalid finish count")
+    settings = record["tested_settings"]
+    totals = [0] * len(settings)
+    offsets = [0] * len(settings)
     for i, (feature, node) in enumerate(zip(source, nodes, strict=True)):
-        finished = feature["op"] in ("fillet", "chamfer")
+        finished = feature["op"] in kinds
         _check(
             finished == ("finishes" in node), "missing or unexpected finish evidence"
         )
         if not finished:
+            if count:
+                for j, setting in enumerate(settings):
+                    repeat = feature.get("repeat", 1)
+                    if isinstance(repeat, str) and repeat.startswith("$"):
+                        repeat = setting["values"][repeat[1:]]
+                    _check(
+                        type(repeat) is int and 1 <= repeat <= 64 - offsets[j] - count,
+                        "invalid finish prefix",
+                    )
+                    offsets[j] += repeat
             continue
+        index = len(ops) - len(source) + i
         _check(
-            i == len(source) - 1
+            i >= len(source) - count
             and i > 0
-            and node["operations"] == [len(ops) - 1]
-            and ops[-1]["op"] == feature["op"],
+            and index == offsets[0]
+            and node["operations"] == [index]
+            and ops[index]["op"] == feature["op"]
+            and ops[index]["id"] == feature["id"]
+            and set(feature) == {"op", "id", "shape"},
             "invalid finish operation",
         )
         rows = node["finishes"]
@@ -207,6 +227,24 @@ def finishes(record):
             shape = row["selector"]
             rails = row["selected_edges"]
             check = row["verification"]
+            inner = feature["op"] == "inner_fillet"
+            amount = "added_mm3" if inner else "removed_mm3"
+            if count > 1:
+                _check(
+                    type(check["operation_index"]) is int
+                    and check["operation_index"] == offsets[j]
+                    and isinstance(check["step_sha256"], str)
+                    and len(check["step_sha256"]) == 64
+                    and all(c in "0123456789abcdef" for c in check["step_sha256"])
+                    and (
+                        j != 0
+                        or i != len(source) - 1
+                        or check["step_sha256"] == record["geometry_step_sha256"]
+                    )
+                    and check["feature"] == feature["id"],
+                    "misbound finish evidence",
+                )
+            offsets[j] += 1
             _check(
                 type(row["setting_index"]) is int
                 and row["setting_index"] == j
@@ -220,13 +258,27 @@ def finishes(record):
                 and 1 <= shape[5] == len(rails) <= 16,
                 "invalid finish selector",
             )
+            totals[j] += len(rails)
+            _check(totals[j] <= 16, "finish rail budget")
             if not j:
                 _check(
-                    key(shape) == key(ops[-1]["shape"])
-                    and key(rails) == key(ops[-1]["selected_edges"]),
+                    key(shape) == key(ops[index]["shape"])
+                    and key(rails) == key(ops[index]["selected_edges"]),
                     "finish trace mismatch",
                 )
             for rail in rails:
+                if count > 1 or inner:
+                    rank = rail["peer_rank"]
+                    _check(
+                        isinstance(rank, list)
+                        and len(rank) == 7
+                        and all(type(n) is int and 0 <= n <= 4096 for n in rank)
+                        and all(rank[k] + rank[k + 3] < rank[0] for k in (1, 2, 3)),
+                        "invalid peer rank",
+                    )
+                _check(
+                    rail.get("concave", False) is inner, "finish orientation mismatch"
+                )
                 for field in (
                     "start_mm",
                     "end_mm",
@@ -236,10 +288,32 @@ def finishes(record):
                 ):
                     _vector(rail[field], 3)
                 p, q = rail["start_mm"], rail["end_mm"]
+                a, b = rail["inward_u"], rail["inward_v"]
+                cross = [
+                    a[1] * b[2] - a[2] * b[1],
+                    a[2] * b[0] - a[0] * b[2],
+                    a[0] * b[1] - a[1] * b[0],
+                ]
                 _check(
                     _numeric(rail["length_mm"])
                     and rail["length_mm"] > 0
-                    and isclose(dist(p, q), rail["length_mm"], abs_tol=1e-8)
+                    and all(
+                        isclose(fsum(x * x for x in axis), 1, abs_tol=1e-7)
+                        for axis in (a, b)
+                    )
+                    and abs(fsum(x * y for x, y in zip(a, b, strict=True))) < 1e-7
+                    and dist(
+                        [
+                            x + rail["length_mm"] * d
+                            for x, d in zip(p, cross, strict=True)
+                        ],
+                        q,
+                    )
+                    < 1e-6,
+                    "invalid finish frame",
+                )
+                _check(
+                    isclose(dist(p, q), rail["length_mm"], abs_tol=1e-8)
                     and dist(
                         rail["midpoint_mm"],
                         [(a + b) / 2 for a, b in zip(p, q, strict=True)],
@@ -247,10 +321,13 @@ def finishes(record):
                     < 1e-8,
                     "invalid finish endpoints",
                 )
-            factor = 1 - pi / 4 if feature["op"] == "fillet" else 0.5
+            factor = 0.5 if feature["op"] == "chamfer" else 1 - pi / 4
             expected = factor * shape[1] ** 2 * fsum(r["length_mm"] for r in rails)
+            opposite = "removed_mm3" if inner else "added_mm3"
             _check(
                 check["status"] == "pass"
+                and opposite not in check
+                and "expected_" + opposite not in check
                 and type(check["matched_faces"]) is int
                 and check["matched_faces"] == len(rails)
                 and check["excess_mm3"] == check["missing_mm3"] == 0
@@ -258,10 +335,20 @@ def finishes(record):
                     _numeric(check[k])
                     and check[k] > 0
                     and isclose(check[k], expected, rel_tol=1e-7, abs_tol=1e-7)
-                    for k in ("removed_mm3", "expected_removed_mm3")
+                    for k in (amount, "expected_" + amount)
                 ),
                 "invalid finish measurements",
             )
+            if not j:
+                _check(
+                    isclose(
+                        ops[index]["delta_mm3"],
+                        expected if inner else -expected,
+                        rel_tol=1e-7,
+                        abs_tol=1e-7,
+                    ),
+                    "finish volume mismatch",
+                )
 
 
 def sketch_solutions(record):

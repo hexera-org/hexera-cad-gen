@@ -122,6 +122,8 @@ Neither command includes a model or contacts a provider.
 
 For a bored plate with editable edge fillets, try
 `./data-gen cad-probe examples/finished-plate.json --sheet /tmp/plate.png`.
+For sequential pocket fillets, external rounds and chamfers with a tool
+clearance check, run `./data-gen cad-probe examples/sequence.json --sheet /tmp/sequence.png`.
 See [edge selection and finishing](docs/session.md#edge-selection-and-finishing)
 for the supported geometry, independent finish requirements and limits.
 

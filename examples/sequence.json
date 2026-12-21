@@ -1,0 +1,15 @@
+{
+  "bounds":[0,0,0,60,40,10],
+  "values":{"inside":3,"outside":4,"bevel":1.5},
+  "program":[
+    {"id":"stock","op":"add","shape":["box",0,0,0,60,40,10]},
+    {"id":"pocket","op":"cut","shape":["box",10,8,3,40,24,8]},
+    {"id":"relief","op":"inner_fillet","shape":["edges","$inside",0,0,1,4]},
+    {"id":"left","op":"fillet","shape":["edges","$outside",0,0,1,2,0,20,5,21]},
+    {"id":"right","op":"chamfer","shape":["edges","$bevel",0,0,1,2]}
+  ],
+  "billet_milling":{"access":[
+    {"id":"near_corner","tip_mm":["=10+inside","=8+inside",3],"from":["zmax"],"cutter_radius_mm":2,"stickout_mm":12,"holder_radius_mm":6,"holder_clearance_mm":0.5}
+  ]},
+  "sections":{"z":6}
+}

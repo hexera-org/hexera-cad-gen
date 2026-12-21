@@ -1,5 +1,6 @@
 """Isolated exporter: validate nominal construction and read the actual annotated file."""
 
+import re
 from pathlib import Path
 
 import gmsh
@@ -15,32 +16,45 @@ from .construction import construction, edit_effects, resolve
 from .history import setting
 
 
-def _verify_setting(row, facts, before, trace, path, steps):
+def _verify_setting(row, facts, before, trace, path, steps, features, setting_index):
     actual = setting(row["values"], facts, extended="inertia_mm5" in row)
     if key(actual) != key(row):
         raise ValueError("inconsistent setting measurements")
     _, checks = geometry_checks(facts, row["bounds"], {}, before)
     if steps[-1]["op"] in finishing.OPS:
         checks["edge_finish"] = finishing.verify(path, steps, trace)
-        finishing.validate_evidence(steps[-1], trace[-1], checks["edge_finish"])
+        rows = finishing.validate_sequence(steps, trace, checks["edge_finish"])
+        # Match by source order, not expanded operation index: a preceding
+        # repeated feature can have a different count at the next setting.
+        for node, op, verification in zip(
+            features[-len(rows) :], trace[-len(rows) :], rows, strict=True
+        ):
+            if node["feature"] != op["id"]:
+                raise ValueError("misbound finish")
+            records = node.setdefault("finishes", [])
+            if setting_index and not finishing.same_selection(
+                records[0]["selected_edges"], op["selected_edges"]
+            ):
+                raise ValueError("unstable finish selection")
+            records.append(
+                {
+                    "setting_index": setting_index,
+                    "selected_edges": op["selected_edges"],
+                    "selector": op["shape"],
+                    "verification": verification,
+                }
+            )
     if (
         not all(s["effective"] for s in trace)
         or verdict(checks) != "pass"
         or walls.screen()["status"] != "pass"
     ):
         raise ValueError("invalid geometry after edit")
-    if "edge_finish" in checks:
-        return {
-            "selected_edges": trace[-1]["selected_edges"],
-            "selector": steps[-1]["shape"],
-            "verification": checks["edge_finish"],
-        }
-    return None
 
 
 def _rebuild_edits(record, work, features):
     # Re-execute every non-nominal assignment, not just the scalar contrasts.
-    # Reuse one disposable file so space is bounded independently of grid size.
+    # Reuse disposable files; never rewrite an incoming or archived STEP.
     path = work / "edit.step"
     for setting_index, row in enumerate(record["tested_settings"][1:], 1):
         program, values, _ = resolve(record, row["values"])
@@ -51,21 +65,43 @@ def _rebuild_edits(record, work, features):
         gmsh.clear()
         gmsh.model.add("edit")
         trace = []
-        build(steps, trace)
+        build(steps, trace, export_prefixes=path)
         before = shape_facts()
         gmsh.write(str(path))
+        stages = [i for i, step in enumerate(steps) if step["op"] in finishing.OPS]
+        if len(stages) > 1:
+            # OCC's generated PRODUCT label includes a process-local counter.
+            # The original setting workers each started with product 1. Match
+            # their numbering on these fresh local exports alone. Do not
+            # relax stable_step or comparisons of any supplied artifacts.
+            for ordinal, index in enumerate(stages, 1):
+                artifact = (
+                    path if index == stages[-1] else finishing.prefix_path(path, index)
+                )
+                _renumber_product(artifact, ordinal)
         facts = import_step(path)
-        finish = _verify_setting(row, facts, before, trace, path, steps)
-        if finish is not None:
-            if not finishing.same_selection(
-                features[-1]["finishes"][0]["selected_edges"], finish["selected_edges"]
-            ):
-                raise ValueError("unstable finish selection")
-            features[-1]["finishes"].append({"setting_index": setting_index, **finish})
+        _verify_setting(row, facts, before, trace, path, steps, features, setting_index)
         for solution in solutions:
             features[solution["source_index"]]["solutions"].append(
                 {"setting_index": setting_index, **solution}
             )
+
+
+def _renumber_product(path, ordinal):
+    data = path.read_bytes()
+    if len(data) > wire.LIMIT:
+        raise ValueError("oversized finish export")
+    label = rb"(Open CASCADE STEP translator [0-9.]+ )([0-9]+)"
+    pattern = rb"(= PRODUCT\(')" + label + rb"(',\s*')\2\3(')"
+
+    def replace(match):
+        product = match[2] + str(ordinal).encode("ascii")
+        return match[1] + product + match[4] + product + match[5]
+
+    renamed, count = re.subn(pattern, replace, data)
+    if count != 1:
+        raise ValueError("unexpected generated STEP product")
+    path.write_bytes(renamed)
 
 
 def run(work):
@@ -81,20 +117,18 @@ def run(work):
     trace = []
     gmsh.clear()
     gmsh.model.add("candidate")
-    build(steps, trace)
-    before = shape_facts()
     rebuilt = work / "rebuilt.step"
+    build(steps, trace, export_prefixes=rebuilt)
+    before = shape_facts()
     gmsh.write(str(rebuilt))
     if stable_step(rebuilt.read_bytes()) != bare or key(trace) != key(
         record["operations"]
     ):
         raise ValueError("history does not reproduce STEP")
     facts = import_step(rebuilt)
-    finish = _verify_setting(
-        record["tested_settings"][0], facts, before, trace, rebuilt, steps
+    _verify_setting(
+        record["tested_settings"][0], facts, before, trace, rebuilt, steps, features, 0
     )
-    if finish is not None:
-        features[-1]["finishes"] = [{"setting_index": 0, **finish}]
     if key(facts) != key(record["measured_step"]):
         raise ValueError("inconsistent measurements")
     tools = finishing.tools(trace)

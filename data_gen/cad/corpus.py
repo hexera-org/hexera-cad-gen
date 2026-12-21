@@ -11,7 +11,7 @@ import numpy as np
 
 from ..isolation import ENV, kernel
 from ..strict import key, loads
-from . import attachment, competition, edits, fingerprints, history, session
+from . import attachment, competition, edits, fingerprints, finishing, history, session
 
 VERSION = "data-gen/corpus/1"
 MAX_NEIGHBORS = 8
@@ -156,12 +156,17 @@ def _verify(folder):
     candidate = competition._read(folder, result, grid)
     for i, row in enumerate(evidence["grid"]):
         case = folder / f"check-{i}"
+        if case.is_symlink():
+            raise ValueError("unsafe verification path")
+        report = _json(case, "report.json")
         if (
-            case.is_symlink()
-            or key(_json(case, "report.json")) != row["report_id"]
+            key(report) != row["report_id"]
             or key(_json(case, "case.json")) != row["case_id"]
         ):
             raise ValueError("changed verification inputs or results")
+        finish = report["checks"].get("edge_finish", {})
+        if "stages" in finish:
+            finishing.confirm_artifacts(case, finish)
     with TemporaryDirectory() as tmp:
         work = Path(tmp)
         replay = session.evaluate(
