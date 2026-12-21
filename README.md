@@ -16,6 +16,13 @@ This section comes from a plane cut through the exported STEP solid, not the
 feature sketch. Change the bearing seat diameter, depth or bolt circle and
 rebuild to inspect how the shoulder, register and mounting pattern move.
 
+## Reference-free agent sessions
+
+`cad-session` accepts an external task, not a catalog key. An operator-supplied
+offline adapter chooses the construction, measurements, edits and submission.
+`cad-probe` is the standalone measurement tool. See [protocol](docs/session.md).
+Neither command includes a model or contacts a provider.
+
 ## Run offline
 
 Use Linux with Python 3.11, the pinned `requirements.txt`, Gmsh runtime libraries,

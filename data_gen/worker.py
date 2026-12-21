@@ -7,7 +7,7 @@ import gmsh
 
 from .cad.quality import reference_overlap, thin_web
 from .crosscheck import compare, gauge_conflicts
-from .inspect import import_step, inspect_step, shape_facts, verdict
+from .inspect import geometry_checks, import_step, inspect_step, shape_facts, verdict
 from .program import build
 from .strict import loads
 
@@ -20,9 +20,15 @@ def measure(case, directory):
     build(case["steps"], trace)
     before = shape_facts()
     gmsh.write(str(path))
-    result = inspect_step(path, case["spec"], case["values"], before)
+    # Only the exploratory tool can omit gauges. Acceptance always uses inspect_step.
+    if case.get("preview") is True and not case["spec"]["regions"]:
+        facts = import_step(path)
+        structure, basic = geometry_checks(facts, case["spec"]["bounds"], {}, before)
+        result = {"facts": facts, "checks": basic, "structure": structure}
+    else:
+        result = inspect_step(path, case["spec"], case["values"], before)
     checks = result["checks"]
-    if result["structure"] == "pass":
+    if result["structure"] == "pass" and case["spec"]["regions"]:
         checks.update(gauge_conflicts(case, checks))
     import_step(path)
     comparison = compare(result["facts"]["bounds"], case["steps"])

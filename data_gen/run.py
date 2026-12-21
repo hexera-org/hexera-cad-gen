@@ -7,10 +7,12 @@ from .ledger import durable as write
 from .strict import loads
 
 
-def attempt(case, root, timeout):
+def attempt(case, root, timeout, *, preview=False):
     directory = root / case["id"]
     directory.mkdir(mode=0o700)
     payload = {k: case[k] for k in ("steps", "values", "spec")}
+    if preview:
+        payload["preview"] = True
     if "reference_steps" in case:
         payload["reference_steps"] = case["reference_steps"]
     write(directory / "case.json", payload)
