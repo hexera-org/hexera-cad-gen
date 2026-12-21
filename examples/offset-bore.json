@@ -1,0 +1,13 @@
+{
+  "program": [
+    {"id":"stock","op":"add","shape":["box",0,0,0,30,20,6]},
+    {"id":"bore","op":"cut","shape":["z",16,10,1,7,"$radius"]}
+  ],
+  "bounds": [0,0,0,30,20,6],
+  "values": {"radius":3},
+  "sections": {"x":15,"y":10,"z":3},
+  "regions": [
+    {"id":"pin","expect":"void","shape":["z",15,10,0,6,"$radius"]},
+    {"id":"land","expect":"material","shape":["ring_z",15,10,0,6,"$radius",6]}
+  ]
+}

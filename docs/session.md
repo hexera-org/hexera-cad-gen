@@ -25,7 +25,8 @@ program and feedback including calls_remaining. Emit one JSON object on stdout:
 * `build` with `program` replaces the current program. Use unique IDs.
 * `edit` with `steps` replaces matching IDs in place and appends new IDs.
 * `inspect` remeasures the current program.
-* `restore` with `turn` remeasures an earlier build/edit, defaulting to nominal
+* `repair` and `fit` compare alternatives against agent-specified gauges (below).
+* `restore` with `turn` remeasures an earlier build/edit or promoted repair, defaulting to nominal
   values. Feedback lists restorable turns and summarizes six recent attempts.
   Source indices in diagnostics and expansion maps are zero-based; turns start at 1.
 * `submit` alone freezes the current design and ends the adapter loop. No
@@ -33,15 +34,15 @@ program and feedback including calls_remaining. Emit one JSON object on stdout:
   until failure, including distinct measurement signatures. Only a pass writes
   the top-level nominal model.step. This is not a cad-verify package.
 
-All actions except `submit` take optional `values` (complete assignment,
+`build`, `edit`, `inspect` and `restore` take optional `values` (complete assignment,
 defaults to nominal), `regions` (up to 16 self-chosen gauges) and `faces`
-(query object). Observations include STEP facts, volume changes in expanded
+(query object), and `sections` (plane coordinates). Observations include STEP facts, volume changes in expanded
 order, ineffective indices and gauge violations. `source_indices[i]` identifies
 the source feature responsible for expanded operation `i`. Invalid actions
 cost a turn and preserve the previous program. A valid build or edit that
 fails geometry checks is still editable and restorable.
 
-Standalone probe input uses `program`, `bounds`, optional `values`, `faces` and `regions`
+Standalone probe input uses `program`, `bounds`, optional `values`, `faces`, `sections` and `regions`
 as above, without `tool`. Read the JSON status, not just the process exit code.
 
 Each session costs 2–24 calls maximum (120 seconds per adapter, 30 per CAD
@@ -100,13 +101,90 @@ no stable topology IDs or construction references are implied. Source formulas
 survive in submission.json; each case records literal expanded worker inputs.
 The older catalog and fixed-brief authoring dialects are unchanged.
 
+## STEP sections
+
+Request e.g. `"sections":{"x":15,"y":10,"z":3}` in a measurement. Choose
+one to three planes strictly inside the requested bounds, in mm. The worker
+intersects copies of the reimported solid with the planes, measures face
+areas, then samples the boundary curves and fills the trimmed faces. Each
+panel reports kernel area, approximate raster area, face count, overlay pixel
+counts, lower-left origin and pixel pitch. The views in sorted axis order
+show YZ, XZ, XY respectively (right, up). Each panel fits the union of
+requested and measured extents with padding; scales can differ.
+
+Offline feedback includes a 192 × 192 `mask` per plane: hex bytes, four
+2-bit indices per byte, most significant first, rows from the top. Indices
+0–3: empty, material, excess, missing. The last two use only agent gauges.
+`sections.png` in the turn directory is a 2× enlargement. For standalone
+use, `cad-probe examples/offset-bore.json --sheet NEW.png` writes the image
+instead of returning raw masks. An empty `sections` result means unavailable,
+not a verified empty cut. Subpixel features and tangent cuts can mislead;
+never score a part by overlay pixels. Preview gauge failures also report the
+largest residual solid's centroid and OCC box; a centroid need not lie inside.
+
+## Measured repair
+
+Start from a build. Supply your own gauges; do not infer acceptance from them.
+For the offset-bore example, on the radius grid `[2,3]`, try:
+
+```json
+{"tool":"fit","variables":[
+  {"id":"bore","slot":1,"choices":[13,14,15,16,17]},
+  {"id":"bore","slot":2,"choices":[8,9,10,11,12]},
+  {"id":"bore","slot":3,"choices":[-1,1,2]},
+  {"id":"bore","slot":5,"choices":["=radius*1.1","$radius","=radius*0.9"]}
+],"regions":[
+  {"id":"pin","expect":"void","shape":["z",15,10,0,6,"$radius"]},
+  {"id":"rim","expect":"material","shape":["ring_z",15,10,0,6,"$radius",5]}
+]}
+```
+
+* `fit` replaces 1–4 distinct shape slots, never the primitive at index 0.
+  Each list has 2–8 choices, product ≤512. A sandbox samples interior points
+  near gauge and exclusion boundaries at five scales, then checks constructive
+  membership across settings. Loss combines fraction of wrong-side points and
+  bounded margin deficit. Sort by worst setting, then sum and choice indices.
+  Invalid programs, unchanged source and duplicate resolved alternatives are
+  skipped. This screen can miss a good solution; it is not a distance oracle.
+* `repair` skips screening. Supply `patches` instead of `variables`: 1–3 lists
+  of full named steps, each list applied independently to the same incumbent.
+  For instance, `"patches":[[{"id":"bore","op":"cut","shape":["z",15,10,-1,8,"$radius"]}]]`.
+* Both actions require `regions`. Compare the incumbent and at most three
+  challengers with fresh CAD workers at nominal and up to two farthest-first
+  settings (normalized parameter ranges). Cost per turn: up to 12 × 30 s,
+  plus a 15 s screen for `fit`. No model calls inside this search.
+* Each branch must have valid structural checks. Challengers must use all
+  parameters and give distinct sampled signatures. A larger violation fraction
+  on **any** tested gauge at **any** setting vetoes a challenger. Rank remaining
+  branches lexicographically by failed gauge count, maximum and sum of violation
+  fractions. Keep the incumbent on a tie. Structural failures need `edit` or
+  `build`, not `fit`. A winning partial repair can still have failed gauges.
+* `selected=0` retains the program. Positive indices refer to the input patches
+  or the shortlist, starting at 1. The worst selected setting is returned with
+  `trials` and `settings`. The turn retains branch sources, literal CAD cases,
+  and, for `fit`, the complete local ranking and search space. A private verdict
+  can still reject a perfect preview on an untested setting or missing requirement.
+
+Research context (adaptations, not reproductions): VISTA-CAD (arXiv:2612.02631)
+separates proposing edits from judging them. StepCAD (arXiv:2610.03799) uses
+geometry-guided local search. NumCAD (arXiv:2612.23178) studies coupled numeric
+parameters and geometry feedback. Here there is no target mesh or image, no
+learned scoring function, no model training, and no private reward during search.
+The scripted controls in `tests/test_repair.py` exercise a misplaced blind bore,
+a rotated recess, a translated pattern and deliberately misleading preview wins.
+These tests include the right answer in the candidate space; they do not test
+whether a model can invent it, choose the right gauges or author a novel design.
+
 ## Paid pilot
 
 Only `cad-openai TASK NEW_DIRECTORY --turns 6 --approve-cents 50 --send-public-design`
 opts into one online design session. Keep both paths outside the repository.
 The trusted host reads OPENAI_API_KEY from the parent directory's .env, not
 from shell arguments. It sends OpenAI the public brief, dimensions, generated
-program and preview observations as text with store=false. No STEP files,
+program and numeric preview observations as text with store=false. Only with
+the additional `--send-sections` flag may it also send the last requested
+preview's section sheet as a PNG. Image input counts against the call budget.
+Raw masks are excluded from model text in both modes. No STEP files,
 private fixtures or final evaluation results are included. Use only approved
 nonconfidential tasks. Geometry workers remain network isolated.
 

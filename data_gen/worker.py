@@ -6,6 +6,7 @@ from pathlib import Path
 import gmsh
 
 from .cad.quality import reference_overlap, thin_web
+from .cad.slices import sections
 from .crosscheck import compare, gauge_conflicts
 from .inspect import geometry_checks, import_step, inspect_step, shape_facts, verdict
 from .program import build
@@ -53,7 +54,13 @@ def measure(case, directory):
         structure, basic = geometry_checks(facts, case["spec"]["bounds"], {}, before)
         result = {"facts": facts, "checks": basic, "structure": structure}
     else:
-        result = inspect_step(path, case["spec"], case["values"], before)
+        result = inspect_step(
+            path,
+            case["spec"],
+            case["values"],
+            before,
+            localize=case.get("preview") is True,
+        )
     checks = result["checks"]
     if result["structure"] == "pass" and case["spec"]["regions"]:
         checks.update(gauge_conflicts(case, checks))
@@ -66,16 +73,25 @@ def measure(case, directory):
         "status": "fail" if ineffective else "pass",
         "ineffective": ineffective,
     }
-    if verdict(checks) == "pass" and (fault := thin_web()):
+    if (
+        verdict(checks) == "pass"
+        or (case.get("preview") and result["structure"] == "pass")
+    ) and (fault := thin_web()):
         checks["thin_planar_web"] = fault
     status = verdict(checks)
     if comparison["status"] == "disagreement" or (
-        status == "pass" and comparison["status"] != "consistent"
+        (status == "pass" or case.get("preview"))
+        and comparison["status"] != "consistent"
     ):
         status = "unverified"
     overlap = {}
     if status == "pass" and "reference_steps" in case:
         overlap["reference_overlap"] = reference_overlap(case["reference_steps"])
+    if case.get("preview") and "sections" in case:
+        try:
+            result["sections"] = sections(case, result["facts"]["bounds"])
+        except Exception:  # noqa: BLE001 - optional inspection cannot certify a shape
+            result["sections"] = {}
     return {
         **overlap,
         **result,

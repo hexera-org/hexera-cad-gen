@@ -35,6 +35,25 @@ feature indices and let the agent restore earlier builds or edits. Submission
 preserves the editable program. Only then does the evaluator rebuild the
 parameter grid against private gauges; a preview pass is not acceptance.
 
+### Inspect and repair a real STEP export
+
+```sh
+mkdir -p artifacts
+./data-gen cad-probe examples/offset-bore.json --sheet artifacts/offset-bore.png
+```
+
+![Three measured sections of a blind, offset hole](docs/offset-bore.png)
+
+This intentionally fails. Left to right: X, Y and Z cuts. Navy is material;
+red obstructs the requested bore; cyan marks material missing from its rim.
+The central section shows the blind floor. These are plane intersections
+with the reimported solid, not projections of the construction tools.
+
+In a session, `repair` compares proposed edits, while `fit` searches up to
+512 combinations of dimensions or formulas. Only actual STEP measurements
+can promote a shortlisted candidate; neither pixels nor sampled points can.
+See [search protocol, evidence and limits](docs/session.md#measured-repair).
+
 ## Run offline
 
 Use Linux with Python 3.11, the pinned `requirements.txt`, Gmsh runtime libraries,

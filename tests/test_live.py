@@ -21,6 +21,12 @@ class LiveTests(unittest.TestCase):
         )
 
     def test_real_kernel_mock_transport(self):
+        self._exercise(False)
+
+    def test_real_kernel_mock_image_transport(self):
+        self._exercise(True)
+
+    def _exercise(self, images):
         conn = self.http.return_value
         reply = conn.getresponse.return_value
         reply.status = 200
@@ -37,11 +43,26 @@ class LiveTests(unittest.TestCase):
                 ledger.restore(self.root / "ledger.json")["calls"][-1]["state"],
                 "reserved",
             )
-            action = (
-                {"tool": "submit"}
-                if loads(body["input"])["previous"]
-                else {"tool": "build", "program": [STOCK, HOLE]}
-            )
+            self.assertNotIn(b'"mask"', wire)
+            if conn.request.call_count == 1:
+                self.assertFalse(loads(body["input"])["previous"])
+                action = {
+                    "tool": "build",
+                    "program": [STOCK, HOLE],
+                    "sections": {"z": 3},
+                }
+            else:
+                content = body["input"]
+                if images:
+                    text, image = content[0]["content"]
+                    self.assertTrue(
+                        image["image_url"].startswith("data:image/png;base64,")
+                    )
+                    content = text["text"]
+                else:
+                    self.assertNotIn(b"input_image", wire)
+                self.assertNotIn("mask", loads(content)["feedback"]["sections"]["z"])
+                action = {"tool": "submit"}
             return json.dumps(
                 {
                     "object": "response",
@@ -72,7 +93,7 @@ class LiveTests(unittest.TestCase):
             ).encode()
 
         reply.read.side_effect = read
-        result = live.pilot(TASK, self.root, 4, 50, True)
+        result = live.pilot(TASK, self.root, 4, 50, True, send_sections=images)
         self.assertEqual(result["status"], "passed_checks")
         self.assertEqual(
             result["conservative_usage"],

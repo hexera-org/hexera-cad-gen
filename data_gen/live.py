@@ -1,7 +1,9 @@
 """Opt-in single-run OpenAI transport. Never run in the geometry sandbox."""
 
+import base64
 import json
 import re
+from copy import deepcopy
 from http.client import HTTPSConnection
 
 from . import ledger, privacy, responses
@@ -53,7 +55,43 @@ def post(body):
         connection.close()
 
 
-def propose(book, request):
+def _preview_body(request, identity, send_sections):
+    # Raw mask bytes never go to text. No file paths, model-supplied URLs or
+    # arbitrary image bytes are accepted, even with image transfer enabled.
+    data = deepcopy(request)
+    panels = data["feedback"].get("sections", {})
+    image = None
+    if panels and send_sections is True:
+        from .cad.slices import sheet
+
+        image = base64.b64encode(sheet(panels)).decode("ascii")
+    for panel in panels.values():
+        del panel["mask"]
+    body = responses.request_body("author", data, MODEL, MAXIMUM, identity)
+    if send_sections is True:
+        body["instructions"] += (
+            " Request sections in build or inspect to see the reimported solid. "
+            "Panels from left to right in sorted requested axis order: x shows Y right Z up, y shows X right Z up, z shows X right Y up. "
+            "Navy material, white empty, red excess, cyan missing per your gauges. Pixels approximate; use measured volumes to decide."
+        )
+    if image:
+        body["input"] = [
+            {
+                "role": "user",
+                "content": [
+                    {"type": "input_text", "text": body["input"]},
+                    {
+                        "type": "input_image",
+                        "image_url": "data:image/png;base64," + image,
+                        "detail": "high",
+                    },
+                ],
+            }
+        ]
+    return body
+
+
+def propose(book, request, *, send_sections=False):
     privacy.check_request("author", request)
     if set(request["spec"]) != {"bounds"}:
         raise ledger.Halt("nonpublic spec")
@@ -62,7 +100,7 @@ def propose(book, request):
     if book.usage()["unknown"]:
         raise ledger.Halt("unsettled call")
     identity = key([state["run_id"], len(calls), request])
-    body = responses.request_body("author", request, MODEL, MAXIMUM, identity)
+    body = _preview_body(request, identity, send_sections)
     body["text"] = {"format": {"type": "json_object"}}
     body["reasoning"] = {"effort": "low"}
     body["instructions"] += (
@@ -100,11 +138,12 @@ def propose(book, request):
     return action
 
 
-def pilot(task, root, turns, cents, consent):
+def pilot(task, root, turns, cents, consent, *, send_sections=False):
     from .cad.session import run, validate
 
     if (
         consent is not True
+        or type(send_sections) is not bool
         or not 2 <= turns <= 8
         or not 1 <= cents <= 100
         or root.resolve().is_relative_to(ROOT)
@@ -120,12 +159,17 @@ def pilot(task, root, turns, cents, consent):
         "output_rate": 5,
         "max_output": MAXIMUM,
     }
-    plan = {"limits": limits, "model": MODEL, "task": key(task)}
+    plan = {
+        "limits": limits,
+        "model": MODEL,
+        "task": key(task),
+        "send_sections": send_sections,
+    }
     with ledger.session(root, plan) as book:
 
         def adapter(request):
             try:
-                return propose(book, request)
+                return propose(book, request, send_sections=send_sections)
             except Exception:  # noqa: BLE001 - never log provider errors or retry
                 raise ConnectionError("live session stopped") from None
 

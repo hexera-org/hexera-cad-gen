@@ -21,6 +21,9 @@ def main(argv=None):
         help="measure a free-form CAD program and optional agent-selected gauges",
     )
     probe.add_argument("request", type=Path)
+    probe.add_argument(
+        "--sheet", type=Path, help="write requested STEP sections to a new PNG"
+    )
     session = commands.add_parser(
         "cad-session", help="run a bounded offline design agent on an external task"
     )
@@ -39,6 +42,11 @@ def main(argv=None):
     live.add_argument("--turns", type=int, default=6, choices=range(2, 9))
     live.add_argument("--approve-cents", type=int, required=True)
     live.add_argument("--send-public-design", action="store_true", required=True)
+    live.add_argument(
+        "--send-sections",
+        action="store_true",
+        help="also send agent-requested preview sections as an image",
+    )
     args = parser.parse_args(argv)
     if args.command == "test":
         return subprocess.call(

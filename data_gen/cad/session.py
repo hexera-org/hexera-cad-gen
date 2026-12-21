@@ -17,6 +17,8 @@ from ..recheck import stable_step
 from ..run import attempt, write
 from ..strict import key, loads
 from .language import VERSION, FeatureError, gauges, lower
+from .repair import fit, patch, search
+from .slices import PLANES, sheet
 
 TOOLS = (
     "Choose the architecture and return one JSON action per turn. "
@@ -35,6 +37,11 @@ TOOLS = (
     'Use {"tool":"restore","turn":N} to return to an earlier build or edit and remeasure. '
     "Any of these may include faces ({} or filters kind e.g. Cylinder or Plane, near:[x,y,z] with within in mm for centroid distance, offset for pages of 12), values (complete parameter assignment) and regions "
     '({"id":"clearance","expect":"void" or "material","shape":[...]} with optional repeat and local idx, up to 16 expanded regions). '
+    'Request STEP cross-sections with sections e.g. {"z":3,"y":10} (one interior coordinate in mm per axis). '
+    'For a measured defect, use {"tool":"repair","patches":[[step],[step,step]],"regions":[...]} with 1..3 alternative named edits, each relative to previous. '
+    "Use dimensional gauges covering both required material and void. The incumbent and edits compete across up to 3 public settings; no tested gauge may worsen. selected=0 keeps previous, 1 is the first patch. "
+    'For dimension search use {"tool":"fit","variables":[{"id":"row","slot":2,"choices":[4,5,6]}],"regions":[...]}. '
+    "Each variable replaces one shape array slot (1 is first coordinate) with a number, parameter reference or formula from 2..8 choices. Up to 4 variables and 512 combinations. Only shortlisted candidates undergo repair checks. "
     "Bounds are required exact [xmin,ymin,zmin,xmax,ymax,zmax]. Aim for one solid. "
     "Check functional requirements yourself. A preview is not acceptance. "
     'Return {"tool":"submit"} to freeze the last design for independent evaluation.'
@@ -53,7 +60,9 @@ def fields(obj, required, optional=()):
 _NO_FACES = object()
 
 
-def measure(program, bounds, values, regions, root, faces=_NO_FACES):
+def measure(
+    program, bounds, values, regions, root, faces=_NO_FACES, sections=_NO_FACES
+):
     if not isinstance(values, dict) or len(values) > 6:
         raise ValueError("invalid values")
     for name, value in values.items():
@@ -106,8 +115,17 @@ def measure(program, bounds, values, regions, root, faces=_NO_FACES):
             for coordinate in faces["near"]:
                 number(coordinate)
         case["faces"] = faces
+    if sections is not _NO_FACES:
+        fields(sections, [], PLANES)
+        if not sections:
+            raise ValueError("empty section request")
+        for axis, coordinate in sections.items():
+            i = "xyz".index(axis)
+            if not bounds[i] < number(coordinate) < bounds[i + 3]:
+                raise ValueError("section outside envelope")
+        case["sections"] = sections
     row = attempt(case, root, 30, preview=True)
-    return privacy.observations(
+    result = privacy.observations(
         {
             "status": row["status"],
             "source_indices": sources,
@@ -121,23 +139,28 @@ def measure(program, bounds, values, regions, root, faces=_NO_FACES):
             ],
         }
     )
+    if "sections" in case:
+        panels = row.get("sections", {})
+        if panels:
+            image = sheet(panels)
+            (root / "sections.png").write_bytes(image)
+        result["sections"] = panels
+    return result
 
 
 def act(action, previous, public, root):
     tool = action["tool"]
+    if tool == "fit":
+        fields(action, ["tool", "variables", "regions"])
+        return fit(previous, action, public, root, measure)
+    if tool == "repair":
+        fields(action, ["tool", "patches", "regions"])
+        return search(previous, action, public, root, measure)
     extra = {"build": ["program"], "edit": ["steps"], "inspect": []}[tool]
-    fields(action, ["tool", *extra], ["regions", "values", "faces"])
+    fields(action, ["tool", *extra], ["regions", "values", "faces", "sections"])
     program = action.get("program", previous)
     if tool == "edit":
-        steps = action["steps"]
-        if not previous or not isinstance(steps, list) or not steps:
-            raise ValueError("empty edit")
-        indexed = {s["id"]: s for s in previous}
-        changes = {s["id"]: s for s in steps}
-        if len(changes) != len(steps):
-            raise ValueError("duplicate edit")
-        indexed.update(changes)
-        program = list(indexed.values())
+        program = patch(previous, action["steps"])
     params = public["parameters"]
     values = action.get("values", {k: v[0] for k, v in params.items()})
     fields(values, params)
@@ -151,6 +174,7 @@ def act(action, previous, public, root):
         action.get("regions", []),
         root,
         action.get("faces", _NO_FACES),
+        action.get("sections", _NO_FACES),
     )
     result["requested_regions"] = action.get("regions", [])
     privacy.check_payload(result)
@@ -275,14 +299,18 @@ def run(task, root, propose, identity, turns=10):
                 break
             base = program
             if isinstance(action, dict) and action.get("tool") == "restore":
-                fields(action, ["tool", "turn"], ["values", "regions", "faces"])
+                fields(
+                    action, ["tool", "turn"], ["values", "regions", "faces", "sections"]
+                )
                 if type(action["turn"]) is not int:
                     raise ValueError("invalid revision")
                 base = revisions[action["turn"]]
                 action = {k: v for k, v in action.items() if k != "turn"}
                 action["tool"] = "inspect"
             program, feedback = act(action, base, public, folder)
-            if action["tool"] in ("build", "edit"):
+            if action["tool"] in ("build", "edit") or (
+                action["tool"] in ("repair", "fit") and feedback["selected"]
+            ):
                 revisions[turn] = program
         except FeatureError as exc:
             feedback = {
@@ -333,16 +361,24 @@ def dispatch(args, caller):
         raise ValueError("invalid input")
     data = loads(path.read_bytes())
     if probe:
-        fields(data, ["program", "bounds"], ["values", "regions", "faces"])
+        fields(data, ["program", "bounds"], ["values", "regions", "faces", "sections"])
         with TemporaryDirectory() as tmp:
-            return measure(
+            result = measure(
                 data["program"],
                 data["bounds"],
                 data.get("values", {}),
                 data.get("regions", []),
                 Path(tmp),
                 data.get("faces", _NO_FACES),
+                data.get("sections", _NO_FACES),
             )
+            if args.sheet is not None:
+                image = (Path(tmp) / "sections.png").read_bytes()
+                with (caller / args.sheet).open("xb") as target:
+                    target.write(image)
+                for panel in result["sections"].values():
+                    del panel["mask"]
+            return result
     if args.command == "cad-openai":
         from ..live import pilot
 
@@ -352,6 +388,7 @@ def dispatch(args, caller):
             args.turns,
             args.approve_cents,
             args.send_public_design,
+            send_sections=args.send_sections,
         )
     argv = args.adapter_argv
     if not argv or any(

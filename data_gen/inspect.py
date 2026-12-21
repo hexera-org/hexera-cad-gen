@@ -184,7 +184,7 @@ def fixture_volume(shape, exclusions=(), *, void_bounds=None):
     return fixture, capacity
 
 
-def occupancy(body, shape, exclusions=(), *, void_bounds=None):
+def occupancy(body, shape, exclusions=(), *, void_bounds=None, localization=None):
     occ = gmsh.model.occ
     fixture, capacity = fixture_volume(shape, exclusions, void_bounds=void_bounds)
     # Measure the *forbidden* solid directly. A thin obstruction in a long
@@ -200,6 +200,14 @@ def occupancy(body, shape, exclusions=(), *, void_bounds=None):
         if any(not math.isfinite(v) or v <= 0 for v in masses):
             raise ValueError("indeterminate residual solid")
         violation = math.fsum(masses)
+        if localization is not None and masses:
+            solids = [part for part in residual if part[0] == 3]
+            largest = solids[masses.index(max(masses))]
+            localization.update(
+                residual_solids=len(solids),
+                largest_centroid_mm=occ.getCenterOfMass(*largest),
+                largest_bounds_mm=occ.getBoundingBox(*largest),
+            )
         fraction = violation / capacity
         ratio = fraction if void_bounds is not None else 1 - fraction
         if not -1e-6 <= ratio <= 1 + 1e-6:
@@ -305,7 +313,7 @@ def legacy_region_passes(want, ratio):
     return ratio >= 1 - 1e-6 if want == "material" else ratio <= 1e-6
 
 
-def inspect_step(path, spec, params, before=None):
+def inspect_step(path, spec, params, before=None, *, localize=False):
     bounds, probes = requirements(spec, params)
     facts = import_step(path)
     structure, checks = geometry_checks(facts, bounds, spec, before)
@@ -341,17 +349,20 @@ def inspect_step(path, spec, params, before=None):
             checks[key] = {"status": "unverified", "reason": "structural prerequisite"}
             continue
         try:
+            location = {}
             ratio, capacity, violation = occupancy(
                 gmsh.model.getEntities(3)[0],
                 shape,
                 exclusions,
                 void_bounds=bounds if want == "void" else None,
+                localization=location if localize else None,
             )
         except Exception as exc:  # noqa: BLE001 - an OCC failure is not an empty region
             checks[key] = {"status": "unverified", "reason": diagnostic(exc)}
             continue
         checks[key] = {"status": "pass" if violation == 0 else "fail"}
         checks[key].update(
+            **location,
             occupied_fraction=ratio,
             expected=want,
             fixture_mm3=capacity,
