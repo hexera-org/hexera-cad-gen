@@ -5,6 +5,29 @@ labels are declarations, not authenticated model traces. Catalog builders and
 the four-component assembly are outside this inventory. One operation can
 encode a complex profile; operation counts are not quality scores.
 
+## Nominal CAD handoff (`data-gen/handoff/1`)
+
+Run `./data-gen cad-handoff DIRECTORY` on a manifold, rectangular tube or
+channel program package. This requires full byte replay, then runs a separate
+sandbox on the matching nominal STEP and brief ID. Save stdout outside the
+package. The result binds the design ID and STEP SHA-256. Unsupported profiles
+and mismatches fail. Ordinary `cad-verify` does not require this extra check.
+
+* Manifold: match three full circular rims by center, plane and radius. Cap
+  just those openings outside the part and subtract material and caps from
+  a larger box. Require exactly one enclosed region besides the exterior,
+  with a witness 1 mm inside each port in that same region. Report its volume.
+* Rectangular sections: distinguish open and closed sides with a material
+  witness. Match the expected wall planes and sample each trimmed face at
+  quarter, half and three-quarter length on its centerline. Report separation
+  and midpoint coordinates, not a joined surface model.
+
+Distances use 1e-6 mm numerical matching, not production tolerances. These
+fixed-frame tests do not certify all cross sections, wall continuity, joint
+geometry, manufacturability or downstream analysis suitability. They use the
+same CAD kernel, are public, and do not constitute blind evaluation. Derived
+reports never count as additional designs.
+
 ## Implemented checks for full programs
 
 * `cad-verify` reconstructs the package using the current checkout. Both the

@@ -91,7 +91,7 @@ def publish(root, files):
     return loads(files["manifest.json"])["design_id"]
 
 
-def verify(root):
+def verify(root, *, handoff=False):
     if root.is_symlink() or not root.is_dir():
         raise ValueError("invalid package directory")
     paths = {p.name: p for p in root.iterdir()}
@@ -117,7 +117,20 @@ def verify(root):
         paths[name].read_bytes() != data for name, data in expected.items()
     ):
         raise ValueError("replay mismatch")
+    evidence = {}
+    if handoff:
+        if source["recipe"] != PROGRAM:
+            raise ValueError("unsupported handoff")
+        step = expected["model.step"]
+        evidence = {
+            "handoff_schema": "data-gen/handoff/1",
+            "handoff": inspect_handoff(source["brief_id"], step),
+            "step_sha256": sha256(step).hexdigest(),
+            "scope": "nominal_step_only",
+            "brief_id": source["brief_id"],
+        }
     return {
+        **evidence,
         "verified": True,
         **(
             {"quality": quality_summary(expected)}
@@ -126,6 +139,24 @@ def verify(root):
         ),
         "design_id": loads(expected["manifest.json"])["design_id"],
     }
+
+
+def inspect_handoff(brief, step):
+    with TemporaryDirectory() as tmp:
+        work = Path(tmp)
+        (work / "model.step").write_bytes(step)
+        (work / "job.json").write_bytes(encode({"brief": brief}))
+        subprocess.run(
+            kernel(work, "cad.handoff"),
+            timeout=30,
+            check=True,
+            env=ENV,
+            stdout=subprocess.DEVNULL,
+        )
+        result = loads((work / "result.json").read_bytes())
+        if "rejected" in result:
+            raise ValueError(result["rejected"])
+        return result
 
 
 def register(commands):
@@ -168,6 +199,10 @@ def register(commands):
     for name, help_text in [
         ("cad-library", "export reference programs and check parameter grids"),
         ("cad-verify", "reconstruct and check a CAD package"),
+        (
+            "cad-handoff",
+            "replay and inspect manifold ports or rectangular tube/channel walls",
+        ),
         ("cad-collection", "generate one reference per family"),
     ]:
         parser = commands.add_parser(name, help=help_text)
@@ -215,6 +250,8 @@ def dispatch(args, caller):
         )
     if args.command == "cad-verify":
         return verify(root)
+    if args.command == "cad-handoff":
+        return verify(root, handoff=True)
     if args.command == "cad-carrier":
         from .exchange import assembly
 
