@@ -63,7 +63,7 @@ def _planning_call(propose, stage, request):
     return deepcopy(reply)
 
 
-def generate(goal, root, propose, identity, turns, *, candidates=1):
+def generate(goal, root, propose, identity, turns, *, candidates=1, focus=None):
     """The two one-shot planners share no conversation or proposed geometry."""
     validate_goal(goal, turns)
     from .competition import budgets
@@ -71,9 +71,16 @@ def generate(goal, root, propose, identity, turns, *, candidates=1):
     budgets(turns - 2, candidates)
     if not identity.strip() or root.exists():
         raise ValueError("invalid run")
+    instructions = BRIEF
+    if focus is not None:
+        from .corpus import direction
+
+        instructions += direction(focus)
     stage = "brief"
     try:
-        public = _planning_call(propose, stage, {"instructions": BRIEF, "brief": goal})
+        public = _planning_call(
+            propose, stage, {"instructions": instructions, "brief": goal}
+        )
         session.validate_public(public)
         axes = public["parameters"]
         if not 1 <= len(axes) <= 3 or any(len(axis) != 2 for axis in axes.values()):
@@ -127,6 +134,8 @@ def generate(goal, root, propose, identity, turns, *, candidates=1):
         "initial_program": [],
         "novelty_established": False,
     }
+    if focus is not None:
+        origin["exploration_cell"] = list(focus)
     return session.starts(
         task,
         root,

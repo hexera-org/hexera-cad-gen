@@ -1,0 +1,102 @@
+# Cross-run retrieval and exploration
+
+This is a local review tool, not a component library. It requires the pinned
+CAD environment and Python's standard `sqlite3` with R-tree support. Use
+trusted, private storage; the database contains unencrypted STEP geometry.
+
+```sh
+./data-gen cad-corpus init /private/index
+./data-gen cad-corpus add /private/index /private/run-a
+./data-gen cad-corpus add /private/index /private/run-b/candidate-0
+./data-gen cad-corpus stats /private/index
+./data-gen cad-corpus show /private/index "$DESIGN_ID"
+./data-gen cad-corpus related /private/index "$DESIGN_ID"
+./data-gen cad-corpus neighbors /private/index "$DESIGN_ID" --setting 0
+```
+
+Use the `design_id` from `add`. The input is a full session directory, not
+the directory holding multiple candidates. The CLI rejects missing checks,
+incorrect evidence, invalid histories and re-evaluation disagreements. It
+replays the annotated STEP and reruns the submitted program in isolation
+against the original task, including edit windows or goal challenges when
+present. This does not authenticate the author or the supplied task. Index
+only operator-approved sessions. Keep scripted controls apart from real runs.
+
+The index stores one design per ID and a separate row per tested assignment.
+It stores normalized, unannotated worker solids by digest, not the task,
+model messages, program text, filenames or private gauge descriptions.
+Re-adding a design is idempotent if the same settings reproduce the same
+geometry, even if the order of axes changed. The original report remains
+the record of first insertion. A changed geometry for an existing ID fails.
+Each screen and insertion is one transaction; use a single ingestion writer.
+The reports are historical: later inserts do not rewrite earlier decisions.
+
+## Geometry and structure are separate
+
+* Each setting is checked against earlier runs, not against its own siblings.
+  Equal normalized STEP digests give `same_step`. Otherwise an R-tree retrieves
+  nearby solids using surface area divided by volume to the power 2/3 and
+  the three principal moments divided by volume to the power 5/3. Each ratio
+  must be within a factor of 1.08. The distance is the largest absolute log
+  ratio. Up to eight neighbors per setting and 16 comparisons per incoming
+  design are attempted. Reaching a limit with remaining candidates marks
+  `truncated` and requires review, not a clean search result.
+* The CAD worker compares the original frames, then centers and uniformly
+  scales the stored solid to the incoming volume. It tries identity and the
+  proper rotations matching ordered principal axes, without reflections.
+  The best measured intersection over union (IoU) is retained. Transform
+  convention: incoming XYZ = scale × rotation × stored XYZ + translation_mm.
+  It checks transformed volumes against the original measurements and
+  balances the intersection with both directed Boolean differences.
+* Zero measured symmetric difference and signature distance below 1e-6
+  gives `aligned_copy`. IoU ≥0.99 gives `near_overlap`. A signature collision,
+  repeated moments or failed alignment trials without a close match give
+  `uncertain`. All of these, and any single matching setting, place the
+  design in `review`; the index never deletes an input. A failed worker or
+  invalid measurement aborts ingestion. A zero residual is at kernel precision.
+* `show` returns the insertion report. `related` finds up to 32 other designs
+  sharing a nominal topology or construction signature, including later
+  additions. The topology signature refines typed face neighborhoods for
+  three rounds using edge kind, wire sizes, surface type and cylindrical
+  orientation. The construction signature uses ordered operations, feature
+  types, patterns, constraint kinds and shared parameter use, ignoring names
+  and dimensions. Neither is an isomorphism test or a novelty score.
+  If **both** signatures match an earlier design, the new record goes to
+  review even if the dimensions differ enough to miss the geometry window.
+  `structural_review_against` names the first such design. `neighbors`
+  retrieves nearby settings of other designs by shape signature alone,
+  including later additions. It does not run or certify a Boolean comparison.
+* `stats` counts designs and settings separately. `screened` only means no
+  issue found within this bounded search. Surface subdivision, tiny but
+  important feature edits, nonuniform resizing, symmetric axes and shape
+  changes outside the retrieval window can defeat this screen. A high overlap
+  can hide a functional change. Keep related designs together for split review.
+
+## Opt-in exploration
+
+```sh
+./data-gen cad-session examples/goal.txt /private/fresh --from-goal \
+  --explore-from /private/index --candidates 2 --turns 12 --author local-v1 \
+  --command /usr/bin/python3 /opt/agent/adapter.py
+```
+
+Only goal planning can use `--explore-from`. The index must have at least
+one screened design. The planner prefers a least-populated cell combining
+nominal boundary handles (0, 1, 2+) and planar-only vs curved surfaces.
+Ties use the goal digest. The hint is advisory: the stated engineering need
+takes precedence. Only a fixed phrase derived from the selected cell enters
+the brief request. No prior designs, IDs, counts, paths or private checks
+are supplied. The cell is logged privately in `origin.json`. With `cad-openai`
+the category preference is sent to the provider under the existing opt-in;
+there are no additional model calls. Do not use steering for held-out tasks.
+It neither reads a previous solution into the author context nor automatically
+indexes the result. Add approved runs explicitly.
+
+For an offline stress check, run `python -B -m ops.alignment_sweep --seed 43621`.
+It generates paired solids with translations, 3D rotations and uniform
+scales. Half the pairs also have an intentionally changed bore. These are
+geometric test cases, not independent designs or a model benchmark.
+
+Research context: UV-Net (arXiv:2006.10211) and SO3brep (arXiv:2611.05449)
+study B-rep adjacency and pose. Here descriptors and registration are
+deterministic; no learned embedding, training data or model weights are used.

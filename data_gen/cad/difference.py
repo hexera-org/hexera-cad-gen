@@ -76,6 +76,11 @@ def compare(work, policy):
     )
     if len(before) != 1 or len(after) != 1 or before == after:
         raise ValueError("expected two single solids")
+    return measure(before, after, policy)
+
+
+def measure(before, after, policy):
+    occ = gmsh.model.occ
     first, second = _mass(before), _mass(after)
     if not first or not second:
         raise ValueError("no solid volume")

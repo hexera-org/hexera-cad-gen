@@ -43,6 +43,10 @@ the prose, certify manufacturing or prove novelty.
 
 ## Competing starts
 
+`--explore-from PRIVATE_INDEX` can optionally guide the brief stage of
+`--from-goal` toward a sparse geometric category. It is rejected on frozen
+tasks. See [cross-run retrieval](corpus.md) for the data boundary and limits.
+
 For `cad-session` or `cad-openai`, set `--candidates 2` through `4` before
 `--command` (default 1). The total `--turns` limit is shared across all
 starts. If using `--from-goal`, the brief and checks are generated once,

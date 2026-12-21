@@ -11,6 +11,7 @@ from ..recheck import stable_step
 from ..run import write
 from ..strict import key, loads
 from . import attachment, edits, history, session
+from .fingerprints import signature
 
 
 def budgets(turns, count):
@@ -25,18 +26,19 @@ def budgets(turns, count):
     return [base + int(i < extra) for i in range(count)]
 
 
-def _signature(facts):
-    # Translation, rotation and uniform scale do not affect principal moments
-    # normalized by volume^(5/3). Collisions are a review flag, NOT identity.
-    volume = facts["volume_mm3"]
-    matrix = np.asarray(facts["inertia_mm5"]).reshape((3, 3))
-    return np.r_[
-        facts["area_mm2"] / volume ** (2 / 3),
-        np.linalg.eigvalsh(matrix) / volume ** (5 / 3),
-    ]
-
-
 def _read(folder, result, grid):
+    for name in (
+        "task.json",
+        "evidence.json",
+        "origin.json",
+        "parameter-challenges.json",
+    ):
+        path = folder / name
+        if path.is_symlink() or (
+            path.exists()
+            and (not path.is_file() or path.stat().st_size > attachment.LIMIT)
+        ):
+            raise ValueError("invalid evidence file")
     evidence = loads((folder / "evidence.json").read_bytes())
     recovered = history.recover(folder / "model.step", replay=True)
     record = recovered["history"]
@@ -67,7 +69,10 @@ def _read(folder, result, grid):
 
 def _solid(candidate, index):
     folder, grid, _ = candidate
-    data = stable_step(edits._step(folder / f"check-{index}" / "part.step"))
+    case = folder / f"check-{index}"
+    if case.is_symlink():
+        raise ValueError("unsafe candidate path")
+    data = stable_step(edits._step(case / "part.step"))
     if attachment.digest(data) != grid[index]["step_sha256"]:
         raise ValueError("candidate solid changed")
     return data
@@ -102,7 +107,7 @@ def compare(left, right):
                 "iou": iou,
                 "symmetric_difference_mm3": change,
                 "similar_moments": bool(
-                    np.allclose(_signature(a), _signature(b), rtol=1e-6, atol=1e-9)
+                    np.allclose(signature(a), signature(b), rtol=1e-6, atol=1e-9)
                 ),
                 "euler_changed": a["boundary_euler"] != b["boundary_euler"],
             }

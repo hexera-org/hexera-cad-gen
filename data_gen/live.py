@@ -163,6 +163,7 @@ def pilot(
     send_sections=False,
     from_goal=False,
     candidates=1,
+    focus=None,
 ):
     from .cad.competition import budgets
     from .cad.invention import generate, validate_goal
@@ -178,6 +179,12 @@ def pilot(
     ):
         raise ValueError("invalid live authorization or directory")
     budgets(turns - (2 if from_goal else 0), candidates)
+    if focus is not None:
+        from .cad.corpus import direction
+
+        if not from_goal:
+            raise ValueError("cannot steer a frozen task")
+        direction(focus)
     if from_goal:
         validate_goal(task, turns)
     else:
@@ -198,6 +205,7 @@ def pilot(
         "send_sections": send_sections,
         "from_goal": from_goal,
         "candidates": candidates,
+        "exploration_cell": focus,
     }
     with ledger.session(root, plan) as book:
 
@@ -209,7 +217,13 @@ def pilot(
 
         if from_goal:
             result = generate(
-                task, root / "design", adapter, MODEL, turns, candidates=candidates
+                task,
+                root / "design",
+                adapter,
+                MODEL,
+                turns,
+                candidates=candidates,
+                focus=focus,
             )
         else:
             result = starts(

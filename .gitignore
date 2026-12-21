@@ -6,6 +6,7 @@ __pycache__/
 .pytest_cache/
 .ruff_cache/
 artifacts/
+corpus.sqlite3*
 simulator.key
 **/account/provider/
 **/account/book.json

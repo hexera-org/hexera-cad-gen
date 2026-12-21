@@ -776,6 +776,13 @@ def dispatch(args, caller):
                 for panel in result["sections"].values():
                     del panel["mask"]
             return result
+    focus = None
+    if args.explore_from is not None:
+        if not from_goal:
+            raise ValueError("exploration is only allowed for new goals")
+        from . import corpus
+
+        focus = corpus.focus(caller / args.explore_from, data)
     if args.command == "cad-openai":
         from ..live import pilot
 
@@ -788,6 +795,7 @@ def dispatch(args, caller):
             send_sections=args.send_sections,
             from_goal=from_goal,
             candidates=args.candidates,
+            focus=focus,
         )
     argv = args.adapter_argv
     if not argv or any(
@@ -813,6 +821,7 @@ def dispatch(args, caller):
             args.author,
             args.turns,
             candidates=args.candidates,
+            focus=focus,
         )
     return starts(
         data,

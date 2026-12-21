@@ -41,7 +41,21 @@ class LiveTests(unittest.TestCase):
         self.assertEqual(report["review_shortlist"], [0])
         self.assertEqual(report["passed_candidates"], 2)
 
-    def _exercise(self, images, *, from_goal=False, candidates=1):
+    def test_coverage_hint_only_reaches_the_brief_request(self):
+        from data_gen.cad.corpus import direction
+
+        self._exercise(False, from_goal=True, focus=(2, 0))
+        bodies = [
+            loads(call.args[2])
+            for call in self.http.return_value.request.call_args_list
+        ]
+        self.assertIn(direction((2, 0)), bodies[0]["instructions"])
+        self.assertTrue(
+            all(direction((2, 0)) not in body["instructions"] for body in bodies[1:])
+        )
+        self.assertNotIn("exploration_cell", json.dumps(bodies))
+
+    def _exercise(self, images, *, from_goal=False, candidates=1, focus=None):
         conn = self.http.return_value
         reply = conn.getresponse.return_value
         reply.status = 200
@@ -129,6 +143,7 @@ class LiveTests(unittest.TestCase):
             send_sections=images,
             from_goal=from_goal,
             candidates=candidates,
+            focus=focus,
         )
         self.assertEqual(result["status"], "passed_checks")
         self.assertEqual(
@@ -143,6 +158,12 @@ class LiveTests(unittest.TestCase):
         self.assertNotIn("test-credential", (self.root / "ledger.json").read_text())
 
     def test_no_consent_or_budget(self):
+        with self.assertRaises(ValueError):
+            live.pilot(TASK, self.root, 4, 50, True, focus=(1, 0))
+        with self.assertRaises(ValueError):
+            live.pilot(
+                "new", self.root, 4, 50, True, focus=(1, "prompt"), from_goal=True
+            )
         with self.assertRaises(ValueError):
             live.pilot(
                 "New component", self.root, 5, 50, True, from_goal=True, candidates=2

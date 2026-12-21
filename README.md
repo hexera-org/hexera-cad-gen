@@ -33,6 +33,25 @@ and [quality limitations](docs/quality.md). The CLI has no component library,
 family selector, or reference program fallback. The probe examples below
 are tool demonstrations; they are never injected into a session.
 
+## Screen across runs
+
+`cad-corpus` indexes complete passing **sessions**, never templates or
+unverified STEP files. It regenerates the private checks and compares
+geometry across parameter settings. Use a new private directory:
+
+```sh
+./data-gen cad-corpus init /private/index
+./data-gen cad-corpus add /private/index /private/new-run
+./data-gen cad-corpus stats /private/index
+```
+
+For a competition, add individual `candidate-N` directories. For a live run,
+look under `design/`. Keep the original sessions: the index stores private
+geometry and descriptors, not a portable backup. `review` flags potential
+overlap or incomplete comparisons; `screened` is **not proof of novelty**.
+See [cross-run retrieval and exploration](docs/corpus.md) for limits and
+the optional `--explore-from` goal-planning hint.
+
 ## Recover and edit a STEP export
 
 Every newly released STEP carries its accepted construction history and a

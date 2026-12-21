@@ -3,6 +3,7 @@
 import argparse
 import json
 import os
+import sqlite3
 import subprocess
 import sys
 from pathlib import Path
@@ -46,6 +47,11 @@ def main(argv=None):
     )
     for command in (session, live):
         command.add_argument(
+            "--explore-from",
+            type=Path,
+            help="use a sparse geometry category from a private corpus for goal planning only",
+        )
+        command.add_argument(
             "--candidates",
             type=int,
             choices=range(1, 5),
@@ -81,6 +87,19 @@ def main(argv=None):
         "--probe", action="store_true", help="emit editable cad-probe input"
     )
     read.add_argument("--parameters", help="JSON overrides for --probe")
+    corpus = commands.add_parser(
+        "cad-corpus", help="index verified session geometry and screen across runs"
+    )
+    actions = corpus.add_subparsers(dest="operation", required=True)
+    for action in ("init", "add", "stats", "show", "related", "neighbors"):
+        sub = actions.add_parser(action)
+        sub.add_argument("corpus", type=Path)
+        if action == "add":
+            sub.add_argument("session", type=Path)
+        elif action in ("show", "related", "neighbors"):
+            sub.add_argument("identity")
+            if action == "neighbors":
+                sub.add_argument("--setting", type=int, default=0)
     args = parser.parse_args(argv)
     if args.command == "test":
         return subprocess.call(
@@ -92,6 +111,22 @@ def main(argv=None):
             from data_gen.cad.session import dispatch
 
             result = dispatch(args, caller)
+        elif args.command == "cad-corpus":
+            from data_gen.cad import corpus as index
+
+            root = caller / args.corpus
+            if args.operation == "init":
+                result = index.initialize(root)
+            elif args.operation == "add":
+                result = index.add(root, caller / args.session)
+            elif args.operation == "stats":
+                result = index.stats(root)
+            elif args.operation == "related":
+                result = index.related(root, args.identity)
+            elif args.operation == "neighbors":
+                result = index.neighbors(root, args.identity, args.setting)
+            else:
+                result = index.lookup(root, args.identity)
         elif args.command == "cad-diff":
             from data_gen.cad.edits import compare_files
 
@@ -114,6 +149,10 @@ def main(argv=None):
         TypeError,
         OSError,
         RuntimeError,
+        sqlite3.Error,
+        KeyError,
+        IndexError,
+        ArithmeticError,
         subprocess.SubprocessError,
     ) as exc:
         print(f"data-gen: CAD operation failed ({type(exc).__name__})", file=sys.stderr)
