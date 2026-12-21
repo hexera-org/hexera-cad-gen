@@ -74,6 +74,22 @@ feature indices and let the agent restore earlier builds or edits. Submission
 preserves the editable program. Only then does the evaluator rebuild the
 parameter grid against private gauges; a preview pass is not acceptance.
 
+### Constrained sketches on arbitrary planes
+
+```sh
+mkdir -p artifacts
+./data-gen cad-probe examples/constrained-slot.json --sheet artifacts/window.png
+"$PYTHON" -B -m ops.sketch_sweep --seed 47831
+```
+
+The example solves a rectangular window centered on a side plane. Change
+`width` or `height` to resize it symmetrically without moving the center.
+The solid is checked using separate material and clearance gauges. The
+[constraint protocol](docs/session.md#constrained-sketches) also supports
+inclined planes and full-turn radial sections. The offline sweep compares 64
+randomly oriented solids with independent rotation matrices and analytic
+volume, surface area, center, topology and bounding-box expectations.
+
 ### Inspect and repair a real STEP export
 
 ```sh

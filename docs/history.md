@@ -50,6 +50,15 @@ need their original checkout for exact byte replay.
   records literal tools, effectiveness, prefix solid counts, volume and signed
   volume change. Catalog and carrier formulas live in versioned Python recipes;
   no executable Python source is embedded.
+* For [constrained sketches](session.md#constrained-sketches), the source
+  retains literal seed vertices, plane directions and driving constraints.
+  The nominal `operations` contain solved coordinates. Constrained graph nodes
+  also carry `solutions` per setting and repeated instance. `setting_index`
+  indexes `tested_settings`; `operation_index` is local to that expansion,
+  so changing a repeat count can shift later indices. Each entry records
+  equation count, rank, remaining degrees of freedom, redundancy, maximum
+  residual, row-normalized condition number and iteration count. Replay
+  solves the original constraints again, not just the final coordinates.
 * `tested_settings` reports measurements at each tested assignment. For catalog
   parts these are nominal plus individual endpoint challenges. `edit_effects`
   contrasts single-axis changes with nominal volume, area, face count and

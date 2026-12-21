@@ -114,6 +114,62 @@ no stable topology IDs or construction references are implied. Source formulas
 survive in submission.json; each case records literal expanded worker inputs.
 The older catalog and fixed-brief authoring dialects are unchanged.
 
+## Constrained sketches
+
+Use `profile` for XY, `revolve` for a full Z turn in local radius/height,
+or `profile3d` for extrusion along an arbitrary plane normal:
+
+```text
+["profile3d", x,y,z, height, nx,ny,nz, ux,uy,uz, n, u0,v0, ..., uN,vN]
+```
+
+The origin is `(x,y,z)`. The unit normal N points along positive depth.
+The U direction is the normalized projection of the supplied hint onto
+the plane. V = N × U. Zero or nearly parallel inputs are invalid. Sketch
+vertices lie at `origin + u*U + v*V`. Use a CCW outline viewed from +N,
+followed by up to two clockwise holes, each with a vertex count. Close loops
+implicitly. The same literal geometry is available for gauges and `cad-diff`
+windows. Constraints belong to construction features only.
+
+For `cad-session`, `cad-openai` or `cad-probe`, add `constraints` to a
+feature. See the [complete example](../examples/constrained-slot.json).
+With constraints, vertex coordinates must be literal numeric seeds and counts
+literal integers. They select a local solution branch, not driving dimensions.
+Use expressions, `$name` or numbers for targets and placement. Indices start
+at zero across all loops in order. Each repeated instance solves separately.
+
+| Rule (JSON array) | Meaning | Equations |
+|---|---|---:|
+| `["at",a,u,v]` | Anchor point a | 2 |
+| `["u",a,value]`, `["v",a,value]` | Fix one coordinate | 1 |
+| `["du",a,b,value]`, `["dv",a,b,value]` | Signed difference b − a | 1 |
+| `["horizontal",a,b]`, `["vertical",a,b]` | Equal V or equal U | 1 |
+| `["mirror_u",a,b,k]`, `["mirror_v",a,b,k]` | Reflect across U=k or V=k | 2 |
+| `["midpoint",a,b,c]` | Put a halfway between b and c | 2 |
+| `["length",a,b,d]` | Euclidean distance d | 1 |
+| `["equal",a,b,c,d]` | Equal segment lengths AB and CD | 1 |
+| `["parallel",a,b,c,d]`, `["perpendicular",a,b,c,d]` | Segment directions | 1 |
+| `["tangent",a,b,cu,cv,r]` | Line AB tangent to the datum circle, contact on segment. Positive r puts its center left of A→B, negative right. | 1 |
+
+Use exactly two independent equations per vertex **in total**. Shared
+vertices are coincident by construction. Limits: 24 vertices per sketch,
+64 rules per feature and 192 solved vertices per expanded program. With no
+constraints, coordinates retain their existing literal or formula meaning.
+The bounded least-squares solver uses an analytic Jacobian and backtracking.
+It rejects nonconvergence, unresolved freedom, redundancy, invalid contours,
+and row-normalized condition numbers above 10,000. It rechecks the rounded
+coordinates against a 2e-9 mm residual bound. These are numerical guards,
+not production tolerances or proof of a unique solution across edits.
+
+`sketch_solutions` in preview reports the source and expanded operation,
+equation count, rank, free and redundant equations, iterations, residual and
+condition number. Invalid edits preserve the previous source. A conflict's
+`constraint_index` identifies a large residual, not necessarily the cause.
+To search a driving target instead of modifying seeds, add a zero-based
+`constraint` to a `fit` variable. For the example's width rule:
+`{"id":"window","constraint":4,"slot":3,"choices":["=width-1","$width","=width+1"]}`.
+`slot` counts the rule name at zero. Vertex references are not fit targets.
+
 ## Check which material an edit may change
 
 Add optional `edit_scopes` to the **private** object alongside `regions`.

@@ -49,17 +49,8 @@ def resolve(record, overrides):
     if any(v not in source["axes"][k] for k, v in edited.items()):
         raise ValueError("edit outside declared axes")
     program = source["program"]
-    language.lower(program, edited, require_all=True)
     deps = []
-    for step in program:
-        used = set()
-        env = edited
-        if "repeat" in step:
-            language.scalar(step["repeat"], edited, used)
-            env = {**edited, "idx": 0}
-        for dimension in step["shape"][1:]:
-            language.scalar(dimension, env, used)
-        deps.append(sorted(used & edited.keys()))
+    language.lower(program, edited, require_all=True, dependencies=deps)
     return program, edited, deps
 
 
@@ -86,7 +77,8 @@ def construction(record):
         identity = key([recipe, job])
     if identity != record["design_id"]:
         raise ValueError("design identity mismatch")
-    literal, indices = language.lower(program, values)
+    solutions = []
+    literal, indices = language.lower(program, values, solutions=solutions)
     graph = []
     for i, (feature, inputs) in enumerate(zip(program, deps, strict=True)):
         graph.append(
@@ -97,6 +89,10 @@ def construction(record):
                 "operations": [j for j, source in enumerate(indices) if source == i],
             }
         )
+        if "constraints" in feature:
+            graph[-1]["solutions"] = [
+                {"setting_index": 0, **s} for s in solutions if s["source_index"] == i
+            ]
     return literal, graph
 
 

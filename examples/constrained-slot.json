@@ -1,0 +1,22 @@
+{
+  "bounds": [0, 0, 0, 40, 20, 24],
+  "values": {"width": 12, "height": 8},
+  "program": [
+    {"id":"blank","op":"add","shape":["box",0,0,0,40,20,24]},
+    {
+      "id":"window","op":"cut",
+      "shape":["profile3d",20,21,12,22,0,-1,0,1,0,0,4,-5,-3,5,-3,5,3,-5,3],
+      "constraints":[
+        ["mirror_u",0,1,0], ["mirror_v",1,2,0],
+        ["horizontal",2,3], ["vertical",3,0],
+        ["du",0,1,"$width"], ["dv",1,2,"$height"]
+      ]
+    }
+  ],
+  "regions":[
+    {"id":"passage","expect":"void","shape":["box","=20-width/2",0,"=12-height/2","$width",20,"$height"]},
+    {"id":"stock","expect":"material","shape":["box",0,0,0,40,20,24],
+     "except":[["box","=20-width/2",0,"=12-height/2","$width",20,"$height"]]}
+  ],
+  "sections":{"y":10}
+}

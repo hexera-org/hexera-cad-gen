@@ -18,7 +18,7 @@ def margin(points, shape):
     """Positive strictly inside. Minimum distance to a primitive constraint in mm."""
     kind, x, y, z, *dims = shape
     p = points - [x, y, z]
-    if kind in ("profile", "revolve"):
+    if kind in sketch.KINDS:
         return sketch.margin(p, shape)
     if kind == "sphere":
         return dims[0] - np.linalg.norm(p, axis=-1)

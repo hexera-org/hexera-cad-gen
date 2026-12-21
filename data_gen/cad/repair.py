@@ -171,7 +171,7 @@ def search(previous, action, public, root, measure):
                 trial["indistinguishable_edits"] = True
                 continue
         except FeatureError as exc:
-            trial.update(source_index=exc.index, code=exc.code)
+            trial.update(source_index=exc.index, code=exc.code, **exc.details)
         except (ValueError, KeyError, TypeError, ArithmeticError):
             trial["invalid_or_unverified"] = True
             if rows and len(rows) > trial.get("case", 0):

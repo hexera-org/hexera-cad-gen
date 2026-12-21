@@ -12,7 +12,7 @@ def interfaces(shape):
     """Tool face centres, caps and radial samples, with transverse directions."""
     kind, x, y, z, *dims = shape
     origin = np.array([x, y, z], dtype=float)
-    if kind in ("profile", "revolve"):
+    if kind in sketch.KINDS:
         yield from sketch.interfaces(shape)
         return
     if kind == "sphere":
@@ -153,7 +153,7 @@ def probe_points(bounds, steps, seed):
     for step in steps:
         kind, x, y, z, *dims = step["shape"]
         origin = np.array([x, y, z], dtype=float)
-        if kind in ("profile", "revolve"):
+        if kind in sketch.KINDS:
             yield np.array(
                 [
                     p + sign * d * 0.0001

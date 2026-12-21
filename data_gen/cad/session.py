@@ -35,6 +35,10 @@ TOOLS = (
     "Optional step field repeat is a positive integer or $count. idx is zero-based within that step. "
     'Example: {"id":"row","op":"cut","repeat":4,"shape":["z","=5+idx*10",6,-1,12,2]}. '
     "Maximum 64 expanded steps. source_indices maps expanded steps to zero-based source features. "
+    "For any sketch plane use [profile3d,x,y,z,height,nx,ny,nz,ux,uy,uz,n,u1,v1,...]. Project the U hint onto the plane; V = normal cross U. "
+    'Optional feature constraints on profile, profile3d or revolve solve literal seed vertices (zero-based across loops). Example triangle: [["at",0,0,0],["horizontal",0,1],["du",0,1,8],["vertical",0,2],["dv",0,2,4]]. '
+    "Use exactly two independent scalar equations per vertex. at, midpoint(point,end1,end2), mirror_u or mirror_v(pair,axis position) count twice. Other rules: u/v(vertex,value), du/dv/length(pair,value), horizontal/vertical(pair), equal/parallel/perpendicular(two pairs). Targets allow formulas. "
+    "tangent(a,b,cu,cv,signed_radius) places a line segment tangent to a datum circle, positive when center lies left of a to b. At most 192 constrained vertices after expansion. "
     + "Build replaces the whole design. To change named steps or append new ones, use "
     '{"tool":"edit","steps":[...]} with complete steps. To measure again use {"tool":"inspect"}. '
     'Use {"tool":"restore","turn":N} to return to an earlier build or edit and remeasure. '
@@ -47,6 +51,7 @@ TOOLS = (
     "Use dimensional gauges covering both required material and void. The incumbent and edits compete across up to 3 public settings; no tested gauge may worsen. selected=0 keeps previous, 1 is the first patch. "
     'For dimension search use {"tool":"fit","variables":[{"id":"row","slot":2,"choices":[4,5,6]}],"regions":[...]}. '
     "Each variable replaces one shape array slot (1 is first coordinate) with a number, parameter reference or formula from 2..8 choices. Up to 4 variables and 512 combinations. Only shortlisted candidates undergo repair checks. "
+    'For constrained profiles, fit a target with {"id":"window","constraint":2,"slot":3,"choices":[8,10]}; both constraint and slot are zero-based, never vary vertex references or seeds. '
     "Bounds are required exact [xmin,ymin,zmin,xmax,ymax,zmax]. Aim for one solid. "
     "Check functional requirements yourself. A preview is not acceptance. "
     'Return {"tool":"submit"} to freeze the last design for independent evaluation.'
@@ -106,7 +111,8 @@ def measure(
         )
     ):
         raise ValueError("invalid envelope")
-    steps, sources = lower(program, values)
+    solutions = []
+    steps, sources = lower(program, values, solutions=solutions)
     fields(inspection, [], ["through_bores", "minimum_web_mm"])
     case = {
         **_inspection(inspection, values, bounds, preview=True),
@@ -158,6 +164,7 @@ def measure(
         {
             "status": row["status"],
             "source_indices": sources,
+            **({"sketch_solutions": solutions} if solutions else {}),
             **({"face_page": row["face_page"]} if "face_page" in row else {}),
             "values": values,
             "facts": row.get("facts"),
@@ -521,6 +528,7 @@ def run(task, root, propose, identity, turns=10):
                 "invalid_action": True,
                 "source_index": exc.index,
                 "code": exc.code,
+                **exc.details,
             }
         except (OSError, subprocess.SubprocessError) as exc:
             return save(status="adapter_error", error=type(exc).__name__)

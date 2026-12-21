@@ -13,6 +13,7 @@ from ..local import depth
 from ..program import identifier
 from ..run import write
 from ..strict import key, loads
+from .constraints import SIGNATURES
 from .language import gauges, lower
 
 
@@ -22,21 +23,37 @@ def variables_for(program, variables):
     features = {step["id"]: step for step in program}
     space = {}
     for var in variables:
-        if not isinstance(var, dict) or set(var) != {"id", "slot", "choices"}:
+        if not isinstance(var, dict) or set(var) - {"constraint"} != {
+            "id",
+            "slot",
+            "choices",
+        }:
             raise ValueError("invalid variable")
         name, slot, choices = identifier(var["id"]), var["slot"], var["choices"]
+        target = features.get(name, {})
+        rule_index = var.get("constraint")
+        first = 1
+        slots = target.get("shape", [])
+        if "constraint" in var:
+            rules = target.get("constraints", [])
+            if type(rule_index) is not int or not 0 <= rule_index < len(rules):
+                raise ValueError("invalid constraint index")
+            slots = rules[rule_index]
+            first = 1 + SIGNATURES[slots[0]][0]
+        elif "constraints" in target:
+            slots = slots[: 11 if slots[0] == "profile3d" else 5]
         if (
             name not in features
             or type(slot) is not int
-            or not 1 <= slot < len(features[name]["shape"])
-            or (name, slot) in space
+            or not first <= slot < len(slots)
+            or (name, rule_index, slot) in space
             or not isinstance(choices, list)
             or not 2 <= len(choices) <= 8
             or any(type(c) not in (int, float, str) for c in choices)
             or len(set(choices)) != len(choices)
         ):
             raise ValueError("invalid fit variable")
-        space[name, slot] = choices
+        space[name, rule_index, slot] = choices
     if math.prod(map(len, space.values())) > 512:
         raise ValueError("too many combinations")
     return space
@@ -47,12 +64,19 @@ def changes(program, space, indices):
         raise ValueError("incomplete fit")
     source = {step["id"]: step for step in program}
     edits = {}
-    for ((name, slot), choices), index in zip(space.items(), indices, strict=True):
+    for ((name, rule_index, slot), choices), index in zip(
+        space.items(), indices, strict=True
+    ):
         if type(index) is not int or not 0 <= index < len(choices):
             raise ValueError("invalid choice index")
         if name not in edits:
             edits[name] = deepcopy(source[name])
-        edits[name]["shape"][slot] = choices[index]
+        target = (
+            edits[name]["shape"]
+            if rule_index is None
+            else edits[name]["constraints"][rule_index]
+        )
+        target[slot] = choices[index]
     return list(edits.values())
 
 

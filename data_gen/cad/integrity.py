@@ -137,6 +137,93 @@ def topology(record):
     )
 
 
+def sketch_solutions(record):
+    settings = record["tested_settings"]
+    nodes = record["construction_graph"]
+    program = record["source"]["program"]
+    if not any(
+        "constraints" in feature or "solutions" in node
+        for feature, node in zip(program, nodes, strict=True)
+    ):
+        return
+    offsets = [0] * len(settings)
+    for i, (feature, node) in enumerate(zip(program, nodes, strict=True)):
+        constrained = "constraints" in feature
+        _check(constrained == ("solutions" in node), "missing or unexpected solutions")
+        if constrained:
+            _check(isinstance(node["solutions"], list), "invalid solution list")
+            shape = feature["shape"]
+            _check(
+                isinstance(shape, list)
+                and shape
+                and shape[0] in ("profile", "profile3d", "revolve"),
+                "invalid constrained source",
+            )
+            pos = 11 if shape[0] == "profile3d" else 5
+            vertices = 0
+            while pos < len(shape):
+                n = shape[pos]
+                _check(type(n) is int and 3 <= n <= 24, "invalid sketch counts")
+                vertices += n
+                pos += 1 + 2 * n
+            _check(
+                pos == len(shape) and 3 <= vertices <= 24, "invalid sketch vertex count"
+            )
+            rules = feature["constraints"]
+            _check(
+                isinstance(rules, list)
+                and 1 <= len(rules) <= 64
+                and all(isinstance(r, list) and r for r in rules),
+                "invalid constraint list",
+            )
+            equations = sum(
+                2 if r[0] in ("at", "midpoint", "mirror_u", "mirror_v") else 1
+                for r in rules
+            )
+            _check(equations == 2 * vertices, "sketch equation count mismatch")
+        solutions = iter(node.get("solutions", []))
+        for j, row in enumerate(settings):
+            count = feature.get("repeat", 1)
+            if isinstance(count, str) and count.startswith("$"):
+                count = row["values"][count[1:]]
+            _check(
+                type(count) is int and 1 <= count <= 64 - offsets[j],
+                "invalid solution expansion",
+            )
+            if constrained:
+                for op in range(offsets[j], offsets[j] + count):
+                    s = next(solutions, None)
+                    _check(
+                        isinstance(s, dict)
+                        and all(
+                            type(s[k]) is int
+                            for k in (
+                                "setting_index",
+                                "source_index",
+                                "operation_index",
+                                "rank",
+                                "equations",
+                                "degrees_of_freedom",
+                                "redundant_equations",
+                                "iterations",
+                            )
+                        )
+                        and s["setting_index"] == j
+                        and s["source_index"] == i
+                        and s["operation_index"] == op
+                        and s["rank"] == s["equations"] == equations
+                        and s["degrees_of_freedom"] == s["redundant_equations"] == 0
+                        and _numeric(s["condition_number"])
+                        and 1 <= s["condition_number"] <= 10000
+                        and _numeric(s["max_residual_mm"])
+                        and 0 <= s["max_residual_mm"] <= 2e-9
+                        and 0 <= s["iterations"] <= 32,
+                        "invalid solver evidence",
+                    )
+            offsets[j] += count
+        _check(not list(solutions), "extra solver evidence")
+
+
 def _settings(record):
     source = record["source"]
     values = source["values"]

@@ -29,6 +29,8 @@ def resolve(shape, parameters):
     arity.update(cylinder=7, frustum=8, rotbox=7, sphere=4, torus=5, prism=7)
     if kind in ("profile", "revolve") and 12 <= len(shape) <= sketch.MAX_ITEMS:
         arity[kind] = len(shape) - 1
+    if kind == "profile3d" and 18 <= len(shape) <= sketch.PLANE_ITEMS:
+        arity[kind] = len(shape) - 1
     if not isinstance(kind, str) or kind not in arity or len(shape) - 1 != arity[kind]:
         raise ValueError(f"unknown primitive or wrong arity: {shape}")
     coords = []
@@ -38,7 +40,7 @@ def resolve(shape, parameters):
                 raise ValueError(f"undeclared parameter {v}")
             v = parameters[v[1:]]
         coords.append(number(v))
-    if kind in ("profile", "revolve"):
+    if kind in sketch.KINDS:
         sketch.validate([kind, *coords])
     elif kind in ("cylinder", "frustum"):
         if not 0.001 <= math.hypot(*coords[3:6]) <= 10000:
@@ -72,7 +74,7 @@ def primitive(shape):
     """Create one independent OCC tool or fixture from a resolved shape."""
     occ = gmsh.model.occ
     kind, x, y, z, *dims = shape
-    if kind == "profile":
+    if kind in ("profile", "profile3d"):
         return sketch.extrude(shape)
     if kind == "revolve":
         return sketch.revolve(shape)

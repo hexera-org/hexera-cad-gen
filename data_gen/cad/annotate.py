@@ -29,13 +29,16 @@ def _verify_setting(row, facts, before, trace):
         raise ValueError("invalid geometry after edit")
 
 
-def _rebuild_edits(record, work):
+def _rebuild_edits(record, work, features):
     # Re-execute every non-nominal assignment, not just the scalar contrasts.
     # Reuse one disposable file so space is bounded independently of grid size.
     path = work / "edit.step"
-    for row in record["tested_settings"][1:]:
+    for setting_index, row in enumerate(record["tested_settings"][1:], 1):
         program, values, _ = resolve(record, row["values"])
-        steps, _ = language.lower(program, values, require_all=True)
+        solutions = []
+        steps, _ = language.lower(
+            program, values, require_all=True, solutions=solutions
+        )
         gmsh.clear()
         gmsh.model.add("edit")
         trace = []
@@ -44,6 +47,10 @@ def _rebuild_edits(record, work):
         gmsh.write(str(path))
         facts = import_step(path)
         _verify_setting(row, facts, before, trace)
+        for solution in solutions:
+            features[solution["source_index"]]["solutions"].append(
+                {"setting_index": setting_index, **solution}
+            )
 
 
 def run(work):
@@ -87,10 +94,12 @@ def run(work):
     _verify_setting(record["tested_settings"][0], facts, before, trace)
     if key(facts) != key(record["measured_step"]):
         raise ValueError("inconsistent measurements")
+    topology = graph(facts, steps)
+    _rebuild_edits(record, work, features)
     record.update(
         construction_graph=features,
         edit_effects=edit_effects(record),
-        brep=graph(facts, steps),
+        brep=topology,
         runtime={"gmsh": gmsh.__version__, "kernel": "OpenCASCADE"},
     )
     annotated = wire.attach(bare, record)
@@ -101,7 +110,6 @@ def run(work):
         record["brep"]
     ):
         raise ValueError("annotated STEP geometry changed")
-    _rebuild_edits(record, work)
 
 
 if __name__ == "__main__":

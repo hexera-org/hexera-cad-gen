@@ -9,11 +9,34 @@ MINIMUM = 0.001
 MAX_VERTICES = 24
 MAX_LOOPS = 3
 MAX_ITEMS = 5 + 2 * MAX_VERTICES + MAX_LOOPS
+PLANE_ITEMS = MAX_ITEMS + 6
+KINDS = ("profile", "profile3d", "revolve")
+
+
+def frame(shape):
+    """Columns map local U,V,depth into world XYZ. Positive normal is depth."""
+    if shape[0] != "profile3d":
+        return np.eye(3)
+    normal = np.array(shape[5:8], float)
+    hint = np.array(shape[8:11], float)
+    if (
+        normal.size != 3
+        or hint.size != 3
+        or min(np.linalg.norm(normal), np.linalg.norm(hint)) < 1e-8
+    ):
+        raise ValueError("missing plane direction")
+    normal /= np.linalg.norm(normal)
+    hint /= np.linalg.norm(hint)
+    transverse = np.cross(normal, hint)
+    if np.linalg.norm(transverse) < 1e-6:
+        raise ValueError("parallel plane directions")
+    transverse /= np.linalg.norm(transverse)
+    return np.column_stack((np.cross(transverse, normal), transverse, normal))
 
 
 def loops(shape):
     """Flat encoding preserves scalar parameter references and recipe identity."""
-    i = 5
+    i = 11 if shape[0] == "profile3d" else 5
     result = []
     while i < len(shape):
         count = shape[i]
@@ -55,6 +78,8 @@ def distance(p, a, b):
 
 
 def validate(shape):
+    if shape[0] == "profile3d":
+        frame(shape)
     contours = loops(shape)
     if shape[0] == "revolve":
         if shape[4] != 360 or len(contours) != 1 or min(contours[0][:, 0]) < MINIMUM:
@@ -101,15 +126,22 @@ def extrude(shape):
     occ = gmsh.model.occ
     wires = []
     contours = loops(shape)
+    basis = frame(shape)
+    origin = np.array([x, y, z], float)
     for i, loop in enumerate(contours):
         # OCC subtracts interior wires. Submit each in the outer orientation.
         if i:
             loop = loop[::-1]
-        points = [occ.addPoint(x + u, y + v, z) for u, v in loop]
+        if shape[0] == "profile3d":
+            points = [occ.addPoint(*(origin + basis[:, :2] @ point)) for point in loop]
+        else:
+            points = [occ.addPoint(x + u, y + v, z) for u, v in loop]
         lines = [occ.addLine(points[i - 1], points[i]) for i in range(len(points))]
         wires.append(occ.addCurveLoop(lines))
     face = occ.addPlaneSurface(wires)
-    (body,) = [e for e in occ.extrude([(2, face)], 0, 0, height) if e[0] == 3]
+    (body,) = [
+        e for e in occ.extrude([(2, face)], *(basis[:, 2] * height)) if e[0] == 3
+    ]
     expected = (
         height
         * math.fsum(cross(a, b) for loop in contours for a, b in segments(loop))
@@ -160,6 +192,8 @@ def revolve(shape):
 
 
 def margin(local, shape):
+    if shape[0] == "profile3d":
+        local = local @ frame(shape)
     z = local[..., 2]
     turned = shape[0] == "revolve"
     xy = (
@@ -179,6 +213,11 @@ def margin(local, shape):
 
 def interfaces(shape):
     origin = np.array(shape[1:4], float)
+    if shape[0] == "profile3d":
+        basis = frame(shape)
+        for point, normal in interfaces(["profile", 0, 0, 0, shape[4], *shape[11:]]):
+            yield origin + basis @ point, basis @ normal
+        return
     vertical = np.array([0.0, 0.0, 1.0])
     for loop in loops(shape):
         for a, b in segments(loop):

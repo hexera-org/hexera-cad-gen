@@ -4,9 +4,13 @@ import ast
 import math
 import operator
 import re
+from functools import partial
+
+import numpy as np
 
 from ..program import compile_steps, identifier, number
-from ..sketch import MAX_ITEMS
+from ..sketch import KINDS, PLANE_ITEMS, loops
+from .constraints import ConstraintError, solve
 
 VERSION = "data-gen/features/2"
 OPS = {
@@ -19,10 +23,11 @@ TRIG = {"sin": math.sin, "cos": math.cos}
 
 
 class FeatureError(ValueError):
-    def __init__(self, index, code):
+    def __init__(self, index, code, **details):
         super().__init__(code)
         self.index = index
         self.code = code
+        self.details = details
 
 
 def scalar(value, env, used):
@@ -79,7 +84,7 @@ def gauges(regions, values, *, preview=False):
     """Resolve gauges only from their author's inputs, never from compiled CAD."""
 
     def resolve(shape, env):
-        if not isinstance(shape, list) or not 2 <= len(shape) <= MAX_ITEMS:
+        if not isinstance(shape, list) or not 2 <= len(shape) <= PLANE_ITEMS:
             raise ValueError("invalid gauge shape")
         try:
             return [shape[0], *(scalar(v, env, set()) for v in shape[1:])]
@@ -120,20 +125,24 @@ def gauges(regions, values, *, preview=False):
     return resolved
 
 
-def lower(program, values, *, require_all=False):
+def lower(program, values, *, require_all=False, solutions=None, dependencies=None):
     if not isinstance(program, list) or not 1 <= len(program) <= 64:
         raise FeatureError(-1, "expected_1_to_64_features")
-    used = set()
+    all_used = set()
+    remaining_vertices = 192
     flat = []
     sources = []
     names = set()
     for index, step in enumerate(program):
-        if not isinstance(step, dict) or set(step) - {"repeat"} != {
+        used = set()
+        if not isinstance(step, dict) or set(step) - {"repeat", "constraints"} != {
             "id",
             "op",
             "shape",
         }:
-            raise FeatureError(index, "expected_id_op_shape_optional_repeat")
+            raise FeatureError(
+                index, "expected_id_op_shape_optional_repeat_constraints"
+            )
         try:
             name = identifier(step["id"])
         except ValueError:
@@ -153,18 +162,53 @@ def lower(program, values, *, require_all=False):
         ):
             raise FeatureError(index, "integer_repeat_max_64_total_idx_reserved")
         shape = step["shape"]
-        if not isinstance(shape, list) or not 2 <= len(shape) <= MAX_ITEMS:
+        if not isinstance(shape, list) or not 2 <= len(shape) <= PLANE_ITEMS:
             raise FeatureError(index, "invalid_shape_array")
+        constrained = "constraints" in step
+        if constrained and shape[0] not in KINDS:
+            raise FeatureError(index, "constraints_require_sketch")
+        header = 11 if shape[0] == "profile3d" else 5
+        if constrained and any(type(v) not in (int, float) for v in shape[header:]):
+            raise FeatureError(index, "expected_literal_sketch_seed")
         for instance in range(count):
             env = {**values, "idx": instance} if repeat else values
             try:
-                dims = [scalar(v, env, used) for v in shape[1:]]
+                # Sketch seed coordinates choose a solution branch; they do not
+                # count as driving dimensions for an editable parameter.
+                resolved = [shape[0], *(scalar(v, env, used) for v in shape[1:])]
             except (ValueError, SyntaxError, ArithmeticError):
                 raise FeatureError(index, "invalid_dimension_expression") from None
+            if constrained:
+                try:
+                    contours = loops(resolved)
+                    remaining_vertices -= sum(map(len, contours))
+                    if remaining_vertices < 0:
+                        raise ConstraintError("max_192_constrained_vertices")
+                    resolved, stats = solve(
+                        resolved,
+                        contours,
+                        step["constraints"],
+                        partial(scalar, env=env, used=used),
+                    )
+                except ConstraintError as exc:
+                    raise FeatureError(
+                        index, str(exc), instance=instance, **exc.details
+                    ) from None
+                except (ValueError, ArithmeticError, np.linalg.LinAlgError):
+                    raise FeatureError(
+                        index, "invalid_sketch_or_solver_failure", instance=instance
+                    ) from None
+                if solutions is not None:
+                    solutions.append(
+                        {"source_index": index, "operation_index": len(flat), **stats}
+                    )
             label = f"{name}_{instance}" if repeat else name
-            flat.append({"id": label, "op": step["op"], "shape": [shape[0], *dims]})
+            flat.append({"id": label, "op": step["op"], "shape": resolved})
             sources.append(index)
-    if require_all and not set(values) <= used:
+        all_used.update(used)
+        if dependencies is not None:
+            dependencies.append(sorted(used & values.keys()))
+    if require_all and not set(values) <= all_used:
         raise FeatureError(-1, "unused_parameter")
     try:
         return compile_steps(flat, {}), sources
