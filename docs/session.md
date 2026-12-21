@@ -41,6 +41,12 @@ The private evidence binds `origin.json` and `parameter-challenges.json`.
 Keep those files and all run logs private. These checks do not validate
 the prose, certify manufacturing or prove novelty.
 
+Optional `--billet-milling` with `--from-goal` asks the brief planner to specify
+tool access from solid stock and requires `billet_milling.access` alongside
+`regions` in the hidden checks response. This adds no model calls. See the
+[milling contract](milling.md) for the limits and the different protocol for
+externally authored tasks.
+
 ## Competing starts
 
 `--explore-from PRIVATE_INDEX` can optionally guide the brief stage of
@@ -494,6 +500,8 @@ For the offset-bore example, on the radius grid `[2,3]`, try:
   challengers with fresh CAD workers at nominal and up to two farthest-first
   settings (normalized parameter ranges). Cost per turn: up to 12 × 30 s,
   plus a 15 s screen for `fit`. No model calls inside this search.
+  Optional [billet_milling](milling.md) adds agent-selected machining checks
+  to the measured comparisons, not to the analytical prefilter.
 * Each branch must have valid structural checks. Challengers must use all
   parameters and give distinct sampled signatures. A larger violation fraction
   on **any** tested gauge at **any** setting vetoes a challenger. Rank remaining

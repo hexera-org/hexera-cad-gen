@@ -9,6 +9,7 @@ from ..cases import measurement_key
 from ..isolation import ENV, kernel
 from ..run import write
 from ..strict import key, loads
+from . import milling
 from .language import FeatureError, gauges, lower
 from .shortlist import changes, variables_for
 
@@ -42,7 +43,7 @@ def settings(params):
     return [dict(zip(names, p, strict=True)) for p in selected]
 
 
-def _errors(row, ids):
+def _errors(row, ids, access):
     checks = row.get("checks") or {}
     required = {
         "single_solid",
@@ -56,7 +57,11 @@ def _errors(row, ids):
     if (
         not required <= checks.keys()
         or row["status"] not in ("pass", "fail")
-        or any(c["status"] != "pass" for k, c in checks.items() if k not in ids)
+        or any(
+            c["status"] != "pass"
+            for k, c in checks.items()
+            if k not in ids and k != "billet_milling"
+        )
     ):
         raise ValueError("unverified or structural error")
     errors = {}
@@ -74,6 +79,28 @@ def _errors(row, ids):
         ):
             raise ValueError("bad gauge fraction")
         errors[name] = fraction
+    if access is not None:
+        report = checks["billet_milling"]
+        if report["status"] not in ("pass", "fail"):
+            raise ValueError("unverified access")
+        sealed = report["sealed_cavities"]
+        errors["sealed_cavities"] = int(sealed > 0)
+        for item in access["access"]:
+            # A sealed void stops route measurement. Never rank a change to
+            # unmeasured access as an improvement on a known incumbent.
+            if sealed:
+                raise ValueError("cannot compare access on sealed parts")
+            target = report["targets"][item["id"]]
+            if target["status"] not in ("pass", "fail"):
+                raise ValueError("indeterminate approach")
+            errors["access:" + item["id"]] = int(target["status"] == "fail")
+        if access["access"] and access["max_directions"] < 6:
+            # An unreachable target already counts as a defect. Reserve this
+            # additional penalty for a proven conflict between clear choices.
+            lower = report["directions"]["lower_bound"]
+            errors["direction_limit"] = int(
+                lower is not None and lower > access["max_directions"]
+            )
     if (row["status"] == "pass") != (not any(errors.values())):
         raise ValueError("inconsistent gauge verdict")
     return errors
@@ -116,7 +143,7 @@ def fit(previous, action, public, root, measure):
         return previous, {"selected": 0, "status": "unverified", "screen": ranking}
     patches = [changes(previous, space, s["indices"]) for s in ranking["top"]]
     chosen, feedback = search(
-        previous, {"patches": patches, "regions": regions}, public, root, measure
+        previous, {**action, "patches": patches}, public, root, measure
     )
     feedback["screen"] = ranking
     privacy.check_payload(feedback)
@@ -135,6 +162,13 @@ def search(previous, action, public, root, measure):
         raise ValueError("need an incumbent, patches and gauges")
     privacy.check_payload(action)
     grid = settings(public["parameters"])
+    inspection = {k: action[k] for k in ("billet_milling",) if k in action}
+    access = [
+        milling.contract(inspection["billet_milling"], values, public["bounds"])
+        if inspection
+        else None
+        for values in grid
+    ]
     targets = [
         ["region:" + g["id"] for g in gauges(regions, values, preview=True)]
         for values in grid
@@ -162,9 +196,11 @@ def search(previous, action, public, root, measure):
                     lower(program, values, require_all=True)
                 case = folder / f"setting-{i}"
                 case.mkdir()
-                row = measure(program, public["bounds"], values, regions, case)
+                row = measure(
+                    program, public["bounds"], values, regions, case, **inspection
+                )
                 rows.append(row)
-                errors.append(_errors(row, ids))
+                errors.append(_errors(row, ids, access[i]))
                 signatures.add(measurement_key(row["facts"]))
             del trial["case"]
             if index and len(signatures) != len(grid):

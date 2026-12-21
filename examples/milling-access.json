@@ -1,0 +1,14 @@
+{
+  "bounds": [0,0,0,30,20,6],
+  "program": [
+    {"id":"stock","op":"add","shape":["box",0,0,0,30,20,6]},
+    {"id":"seat","op":"cut","shape":["z",12,9,1,6,3]}
+  ],
+  "billet_milling": {
+    "max_directions": 1,
+    "access": [
+      {"id":"seat_floor","tip_mm":[12,9,1],"from":["zmin","zmax"],
+       "cutter_radius_mm":2,"stickout_mm":6,"holder_radius_mm":5,"holder_clearance_mm":0.25}
+    ]
+  }
+}

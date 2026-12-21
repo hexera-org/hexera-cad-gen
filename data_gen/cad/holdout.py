@@ -3,6 +3,7 @@
 import json
 import re
 import sys
+from copy import deepcopy
 from hashlib import sha256
 from pathlib import Path
 
@@ -14,6 +15,52 @@ from . import session
 from .language import gauges, lower
 
 SCHEMA = "data-gen/benchmark/1"
+
+
+def _interior(case, axis, count, seed):
+    """Midpoint, then one deterministic jittered value per equal-width stratum."""
+    values = case["task"]["public"]["parameters"][axis]
+    if type(count) is not int or not 1 <= count <= 6 or len(values) != 2:
+        raise ValueError("sample a two-endpoint continuous axis 1..6 times")
+    lo, hi = sorted(values)
+    samples = [(lo + hi) / 2]
+    for i in range(count - 1):
+        bits = key([SCHEMA, seed, case["id"], axis, i])
+        jitter = (int(bits[:12], 16) + 0.5) / 2**48
+        samples.append(lo + (hi - lo) * ((i + jitter) / (count - 1)))
+    if any(not lo < x < hi for x in samples):
+        raise ValueError("unrepresentable interior values")
+    return samples
+
+
+def materialize(suite, frozen=None):
+    """At runtime use the pinned coordinates, not a new set of draws."""
+    suite = deepcopy(suite)
+    for case in suite["cases"]:
+        if "sample_edits" not in case:
+            continue
+        rule = case.pop("sample_edits")
+        session.fields(rule, ["seed", "axes"])
+        seed, axes = rule["seed"], rule["axes"]
+        session.fields(axes, [], case["task"]["public"]["parameters"])
+        if (
+            type(seed) is not int
+            or not 0 <= seed < 2**64
+            or not axes
+            or case["split"] == "development"
+        ):
+            raise ValueError("expected private sample seed and continuous axes")
+        hidden = case.setdefault("hidden_values", {})
+        session.fields(hidden, [], case["task"]["public"]["parameters"])
+        for axis, count in axes.items():
+            if axis in hidden:
+                raise ValueError("cannot mix explicit and sampled values on one axis")
+            hidden[axis] = (
+                _interior(case, axis, count, seed)
+                if frozen is None
+                else frozen[case["id"]][axis]
+            )
+    return suite
 
 
 def evaluation(case):
@@ -112,13 +159,16 @@ def validate(suite):
         or not 2 <= len(suite["cases"]) <= 256
     ):
         raise ValueError("invalid benchmark or budget")
-    ids, briefs, groups = set(), set(), {}
     for case in suite["cases"]:
         session.fields(
             case,
             ["id", "split", "family", "lineage", "task"],
-            ["controls", "hidden_values"],
+            ["controls", "hidden_values", "sample_edits"],
         )
+        session.validate(case["task"])
+    suite = materialize(suite)
+    ids, briefs, groups = set(), set(), {}
+    for case in suite["cases"]:
         for name in ("id", "family", "lineage"):
             identifier(case[name])
         split = case["split"]
@@ -126,7 +176,6 @@ def validate(suite):
             raise ValueError("unknown split or repeated case")
         ids.add(case["id"])
         task = case["task"]
-        session.validate(task)
         grid, _ = session.validate(evaluation(case))
         if split != "development" and len(grid) > 1:
             resolved = [gauges(task["private"]["regions"], values) for values in grid]
@@ -158,6 +207,7 @@ def validate(suite):
             raise ValueError("programs forbidden outside calibration")
     if not {"calibration", "heldout"} <= set(groups.values()):
         raise ValueError("missing calibration or heldout split")
+    return suite
 
 
 def _private(path):
@@ -175,7 +225,7 @@ def _read(path, limit):
 
 
 def _plan(suite, script):
-    validate(suite)
+    resolved = validate(suite)
     budget = suite["budget"]
     count = sum(c["split"] == "heldout" for c in suite["cases"]) * budget["repeats"]
     calls = count * budget["turns"]
@@ -185,6 +235,14 @@ def _plan(suite, script):
     ]
     plan = {
         "suite": suite,
+        "sampled_values": {
+            original["id"]: {
+                axis: case["hidden_values"][axis]
+                for axis in original["sample_edits"]["axes"]
+            }
+            for original, case in zip(suite["cases"], resolved["cases"], strict=True)
+            if "sample_edits" in original
+        },
         "attempts": count,
         "max_calls": calls,
         "prompt_id": key(session.TOOLS),

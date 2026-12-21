@@ -282,6 +282,70 @@ else: print('{{"tool":"submit"}}')
         self.assertEqual(report["malformed_attempts"]["count"], 1)
         self.assertEqual(report["first_outcomes"], {"no_first_build": 1})
 
+    def test_midpoint_and_stratified_edits_are_frozen_and_blind(self):
+        self.suite["budget"]["repeats"] = 1
+        case = self.suite["cases"][1]
+        del case["hidden_values"]
+        case["sample_edits"] = {"seed": 7163751, "axes": {"radius": 4}}
+        case["task"]["private"]["billet_milling"] = {}
+        frozen = self.freeze()
+        plan = loads((self.root / "frozen.json").read_bytes())
+        samples = plan["sampled_values"]["unseen"]["radius"]
+        self.assertEqual(samples[0], 2.5)
+        self.assertEqual([int((x - 2) * 3) for x in samples[1:]], [0, 1, 2])
+        self.assertEqual(
+            holdout.validate(self.suite)["cases"][1]["hidden_values"]["radius"], samples
+        )
+        case["sample_edits"]["seed"] += 1
+        self.assertNotEqual(
+            holdout.validate(self.suite)["cases"][1]["hidden_values"]["radius"], samples
+        )
+        trap = {**HOLE, "shape": ["z", 15, 10, -1, 8, "=radius+(radius-2)*(radius-3)"]}
+        with patch.object(
+            author,
+            "adapter",
+            side_effect=[{"tool": "build", "program": [STOCK, trap]}, SUBMIT],
+        ) as send:
+            report = benchmark.run(self.root, frozen)
+        self.assertEqual(report["outcomes"], {"rejected": 1})
+        self.assertEqual(report["hidden_edit_grid"]["total"], 1)
+        self.assertEqual(report["milling_screen"]["total"], 1)
+        for call in send.call_args_list:
+            request = call.args[1]
+            self.assertEqual(request["parameters"], {"radius": [2, 3]})
+            self.assertNotIn("7163751", str(request))
+            self.assertNotIn(str(samples[1]), str(request))
+        self.assertEqual(
+            loads((self.root / "run/attempt-0/check-2/case.json").read_bytes())[
+                "values"
+            ],
+            {"radius": 2.5},
+        )
+
+    def test_no_silent_truncation_or_automatic_sampling_of_discrete_axes(self):
+        case = self.suite["cases"][1]
+        case["sample_edits"] = {"seed": 42, "axes": {"radius": 2}}
+        with self.assertRaises(ValueError):
+            holdout.validate(self.suite)
+        del case["hidden_values"]
+        for invalid in (
+            {"seed": True},
+            {"axes": {}},
+            {"axes": {"radius": 7}},
+            {"axes": {"radius": True}},
+            {"axes": {"wrong": 1}},
+        ):
+            case["sample_edits"] = {"seed": 1, "axes": {"radius": 2}, **invalid}
+            with self.subTest(rule=invalid), self.assertRaises(ValueError):
+                holdout.validate(self.suite)
+        case["task"]["public"]["parameters"].update(center=[15, 16], depth=[1, 2])
+        case["sample_edits"] = {
+            "seed": 42,
+            "axes": {"radius": 6, "center": 6, "depth": 1},
+        }
+        with self.assertRaisesRegex(ValueError, "too many assignments"):
+            holdout.validate(self.suite)
+
     def test_failures_and_bad_controls_are_not_silently_dropped(self):
         for item in self.suite["cases"][0]["controls"]:
             item["expected"] = "reject" if item["expected"] == "accept" else "accept"

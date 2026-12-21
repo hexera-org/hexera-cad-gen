@@ -17,7 +17,7 @@ from ..program import identifier, number
 from ..recheck import stable_step
 from ..run import attempt, write
 from ..strict import key, loads
-from . import bores, brep, edits, finishing, walls
+from . import bores, brep, edits, finishing, milling, walls
 from .history import session_history, setting
 from .language import VERSION, FeatureError, gauges, lower
 from .repair import fit, patch, search
@@ -50,8 +50,10 @@ TOOLS = (
     '({"id":"clearance","expect":"void" or "material","shape":[...]} with optional repeat and local idx, up to 16 expanded regions). '
     'Request STEP cross-sections with sections e.g. {"z":3,"y":10} (one interior coordinate in mm per axis). '
     "Cylinder faces report axis, diameter and inward (hole vs outer wall). Optional minimum_web_mm can tighten the default 0.5 mm wall screen. "
+    'For machining from solid stock, request billet_milling:{} to detect sealed cavities or billet_milling:{"access":[{"id":"seat","tip_mm":[10,10,2],"from":["zmax","zmin"],"cutter_radius_mm":1,"stickout_mm":6,"holder_radius_mm":5,"holder_clearance_mm":0.1}]} to also test straight tool clearance from alternative envelope sides to a flat tip. This does not certify machinability. '
     'For straight full-span holes, use through_bores:[{"id":"port","shape":["z",10,15,0,6,2],"center_tolerance_mm":0.02,"diameter_tolerance_mm":0.01}]. Include all openings on the two end planes. '
     'For a measured defect, use {"tool":"repair","patches":[[step],[step,step]],"regions":[...]} with 1..3 alternative named edits, each relative to previous. '
+    "Optional max_directions (1..6) beside access limits the joint entry sides. Include your own billet_milling screen in repair or fit to prevent losing accessible targets. "
     "Use dimensional gauges covering both required material and void. The incumbent and edits compete across up to 3 public settings; no tested gauge may worsen. selected=0 keeps previous, 1 is the first patch. "
     'For dimension search use {"tool":"fit","variables":[{"id":"row","slot":2,"choices":[4,5,6]}],"regions":[...]}. '
     "Each variable replaces one shape array slot (1 is first coordinate) with a number, parameter reference or formula from 2..8 choices. Up to 4 variables and 512 combinations. Only shortlisted candidates undergo repair checks. "
@@ -81,11 +83,16 @@ _QUERIES = [
     "sections",
     "through_bores",
     "minimum_web_mm",
+    "billet_milling",
 ]
 
 
 def _inspection(options, values, bounds, *, preview=False):
     extra = {}
+    if "billet_milling" in options:
+        extra["billet_milling"] = milling.contract(
+            options["billet_milling"], values, bounds
+        )
     if "minimum_web_mm" in options:
         minimum = number(options["minimum_web_mm"])
         if minimum < walls.MIN_WEB_MM:
@@ -128,7 +135,7 @@ def measure(
         raise ValueError("invalid envelope")
     solutions = []
     steps, sources = lower(program, values, solutions=solutions)
-    fields(inspection, [], ["through_bores", "minimum_web_mm"])
+    fields(inspection, [], ["through_bores", "minimum_web_mm", "billet_milling"])
     case = {
         **_inspection(inspection, values, bounds, preview=True),
         "id": "preview",
@@ -243,10 +250,10 @@ def measure(
 def act(action, previous, public, root):
     tool = action["tool"]
     if tool == "fit":
-        fields(action, ["tool", "variables", "regions"])
+        fields(action, ["tool", "variables", "regions"], ["billet_milling"])
         return fit(previous, action, public, root, measure)
     if tool == "repair":
-        fields(action, ["tool", "patches", "regions"])
+        fields(action, ["tool", "patches", "regions"], ["billet_milling"])
         return search(previous, action, public, root, measure)
     extra = {"build": ["program"], "edit": ["steps"], "inspect": []}[tool]
     fields(action, ["tool", *extra], _QUERIES)
@@ -325,6 +332,7 @@ def validate(task):
             "required_arcs",
             "minimum_web_mm",
             "edit_scopes",
+            "billet_milling",
         ],
     )
     spec = {"bounds": public["bounds"], **task["private"]}
@@ -344,6 +352,7 @@ def _case_spec(spec, values):
         not in (
             "through_bores",
             "minimum_web_mm",
+            "billet_milling",
             "edit_scopes",
             "required_finishes",
             "required_arcs",
@@ -381,6 +390,11 @@ def _confirmed(case, row, root):
     if "required_arcs" in case:
         expected.add("required_arcs")
         brep.validate_arcs(case["required_arcs"], checks["required_arcs"])
+    if "billet_milling" in case:
+        expected.add("billet_milling")
+        milling.validate_pass(
+            case["billet_milling"], facts, spec["bounds"], checks["billet_milling"]
+        )
     if "required_finishes" in case:
         expected.add("required_finishes")
         if checks["required_finishes"]["matched_faces"] != len(
@@ -492,6 +506,8 @@ def evaluate(
         if signature in seen:
             return {"status": "indistinguishable_edits", "checked": i + 1}
         seen.add(signature)
+    if progress is not None and "billet_milling" in spec:
+        progress["milling"] = True
     extra = {}
     if origin_id is not None or challenge_edits:
         from .invention import challenge
@@ -829,6 +845,10 @@ def dispatch(args, caller):
                     del panel["mask"]
             return result
     focus = None
+    if args.billet_milling and not from_goal:
+        raise ValueError(
+            "external tasks specify billet_milling in private requirements"
+        )
     if args.explore_from is not None:
         if not from_goal:
             raise ValueError("exploration is only allowed for new goals")
@@ -848,6 +868,7 @@ def dispatch(args, caller):
             from_goal=from_goal,
             candidates=args.candidates,
             focus=focus,
+            billet_milling=args.billet_milling,
         )
     argv = args.adapter_argv
     if not argv or any(
@@ -874,6 +895,7 @@ def dispatch(args, caller):
             args.turns,
             candidates=args.candidates,
             focus=focus,
+            billet_milling=args.billet_milling,
         )
     return starts(
         data,

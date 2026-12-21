@@ -6,7 +6,7 @@ from pathlib import Path
 
 import gmsh
 
-from .cad import bores, brep, finishing, walls
+from .cad import bores, brep, finishing, milling, walls
 from .cad.slices import sections
 from .crosscheck import compare, gauge_conflicts
 from .inspect import geometry_checks, import_step, inspect_step, shape_facts, verdict
@@ -121,6 +121,13 @@ def measure(case, directory):
             wall = {"status": "unverified"}
         planar = wall["status"] == "fail" and wall["cylindrical_faces"] == 0
         checks["thin_planar_web" if planar else "wall_screen"] = wall
+    if "billet_milling" in case and result["structure"] == "pass":
+        try:
+            checks["billet_milling"] = milling.inspect(
+                case["billet_milling"], result["facts"], case["spec"]["bounds"], tools
+            )
+        except Exception:  # noqa: BLE001 - no clearance credit on a kernel failure
+            checks["billet_milling"] = {"status": "unverified"}
     status = verdict(checks)
     if comparison["status"] == "disagreement" or (
         (status == "pass" or case.get("preview"))
@@ -142,6 +149,7 @@ def measure(case, directory):
                     "values",
                     "spec",
                     "minimum_web_mm",
+                    "billet_milling",
                     "through_bores",
                     "required_finishes",
                     "required_arcs",

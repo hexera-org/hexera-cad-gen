@@ -40,6 +40,24 @@ CHECKS = (
 )
 
 
+MILLING_BRIEF = (
+    " Require milling from one solid billet without enclosed voids. Include a "
+    "functional tool-access requirement with an explicit tip location, allowed "
+    "approach sides, cutter radius, stickout, holder radius and positive "
+    "holder clearance in mm. State these in prose without prescribing a design."
+)
+MILLING_CHECKS = (
+    ' Also return billet_milling:{"access":[{"id":"reach","tip_mm":[12,8,1],'
+    '"from":["zmax"],"cutter_radius_mm":2,"stickout_mm":6,"holder_radius_mm":5,'
+    '"holder_clearance_mm":0.1}]}. Replace every example value with requirements '
+    "from the brief. Tip coordinates may use formulas. Use fixed tooling, "
+    "holder radius at least cutter radius, clearance at least 0.001 and less than "
+    "stickout, approach sides xmin, xmax, ymin, ymax, zmin or zmax. Each target "
+    "needs one clear straight approach to a flat tip. At most 24 approaches total. "
+    "If the brief limits approach directions, include max_directions (1..6) next to access."
+)
+
+
 def validate_goal(goal, turns):
     # Never reinterpret a task or program JSON document as shareable text.
     if (
@@ -63,15 +81,29 @@ def _planning_call(propose, stage, request):
     return deepcopy(reply)
 
 
-def generate(goal, root, propose, identity, turns, *, candidates=1, focus=None):
+def generate(
+    goal,
+    root,
+    propose,
+    identity,
+    turns,
+    *,
+    candidates=1,
+    focus=None,
+    billet_milling=False,
+):
     """The two one-shot planners share no conversation or proposed geometry."""
     validate_goal(goal, turns)
     from .competition import budgets
 
     budgets(turns - 2, candidates)
-    if not identity.strip() or root.exists():
+    if not identity.strip() or root.exists() or type(billet_milling) is not bool:
         raise ValueError("invalid run")
     instructions = BRIEF
+    checks = CHECKS
+    if billet_milling:
+        instructions += MILLING_BRIEF
+        checks = CHECKS.replace("only regions", "regions") + MILLING_CHECKS
     if focus is not None:
         from .corpus import direction
 
@@ -82,6 +114,11 @@ def generate(goal, root, propose, identity, turns, *, candidates=1, focus=None):
             propose, stage, {"instructions": instructions, "brief": goal}
         )
         session.validate_public(public)
+        if billet_milling:
+            public["brief"] = (
+                "Mill from a single solid billet with no sealed cavities. "
+                + public["brief"]
+            )
         axes = public["parameters"]
         if not 1 <= len(axes) <= 3 or any(len(axis) != 2 for axis in axes.values()):
             raise ValueError("expected two settings per driving parameter")
@@ -92,13 +129,17 @@ def generate(goal, root, propose, identity, turns, *, candidates=1, focus=None):
             propose,
             stage,
             {
-                "instructions": CHECKS,
+                "instructions": checks,
                 "brief": public["brief"],
                 "parameters": axes,
                 "spec": {"bounds": public["bounds"]},
             },
         )
-        session.fields(private, ["regions"])
+        session.fields(
+            private, ["regions", "billet_milling"] if billet_milling else ["regions"]
+        )
+        if billet_milling:
+            session.fields(private["billet_milling"], ["access"], ["max_directions"])
         task = {"schema": "data-gen/task/1", "public": public, "private": private}
         if len(json.dumps(task, allow_nan=False)) > 65536:
             raise ValueError("oversized task")
@@ -136,6 +177,8 @@ def generate(goal, root, propose, identity, turns, *, candidates=1, focus=None):
     }
     if focus is not None:
         origin["exploration_cell"] = list(focus)
+    if billet_milling:
+        origin["billet_milling"] = True
     return session.starts(
         task,
         root,

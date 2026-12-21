@@ -176,6 +176,7 @@ def pilot(
     from_goal=False,
     candidates=1,
     focus=None,
+    billet_milling=False,
 ):
     from .cad.competition import budgets
     from .cad.invention import generate, validate_goal
@@ -184,6 +185,8 @@ def pilot(
     if (
         consent is not True
         or type(from_goal) is not bool
+        or type(billet_milling) is not bool
+        or (billet_milling and not from_goal)
         or type(send_sections) is not bool
         or not 2 <= turns <= 8
         or not 1 <= cents <= 100
@@ -209,6 +212,7 @@ def pilot(
         "from_goal": from_goal,
         "candidates": candidates,
         "exploration_cell": focus,
+        "billet_milling": billet_milling,
     }
     with ledger.session(root, plan) as book:
 
@@ -227,6 +231,7 @@ def pilot(
                 turns,
                 candidates=candidates,
                 focus=focus,
+                billet_milling=billet_milling,
             )
         else:
             result = starts(

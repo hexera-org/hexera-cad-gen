@@ -55,7 +55,23 @@ class LiveTests(unittest.TestCase):
         )
         self.assertNotIn("exploration_cell", json.dumps(bodies))
 
-    def _exercise(self, images, *, from_goal=False, candidates=1, focus=None):
+    def test_billet_goal_freezes_private_tool_without_additional_calls(self):
+        self._exercise(False, from_goal=True, billet_milling=True)
+        bodies = [
+            loads(call.args[2])
+            for call in self.http.return_value.request.call_args_list
+        ]
+        self.assertEqual(len(bodies), 4)
+        self.assertIn("solid billet", bodies[0]["instructions"])
+        self.assertIn("billet_milling", bodies[1]["instructions"])
+        self.assertNotIn("private_access", json.dumps(bodies))
+        self.assertIn("solid billet", loads(bodies[2]["input"])["brief"])
+        row = loads((self.root / "design/check-1/report.json").read_bytes())
+        self.assertIn("private_access", row["checks"]["billet_milling"]["targets"])
+
+    def _exercise(
+        self, images, *, from_goal=False, candidates=1, focus=None, billet_milling=False
+    ):
         conn = self.http.return_value
         reply = conn.getresponse.return_value
         reply.status = 200
@@ -84,6 +100,15 @@ class LiveTests(unittest.TestCase):
                     self.assertEqual(set(data), {"brief", "parameters", "spec"})
                     self.assertEqual(data["spec"], {"bounds": TASK["public"]["bounds"]})
                     action = TASK["private"]
+                    if billet_milling:
+                        from .test_milling import TOOL
+
+                        action = {
+                            **action,
+                            "billet_milling": {
+                                "access": [{**TOOL, "id": "private_access"}]
+                            },
+                        }
             elif turn % 2 == 1:
                 self.assertFalse(loads(body["input"])["previous"])
                 action = {
@@ -144,6 +169,7 @@ class LiveTests(unittest.TestCase):
             from_goal=from_goal,
             candidates=candidates,
             focus=focus,
+            billet_milling=billet_milling,
         )
         self.assertEqual(result["status"], "passed_checks")
         self.assertEqual(

@@ -99,6 +99,12 @@ def observations(values):
         "build",
         "validate",
         "worker",
+        "xmin",
+        "xmax",
+        "ymin",
+        "ymax",
+        "zmin",
+        "zmax",
     ):
         return None
     return values

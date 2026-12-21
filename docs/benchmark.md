@@ -54,6 +54,21 @@ Supply a strict JSON object (≤4 MB), no additional fields:
   For editable cases supply distinct region checks at every assignment and
   `private.edit_scopes` where unrelated interfaces must be protected.
 
+For **continuous** axes bounded by exactly two public endpoints, a held-out
+or calibration case can instead request e.g.
+`"sample_edits":{"seed":7163751,"axes":{"travel":4,"offset":1}}`.
+Each count (1–6) includes the midpoint. For the remaining values divide
+the interval into equal-width strata and sample once inside each. A fixed
+digest of the schema, private unsigned 64-bit seed, case ID, axis and stratum
+determines the offset, independent of declaration order. Use a fresh private
+seed per evaluation. Freeze records the exact coordinates in `sampled_values`;
+claim recomputes and checks them before dispatch. The designer sees only the
+original public axes. Sampled and explicit hidden edits can coexist on
+different axes. Duplicate values, invalid assignments or grids above the
+existing limits reject the plan, not individual rows. Use explicit values
+for categorical, integer or count axes. Testing interior points does **not**
+prove correct behavior over the full interval.
+
 The three splits have different roles:
 
 1. `development` registers already exposed tasks for overlap checks only.
@@ -131,6 +146,11 @@ finished and calibration agreed, not that designs passed. `halted` and
   successive geometric checks on submissions, not release certificates. The
   latter three use all scheduled slots with varying settings, hidden edits, or
   protected windows respectively. A pass at one stage can still fail later.
+* `milling_screen` uses all scheduled slots with a private
+  [billet milling contract](milling.md). It counts submissions that passed
+  the individual geometric checks and distinctness test over the entire
+  grid, before substitution, edit locality and replay. It is not an isolated
+  estimate of machinability or a qualification rate.
 * `false_accept` and `false_reject` count explicit opposite verdicts over all
   negative and positive controls respectively. Inconclusive controls are shown
   separately and invalidate calibration rather than counting as correct.

@@ -169,6 +169,7 @@ def _metrics(rows):
         "nominal": _rate(sum(r["checks"].get("nominal", False) for r in rows), total),
         "edit_grid": check("grid", "editable"),
         "hidden_edit_grid": check("grid", "hidden"),
+        "milling_screen": check("milling", "milling_requested"),
         "interface_preservation": check("interfaces", "protected"),
         "architectures": len({r["architecture"] for r in verified}),
         "topologies": len({r["topology"] for r in verified}),
@@ -248,6 +249,7 @@ def _schedule(suite):
                     "checks": {},
                     "editable": len(session.validate(task)[0]) > 1,
                     "hidden": bool(case.get("hidden_values")),
+                    "milling_requested": "billet_milling" in task["private"],
                     "protected": "edit_scopes" in task["private"],
                 }
             )
@@ -256,7 +258,7 @@ def _schedule(suite):
 
 def run(root, freeze_id, cents=0, consent=False):
     plan, script = holdout.claim(root, freeze_id, cents, consent)
-    suite = plan["suite"]
+    suite = holdout.materialize(plan["suite"], plan["sampled_values"])
     cases = {c["id"]: c for c in suite["cases"]}
     rows, controls = _schedule(suite)
     work = root / "run"

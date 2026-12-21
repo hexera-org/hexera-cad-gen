@@ -13,6 +13,7 @@ def attempt(case, root, timeout, *, preview=False):
     payload = {k: case[k] for k in ("steps", "values", "spec")}
     for field in (
         "minimum_web_mm",
+        "billet_milling",
         "through_bores",
         "required_finishes",
         "required_arcs",

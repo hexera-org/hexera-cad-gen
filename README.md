@@ -34,10 +34,24 @@ and [quality limitations](docs/quality.md). The CLI has no component library,
 family selector, or reference program fallback. The probe examples below
 are tool demonstrations; they are never injected into a session.
 
+## Screen tool access before release
+
+For designs milled from a single solid billet, opt into the
+[milling screen](docs/milling.md). It detects enclosed cavities and tests
+specified straight cutter and holder approaches against the exported solid.
+This is not a machining plan. Try the offline probe:
+
+```sh
+./data-gen cad-probe examples/milling-access.json
+```
+
+Use `--from-goal --billet-milling` to request this process in a generated
+brief, or supply `private.billet_milling` on an external task.
+
 ## Evaluate generalization
 
 Use [cad-benchmark](docs/benchmark.md) to freeze external requirements,
-hidden parameter edits, independent calibration controls and call limits.
+hidden parameter edits (explicit or sampled), independent calibration controls and call limits.
 Each held-out attempt starts empty. Private scoring starts only after the
 entire authoring phase closes. The report counts failed and unstarted slots,
 separates first drafts from submissions, and screens verified designs for

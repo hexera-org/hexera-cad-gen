@@ -66,6 +66,11 @@ def main(argv=None):
     )
     for command in (session, live):
         command.add_argument(
+            "--billet-milling",
+            action="store_true",
+            help="with --from-goal, require single-billet intent and hidden tool-access witnesses",
+        )
+        command.add_argument(
             "--explore-from",
             type=Path,
             help="use a sparse geometry category from a private corpus for goal planning only",
