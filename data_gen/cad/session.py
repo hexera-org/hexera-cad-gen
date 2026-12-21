@@ -34,7 +34,7 @@ TOOLS = (
     '{"tool":"edit","steps":[...]} with complete steps. To measure again use {"tool":"inspect"}. '
     'Use {"tool":"restore","turn":N} to return to an earlier build or edit and remeasure. '
     "Any of these may include faces ({} or filters kind e.g. Cylinder or Plane, near:[x,y,z] with within in mm for centroid distance, offset for pages of 12), values (complete parameter assignment) and regions "
-    '(up to 16 of {"id":"clearance","expect":"void" or "material","shape":[...]}). '
+    '({"id":"clearance","expect":"void" or "material","shape":[...]} with optional repeat and local idx, up to 16 expanded regions). '
     "Bounds are required exact [xmin,ymin,zmin,xmax,ymax,zmax]. Aim for one solid. "
     "Check functional requirements yourself. A preview is not acceptance. "
     'Return {"tool":"submit"} to freeze the last design for independent evaluation.'
@@ -59,10 +59,8 @@ def measure(program, bounds, values, regions, root, faces=_NO_FACES):
     for name, value in values.items():
         identifier(name)
         number(value)
-    if not isinstance(regions, list) or len(regions) > 16:
-        raise ValueError("invalid gauges")
+    regions = gauges(regions, values, preview=True)
     if regions:
-        regions = gauges(regions, values)
         requirements({"bounds": bounds, "regions": regions}, values)
     elif (
         not isinstance(bounds, list)

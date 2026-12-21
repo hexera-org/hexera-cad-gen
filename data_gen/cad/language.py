@@ -66,30 +66,57 @@ def scalar(value, env, used):
     return walk(tree.body)
 
 
-def gauges(regions, values):
+def _count(item, values, used):
+    count = item.get("repeat", 1)
+    if isinstance(count, str):
+        if not count.startswith("$"):
+            raise ValueError("expected a parameter reference")
+        count = scalar(count, values, used)
+    return count
+
+
+def gauges(regions, values, *, preview=False):
     """Resolve gauges only from their author's inputs, never from compiled CAD."""
 
-    def resolve(shape):
+    def resolve(shape, env):
         if not isinstance(shape, list) or not 2 <= len(shape) <= MAX_ITEMS:
             raise ValueError("invalid gauge shape")
         try:
-            return [shape[0], *(scalar(v, values, set()) for v in shape[1:])]
+            return [shape[0], *(scalar(v, env, set()) for v in shape[1:])]
         except (SyntaxError, ArithmeticError):
             raise ValueError("invalid gauge expression") from None
 
-    if not isinstance(regions, list) or len(regions) > 64:
+    limit = 16 if preview else 64
+    if not isinstance(regions, list) or len(regions) > limit:
         raise ValueError("invalid gauge list")
     resolved = []
+    names = set()
     for region in regions:
-        if not isinstance(region, dict) or "shape" not in region:
+        if not isinstance(region, dict) or not {"id", "shape"} <= region.keys():
             raise ValueError("invalid gauge")
-        item = {**region, "shape": resolve(region["shape"])}
-        if "except" in region:
-            exclusions = region["except"]
-            if not isinstance(exclusions, list) or len(exclusions) > 16:
-                raise ValueError("invalid exclusions")
-            item["except"] = [resolve(s) for s in exclusions]
-        resolved.append(item)
+        name = identifier(region["id"])
+        repeat = "repeat" in region
+        count = _count(region, values, set())
+        if (
+            name in names
+            or type(count) is not int
+            or not 1 <= count <= limit - len(resolved)
+            or (repeat and "idx" in values)
+        ):
+            raise ValueError("duplicate gauge or invalid repetition")
+        names.add(name)
+        exclusions = region.get("except", [])
+        if not isinstance(exclusions, list) or len(exclusions) > 16:
+            raise ValueError("invalid exclusions")
+        for instance in range(count):
+            env = {**values, "idx": instance} if repeat else values
+            item = {**region, "shape": resolve(region["shape"], env)}
+            if repeat:
+                del item["repeat"]
+                item["id"] = f"{name}_{instance}"
+            if "except" in region:
+                item["except"] = [resolve(s, env) for s in exclusions]
+            resolved.append(item)
     return resolved
 
 
@@ -115,12 +142,8 @@ def lower(program, values, *, require_all=False):
             raise FeatureError(index, "duplicate_id_or_invalid_operation")
         names.add(name)
         repeat = "repeat" in step
-        count = step.get("repeat", 1)
         try:
-            if isinstance(count, str):
-                if not count.startswith("$"):
-                    raise ValueError("expected a parameter reference")
-                count = scalar(count, values, used)
+            count = _count(step, values, used)
         except ValueError:
             raise FeatureError(index, "invalid_repeat_expression") from None
         if (

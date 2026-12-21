@@ -23,6 +23,8 @@ HOLES = {
     ],
 }
 BOUNDS = [-40, -40, 0, 40, 40, 8]
+# Check clockwise from +X, using the task dimensions, not the program's cuts.
+PIN_XY = ["=0.5*pitch*sin(90+idx/count*360)", "=0.5*pitch*cos(90+idx/count*360)"]
 TASK = {
     "schema": "data-gen/task/1",
     "public": {
@@ -35,13 +37,15 @@ TASK = {
             {"id": "hub", "expect": "material", "shape": ["z", 0, 0, 0, 8, 12]},
             {
                 "id": "private_pin",
+                "repeat": "$count",
                 "expect": "void",
-                "shape": ["z", "=0.5*pitch", 0, 0, 8, "=0.5*diameter"],
+                "shape": ["z", *PIN_XY, 0, 8, "=0.5*diameter"],
             },
             {
                 "id": "private_land",
+                "repeat": "$count",
                 "expect": "material",
-                "shape": ["ring_z", "=0.5*pitch", 0, 0, 8, "=0.5*diameter", 4],
+                "shape": ["ring_z", *PIN_XY, 0, 8, "=0.5*diameter", 4],
             },
         ]
     },
@@ -113,7 +117,7 @@ class LanguageTests(unittest.TestCase):
             self.assertEqual(result["status"], "rejected")
             self.assertEqual(result["checked"], 5)
             report = loads((root / "check-4" / "report.json").read_bytes())
-            self.assertEqual(report["checks"]["region:private_pin"]["status"], "fail")
+            self.assertEqual(report["checks"]["region:private_pin_0"]["status"], "fail")
             self.assertAlmostEqual(
                 report["facts"]["volume_mm3"], 8 * math.pi * (1600 - 16), places=5
             )
@@ -121,6 +125,44 @@ class LanguageTests(unittest.TestCase):
                 "private_pin", (root / "turn-2" / "request.json").read_text()
             )
             self.assertFalse((root / "model.step").exists())
+
+    def test_off_axis_error_escapes_first_pin_but_not_full_pattern(self):
+        skew = {**HOLES, "shape": list(HOLES["shape"])}
+        skew["shape"][2] += "*0.95"
+        actions = iter([{"tool": "build", "program": [DISK, skew]}, {"tool": "submit"}])
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp) / "trial"
+            result = run(TASK, root, lambda _: next(actions), "test")
+            self.assertEqual((result["status"], result["checked"]), ("rejected", 1))
+            checks = loads((root / "check-0" / "report.json").read_bytes())["checks"]
+            self.assertEqual(checks["region:private_pin_0"]["status"], "pass")
+            self.assertEqual(checks["region:private_pin_1"]["status"], "fail")
+            self.assertEqual(checks["region:private_land_1"]["status"], "fail")
+            self.assertNotIn(
+                "private_pin", (root / "turn-2" / "request.json").read_text()
+            )
+
+    def test_gauge_pattern_limits_and_local_indices(self):
+        pin = {
+            "id": "pin",
+            "expect": "void",
+            "shape": ["z", "=idx*5", 0, 0, 8, 2],
+            "repeat": "$n",
+            "except": [["z", "=idx*5", 0, 0, 8, 1]],
+        }
+        probes = gauges([pin], {"n": 16}, preview=True)
+        self.assertEqual(probes[-1]["id"], "pin_15")
+        self.assertEqual(probes[-1]["except"][0][1], 75)
+        self.assertNotIn("repeat", probes[0])
+        for preview, limit in [(True, 16), (False, 64)]:
+            for n in (0, True, 1.0, limit + 1):
+                with self.assertRaises(ValueError):
+                    gauges([pin], {"n": n}, preview=preview)
+            with self.assertRaises(ValueError):
+                gauges([pin, {**pin, "id": "other"}], {"n": limit}, preview=preview)
+        for params in ({"n": 1, "idx": 0}, {}):
+            with self.assertRaises(ValueError):
+                gauges([pin], params)
 
     def test_rollback_and_diagnostics(self):
         with TemporaryDirectory() as tmp:

@@ -62,8 +62,7 @@ Inside a formula use plain names, parentheses, unary minus, `+ - * /`, and
 `sin` or `cos` of degrees. Use compact division like `=diameter/2` to avoid
 path-like strings. Each formula is capped at 128 characters and 48 syntax nodes;
 intermediates must stay within ±10000. No executable Python, attribute lookup,
-imports, indexing or arbitrary function calls. Both public and private gauge
-shapes can use dimensional formulas, but not pattern indices.
+imports, indexing or arbitrary function calls.
 
 `repeat` expands one feature in order. Use a positive JSON integer or a
 reference like `$count` to an integer parameter, not a formula. Within a
@@ -78,6 +77,20 @@ Use the original ID for edits. An executable `cad-probe` input:
   {"id":"ports","op":"cut","repeat":"$count","shape":["z","=pitch/2*cos(360/count*idx)","=pitch/2*sin(360/count*idx)",-1,10,"=diameter/2"]}
 ],"faces":{"kind":"Cylinder","near":[25,0,4],"within":0.01}}
 ```
+
+Preview and private regions also accept `repeat`. Each region has its own
+`idx`, shared by its shape and any `except` shapes. Limits after expansion:
+16 preview gauges, 64 private gauges. For example, use this region to check
+every through hole in the example, going clockwise from positive X:
+
+```json
+{"id":"pin","expect":"void","repeat":"$count","shape":["z","=0.5*pitch*sin(90+idx/count*360)","=0.5*pitch*cos(90+idx/count*360)",0,8,"=0.5*diameter"]}
+```
+
+Checks report `region:pin_0`, `region:pin_1`, etc. Private patterns use the
+task values, not candidate feature locations. Checking one position can miss
+distortion elsewhere. Void gauges alone cannot rule out oversized or extra
+holes; specify required material and topology where appropriate.
 
 All measurement actions accept `faces:{}` or filters as above. Centroid distance
 is not point-to-face distance. Results from the reimported STEP include area,
