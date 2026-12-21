@@ -206,7 +206,8 @@ def graph(facts, steps):
     edge_index = {tag: i for i, (_, tag) in enumerate(edges)}
     points = [m.getValue(*vertex, []).tolist() for vertex in vertices]
     curves = []
-    curved = any(step["shape"][0] in CURVED for step in steps)
+    routed = any(step["shape"][0] == "sweep" for step in steps)
+    curved = routed or any(step["shape"][0] in CURVED for step in steps)
     for edge in edges:
         ends = m.getBoundary([edge], combined=False, oriented=False)
         curves.append(
@@ -241,6 +242,10 @@ def graph(facts, steps):
             item.update(sample_mm=point.tolist(), normal=normal.tolist())
         if kind == "Cylinder":
             item["cylinder"] = cylinder(face)
+        if routed and kind == "Torus":
+            from .routes import torus
+
+            item["torus"] = torus(face)
         surfaces.append(item)
     if (
         len(faces) != facts["faces"]

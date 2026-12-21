@@ -17,7 +17,7 @@ from ..program import identifier, number
 from ..recheck import stable_step
 from ..run import attempt, write
 from ..strict import key, loads
-from . import bores, brep, edits, finishing, milling, walls
+from . import bores, brep, edits, finishing, milling, routes, walls
 from .history import session_history, setting
 from .language import VERSION, FeatureError, gauges, lower
 from .repair import fit, patch, search
@@ -41,6 +41,7 @@ TOOLS = (
     'Optional feature constraints on all sketches solve literal seed vertices (zero-based across loops). Example triangle: [["at",0,0,0],["horizontal",0,1],["du",0,1,8],["vertical",0,2],["dv",0,2,4]]. '
     'On arcprofile or arcprofile3d use ["radius",a,b,r] on a directed arc and ["smooth",a,b,c] for forward tangency at b on consecutive edges. Bulges are fixed literals when constrained. Other segment rules use chords. '
     'Inspect circular STEP edges with arcs:{} or arcs:{"near":[0,0,0],"within":5,"offset":0} filtering by circle center. '
+    'For sweep elbows inspect faces:{"kind":"Torus"}. Test complete bends with required_bends:[{"id":"turn","shape":["bend",cx,cy,cz,nx,ny,nz,ux,uy,uz,major,minor,degrees,inward]}]. N is unit bend plane normal, U the perpendicular unit radial at mid-turn, inward is 1 for a bore and 0 outside. '
     "Use exactly two independent scalar equations per vertex. at, midpoint(point,end1,end2), mirror_u or mirror_v(pair,axis position) count twice. Other rules: u/v(vertex,value), du/dv/length(pair,value), horizontal/vertical(pair), equal/parallel/perpendicular(two pairs). Targets allow formulas. "
     "tangent(a,b,cu,cv,signed_radius) places a line segment tangent to a datum circle, positive when center lies left of a to b. At most 192 constrained vertices after expansion. "
     + "Build replaces the whole design. To change named steps or append new ones, use "
@@ -84,11 +85,14 @@ _QUERIES = [
     "through_bores",
     "minimum_web_mm",
     "billet_milling",
+    "required_bends",
 ]
 
 
 def _inspection(options, values, bounds, *, preview=False):
     extra = {}
+    if "required_bends" in options:
+        extra["required_bends"] = routes.contract(options["required_bends"], values)
     if "billet_milling" in options:
         extra["billet_milling"] = milling.contract(
             options["billet_milling"], values, bounds
@@ -135,7 +139,11 @@ def measure(
         raise ValueError("invalid envelope")
     solutions = []
     steps, sources = lower(program, values, solutions=solutions)
-    fields(inspection, [], ["through_bores", "minimum_web_mm", "billet_milling"])
+    fields(
+        inspection,
+        [],
+        ["through_bores", "minimum_web_mm", "billet_milling", "required_bends"],
+    )
     case = {
         **_inspection(inspection, values, bounds, preview=True),
         "id": "preview",
@@ -217,6 +225,16 @@ def measure(
         {
             "status": row["status"],
             "source_indices": sources,
+            **(
+                {
+                    "sweep_error": {
+                        **row["sweep_error"],
+                        "source_index": sources[row["sweep_error"]["operation_index"]],
+                    }
+                }
+                if "sweep_error" in row
+                else {}
+            ),
             **({"sketch_solutions": solutions} if solutions else {}),
             **({"face_page": row["face_page"]} if "face_page" in row else {}),
             **({"edge_page": row["edge_page"]} if "edge_page" in row else {}),
@@ -240,6 +258,18 @@ def measure(
             ],
         }
     )
+    sweeps = [
+        {"operation_index": i, "source_index": sources[i], **step["sweep"]}
+        for i, step in enumerate(row.get("trace", []))
+        if "sweep" in step
+    ]
+    if sweeps:
+        result["sweeps"] = sweeps
+    for name in ("sweep_geometry", "required_bends"):
+        check = (result.get("checks") or {}).get(name)
+        if check and "faces" in check:
+            # Keep per-face evidence on disk; use paged face queries for details.
+            check["matched_faces"] = len(check.pop("faces"))
     finish = (result.get("checks") or {}).get("edge_finish", {})
     for stage in finish.get("stages", []):
         # No raw identifiers or digests in the feedback; use the source index.
@@ -338,6 +368,7 @@ def validate(task):
             "through_bores",
             "required_finishes",
             "required_arcs",
+            "required_bends",
             "minimum_web_mm",
             "edit_scopes",
             "billet_milling",
@@ -364,6 +395,7 @@ def _case_spec(spec, values):
             "edit_scopes",
             "required_finishes",
             "required_arcs",
+            "required_bends",
         )
     }
     basic["regions"] = gauges(spec["regions"], values)
@@ -395,6 +427,19 @@ def _confirmed(case, row, root):
         *("bore_count:" + b["shape"][0] for b in case.get("through_bores", [])),
         *(k for k in ("rectangular_pocket", "coaxial_taper") if k in spec),
     }
+    if routes.standalone(case["steps"]):
+        expected.add("sweep_geometry")
+        if (
+            checks["wall_screen"]["analytic_faces"] != facts["faces"]
+            or checks["wall_screen"]["other_faces"] != 0
+        ):
+            raise ValueError("incomplete sweep wall screen")
+        routes.validate_sweep(
+            case["steps"][0]["shape"], facts, checks["sweep_geometry"]
+        )
+    if "required_bends" in case:
+        expected.add("required_bends")
+        routes.validate(case["required_bends"], checks["required_bends"])
     if "required_arcs" in case:
         expected.add("required_arcs")
         brep.validate_arcs(case["required_arcs"], checks["required_arcs"])
@@ -428,6 +473,7 @@ def _confirmed(case, row, root):
     ):
         raise ValueError("inconsistent release checks")
     for step, record in zip(case["steps"], row["trace"], strict=True):
+        routes.verify_trace(step, record)
         if record["effective"] is not True or any(
             record[k] != v for k, v in step.items()
         ):

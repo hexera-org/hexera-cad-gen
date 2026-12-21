@@ -5,7 +5,7 @@ import re
 
 import gmsh
 
-from . import sketch
+from . import sketch, sweep
 
 
 def identifier(name):
@@ -27,6 +27,8 @@ def resolve(shape, parameters):
     kind = shape[0]
     arity = {"box": 6, "x": 5, "y": 5, "z": 5, "ring_x": 6, "ring_y": 6, "ring_z": 6}
     arity.update(cylinder=7, frustum=8, rotbox=7, sphere=4, torus=5, prism=7)
+    if kind == "sweep" and len(shape) <= 9 + 4 * sweep.MAX_BENDS:
+        arity[kind] = len(shape) - 1
     if kind in ("profile", "revolve") and 12 <= len(shape) <= sketch.MAX_ITEMS:
         arity[kind] = len(shape) - 1
     if kind == "profile3d" and 18 <= len(shape) <= sketch.PLANE_ITEMS:
@@ -46,7 +48,9 @@ def resolve(shape, parameters):
                 raise ValueError(f"undeclared parameter {v}")
             v = parameters[v[1:]]
         coords.append(number(v))
-    if kind in sketch.KINDS:
+    if kind == "sweep":
+        sweep.route([kind, *coords])
+    elif kind in sketch.KINDS:
         sketch.validate([kind, *coords])
     elif kind in ("cylinder", "frustum"):
         if not 0.001 <= math.hypot(*coords[3:6]) <= 10000:
@@ -80,6 +84,8 @@ def primitive(shape):
     """Create one independent OCC tool or fixture from a resolved shape."""
     occ = gmsh.model.occ
     kind, x, y, z, *dims = shape
+    if kind == "sweep":
+        return sweep.build(shape)
     if kind in ("profile", "profile3d", *sketch.CURVED):
         return sketch.extrude(shape)
     if kind == "revolve":
@@ -162,6 +168,8 @@ def build(steps, history, *, export_prefixes=None):
                 gmsh.write(str(finishing.prefix_path(export_prefixes, len(history))))
         else:
             tool = primitive(step["shape"])
+            if step["shape"][0] == "sweep":
+                selected["sweep"] = sweep.properties(step["shape"])
             if not bodies:
                 bodies = tool
             else:

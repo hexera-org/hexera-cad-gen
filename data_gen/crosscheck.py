@@ -3,7 +3,7 @@
 import gmsh
 import numpy as np
 
-from . import sketch
+from . import sketch, sweep
 from .inspect import requirements
 from .local import depth, margin
 
@@ -11,6 +11,9 @@ from .local import depth, margin
 def interfaces(shape):
     """Tool face centres, caps and radial samples, with transverse directions."""
     kind, x, y, z, *dims = shape
+    if kind == "sweep":
+        yield from sweep.interfaces(shape)
+        return
     origin = np.array([x, y, z], dtype=float)
     if kind in ("corner_fillet", "corner_chamfer"):
         a, b = np.array(dims[:3]), np.array(dims[3:6])
@@ -165,7 +168,7 @@ def probe_points(bounds, steps, seed):
     for step in steps:
         kind, x, y, z, *dims = step["shape"]
         origin = np.array([x, y, z], dtype=float)
-        if kind in (*sketch.KINDS, "corner_fillet", "corner_chamfer"):
+        if kind in (*sketch.KINDS, "corner_fillet", "corner_chamfer", "sweep"):
             yield np.array(
                 [
                     p + sign * d * 0.0001

@@ -6,7 +6,8 @@ from pathlib import Path
 
 import gmsh
 
-from .cad import bores, brep, finishing, milling, walls
+from . import sweep
+from .cad import bores, brep, finishing, milling, routes, walls
 from .cad.slices import sections
 from .crosscheck import compare, gauge_conflicts
 from .inspect import geometry_checks, import_step, inspect_step, shape_facts, verdict
@@ -49,6 +50,8 @@ def face_page(query):
         }
         if kind == "Cylinder":
             measured.update(bores.cylinder(face))
+        if kind == "Torus":
+            measured.update(routes.torus(face))
         groups.setdefault(kind, []).append(measured)
     return {"total": len(matches), "offset": start, "by_surface": groups}
 
@@ -60,6 +63,12 @@ def measure(case, directory):
     gmsh.model.add("candidate")
     try:
         build(case["steps"], trace, export_prefixes=path)
+    except sweep.SweepError as exc:
+        return {
+            "status": "unverified",
+            "sweep_error": {"operation_index": len(trace), str(exc): True},
+            "trace": trace,
+        }
     except finishing.FinishError as exc:
         return {
             "status": "unverified",
@@ -86,6 +95,21 @@ def measure(case, directory):
     if result["structure"] == "pass" and case["spec"]["regions"]:
         checks.update(gauge_conflicts({**case, "steps": tools}, checks))
     import_step(path)
+    if routes.standalone(case["steps"]):
+        shape = case["steps"][0]["shape"]
+        try:
+            checks["sweep_geometry"] = routes.inspect(
+                routes.targets(shape), complete=True
+            )
+            if checks["sweep_geometry"]["status"] == "pass":
+                routes.validate_sweep(shape, result["facts"], checks["sweep_geometry"])
+        except Exception:  # noqa: BLE001 - incomplete STEP evidence cannot certify a route
+            checks["sweep_geometry"] = {"status": "unverified"}
+    if "required_bends" in case and result["structure"] == "pass":
+        try:
+            checks["required_bends"] = routes.inspect(case["required_bends"])
+        except Exception:  # noqa: BLE001 - unknown surfaces do not constitute a match
+            checks["required_bends"] = {"status": "unverified"}
     if trace[-1]["op"] in finishing.OPS:
         try:
             checks["edge_finish"] = finishing.verify(path, case["steps"], trace)
@@ -116,10 +140,17 @@ def measure(case, directory):
         case.get("preview") and result["structure"] == "pass"
     ):
         try:
-            wall = walls.screen(case.get("minimum_web_mm", walls.MIN_WEB_MM))
+            wall = walls.screen(
+                case.get("minimum_web_mm", walls.MIN_WEB_MM),
+                bends=any("sweep" in op for op in trace),
+            )
         except Exception:  # noqa: BLE001 - do not publish on failed kernel evidence
             wall = {"status": "unverified"}
-        planar = wall["status"] == "fail" and wall["cylindrical_faces"] == 0
+        planar = (
+            wall["status"] == "fail"
+            and wall["cylindrical_faces"] == 0
+            and not wall.get("toroidal_faces")
+        )
         checks["thin_planar_web" if planar else "wall_screen"] = wall
     if "billet_milling" in case and result["structure"] == "pass":
         try:
@@ -153,6 +184,7 @@ def measure(case, directory):
                     "through_bores",
                     "required_finishes",
                     "required_arcs",
+                    "required_bends",
                 )
                 if k in case
             }

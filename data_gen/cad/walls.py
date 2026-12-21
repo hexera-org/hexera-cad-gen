@@ -11,10 +11,10 @@ EPS = 1e-6
 MAX_PAIRS = 8192
 
 
-def _face(face):
+def _face(face, *, bends=False):
     m = gmsh.model
     kind = m.getType(*face)
-    if kind not in ("Plane", "Cylinder"):
+    if kind not in ("Plane", "Cylinder") and not (bends and kind == "Torus"):
         return None
     props = m.getEntityProperties(*face)[1]
     axis = props[:3] if kind == "Plane" else props[3:6]
@@ -47,6 +47,18 @@ def _points(a, b, first, second, p, q):
     # both feet along their shared tangents into the trimmed overlap.
     ka, na, ca, _ = first
     kb, nb, cb, _ = second
+    if "Torus" in (ka, kb):
+        yield p, q
+        # Concentric elbows have a continuum of equal minima. The kernel
+        # may choose a rim, where an extended segment can miss the material.
+        if ka == kb:
+            m = gmsh.model
+            lo, hi = m.getParametrizationBounds(*a)
+            for uv in product((0.5, 0.25, 0.75), repeat=2):
+                point = m.getValue(*a, lo + (hi - lo) * uv)
+                other, _ = m.getClosestPoint(*b, point)
+                yield point, other
+        return
     if ka == kb == "Plane":
         if np.linalg.norm(np.cross(na, nb)) > EPS:
             return
@@ -151,11 +163,11 @@ def _solid_segment(body, p, q, length):
             occ.remove(parts, recursive=True)
 
 
-def screen(minimum=MIN_WEB_MM):
+def screen(minimum=MIN_WEB_MM, *, bends=False):
     m = gmsh.model
     (body,) = m.getEntities(3)
     faces = m.getEntities(2)
-    info = {f: props for f in faces if (props := _face(f)) is not None}
+    info = {f: props for f in faces if (props := _face(f, bends=bends)) is not None}
     report = {
         "status": "pass",
         "minimum_mm": minimum,
@@ -172,7 +184,10 @@ def screen(minimum=MIN_WEB_MM):
         kb, nb, _, box_b = second
         if ka == kb == "Plane" and abs(na @ nb) < 1 - 1e-10:
             continue
-        if np.any(np.maximum(box_a[:3] - box_b[3:], box_b[:3] - box_a[3:]) >= minimum):
+        # A rotated toroidal support can extend past its reported CAD box.
+        if "Torus" not in (ka, kb) and np.any(
+            np.maximum(box_a[:3] - box_b[3:], box_b[:3] - box_a[3:]) >= minimum
+        ):
             continue
         report["distance_queries"] += 1
         if report["distance_queries"] > MAX_PAIRS:
@@ -206,5 +221,10 @@ def screen(minimum=MIN_WEB_MM):
                     "from_mm": p.tolist(),
                     "to_mm": q.tolist(),
                     "cylindrical_faces": int(ka == "Cylinder") + int(kb == "Cylinder"),
+                    **(
+                        {"toroidal_faces": int(ka == "Torus") + int(kb == "Torus")}
+                        if bends
+                        else {}
+                    ),
                 }
     return report

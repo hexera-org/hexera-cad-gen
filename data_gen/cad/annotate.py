@@ -10,7 +10,7 @@ from ..program import build
 from ..recheck import stable_step
 from ..strict import key, loads
 from . import attachment as wire
-from . import finishing, integrity, language, walls
+from . import finishing, integrity, language, routes, walls
 from .brep import graph
 from .construction import construction, edit_effects, resolve
 from .history import setting
@@ -21,6 +21,11 @@ def _verify_setting(row, facts, before, trace, path, steps, features, setting_in
     if key(actual) != key(row):
         raise ValueError("inconsistent setting measurements")
     _, checks = geometry_checks(facts, row["bounds"], {}, before)
+    if routes.standalone(steps):
+        shape = steps[0]["shape"]
+        routes.validate_sweep(
+            shape, facts, routes.inspect(routes.targets(shape), complete=True)
+        )
     if steps[-1]["op"] in finishing.OPS:
         checks["edge_finish"] = finishing.verify(path, steps, trace)
         rows = finishing.validate_sequence(steps, trace, checks["edge_finish"])
@@ -47,7 +52,7 @@ def _verify_setting(row, facts, before, trace, path, steps, features, setting_in
     if (
         not all(s["effective"] for s in trace)
         or verdict(checks) != "pass"
-        or walls.screen()["status"] != "pass"
+        or walls.screen(bends=any("sweep" in op for op in trace))["status"] != "pass"
     ):
         raise ValueError("invalid geometry after edit")
 

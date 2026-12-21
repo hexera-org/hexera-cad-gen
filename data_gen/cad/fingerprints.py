@@ -1,6 +1,7 @@
 """Dimension-free structure and continuous shape descriptors for retrieval."""
 
 from collections import Counter
+from itertools import pairwise
 
 import numpy as np
 
@@ -64,6 +65,25 @@ def architecture(record):
                 sorted({ops[j]["shape"][0] for j in node["operations"]}),
             ]
         )
+        if feature["shape"][0] == "sweep":
+            # No lengths, bend sizes or coordinates: distinguish routing
+            # structure without counting dimensional siblings as new designs.
+            routes = []
+            for j in node["operations"]:
+                op = ops[j]
+                normals = [np.asarray(b["normal"]) for b in op["sweep"]["bends"]]
+                turns = []
+                for a, b in pairwise(normals):
+                    dot = float(a @ b)
+                    turns.append(
+                        "same"
+                        if dot > 1 - 1e-8
+                        else "opposed"
+                        if dot < -1 + 1e-8
+                        else "spatial"
+                    )
+                routes.append([op["shape"][5] > 0, turns])
+            sequence[-1].append(routes)
     return key([sequence, sorted(uses.values())])
 
 

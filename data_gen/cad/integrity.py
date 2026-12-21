@@ -56,7 +56,8 @@ def topology(record):
     for point in vertices:
         _vector(point, 3)
     referenced = set()
-    curved = any(
+    routed = any(op["shape"][0] == "sweep" for op in record["operations"])
+    curved = routed or any(
         op["shape"][0] in ("arcprofile", "arcprofile3d") for op in record["operations"]
     )
     for edge in edges:
@@ -137,6 +138,42 @@ def topology(record):
                 isclose(fsum(x * x for x in face["normal"]), 1, abs_tol=1e-6),
                 "invalid face normal",
             )
+        _check(
+            ("torus" in face) == (routed and face["surface"] == "Torus"),
+            "missing or unexpected bend surface",
+        )
+        if "torus" in face:
+            ring = face["torus"]
+            _vector(ring["center_mm"], 3)
+            _vector(ring["axis"], 3)
+            _check(
+                isclose(fsum(x * x for x in ring["axis"]), 1, abs_tol=1e-6)
+                and _numeric(ring["major_mm"])
+                and _numeric(ring["minor_mm"])
+                and ring["major_mm"] > ring["minor_mm"] > 0
+                and type(ring["inward"]) is bool,
+                "invalid torus",
+            )
+            if samples:
+                offset = [
+                    x - y
+                    for x, y in zip(face["sample_mm"], ring["center_mm"], strict=True)
+                ]
+                projection = fsum(
+                    x * y for x, y in zip(offset, ring["axis"], strict=True)
+                )
+                arm = [
+                    x - projection * y
+                    for x, y in zip(offset, ring["axis"], strict=True)
+                ]
+                scale = ring["major_mm"] / dist(arm, [0, 0, 0])
+                minor = [x - scale * y for x, y in zip(offset, arm, strict=True)]
+                sign = -1 if ring["inward"] else 1
+                _check(
+                    dist(minor, [sign * ring["minor_mm"] * x for x in face["normal"]])
+                    < 1e-5,
+                    "inconsistent torus sample",
+                )
         if face["surface"] == "Cylinder":
             cylinder = face["cylinder"]
             _vector(cylinder["axis"], 3)
@@ -177,6 +214,28 @@ def topology(record):
         ),
         "inconsistent graph measurements",
     )
+
+
+def sweeps(record):
+    """Check dimensions and graph bindings without executing CAD or expressions."""
+    ops = record["operations"]
+    for feature, node in zip(
+        record["source"]["program"], record["construction_graph"], strict=True
+    ):
+        routed = feature["shape"][0] == "sweep"
+        for idx in node["operations"]:
+            op = ops[_index(idx, len(ops))]
+            _check(
+                routed == (op["shape"][0] == "sweep") == ("sweep" in op),
+                "missing or unexpected sweep",
+            )
+            if routed:
+                from ..sweep import properties
+
+                _check(
+                    key(op["sweep"]) == key(properties(op["shape"])),
+                    "invalid sweep dimensions",
+                )
 
 
 def finishes(record):

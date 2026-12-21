@@ -28,12 +28,16 @@ identical material. See [competing starts](session.md#competing-starts).
   edge must reproduce the candidate's length and midpoint. A narrow empty slot
   is not a thin wall. Failure evidence includes the first confirmed interval's
   endpoints and length, **not** a global thickness minimum.
+* Programs containing a [round sweep](sweeps.md) also include toroidal
+  faces in this screen. They bypass the bounding-box shortcut for pairs
+  involving a torus and check additional locations for concentric elbows.
+  A local flat cut can thin a bend while leaving both straight legs intact.
 * The default 0.5 mm limit is a project screen, not a universal shop rule.
   Distances within 1e-6 mm of zero or the limit are not classified as thin.
   Counts of supported/other faces, distance queries and candidate intervals
   describe coverage. More than 512 supported faces, 8192 distance queries,
   or a kernel error blocks a pass. This is not exhaustive: curved surfaces
-  other than cylinders, nonparallel wedges, blends, tiny patches, trimmed
+  outside the supported set, nonparallel wedges, blends, tiny patches, trimmed
   edges and interrupted walls can evade it. This is not process qualification.
 
 ## Reproduce the wall stress sweep

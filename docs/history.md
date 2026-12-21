@@ -105,6 +105,18 @@ Use the original checkout for legacy editing, replay and package verification.
   Measurements are geometric, not material mass or performance. The geometry
   writer and reader share the same CAD kernel.
 
+## Routed sections
+
+Each expanded `sweep` operation records the nominal analytical `sweep`
+properties: centerline length, straight lengths, bend centers, plane normals,
+angles and radii, section area, volume, surface area and envelope. These are
+tool properties **before** combination with other material. Routed B-reps
+include circular edge supports and torus center, axis, major/minor radii and
+inward orientation where applicable. The attachment checks these records;
+replay reconstructs geometry for every tested assignment. Standalone sweeps
+also require the [full face correspondence check](sweeps.md). Approval of
+private bend or edit requirements is not embedded in the portable STEP.
+
 ## Storage and confidentiality
 
 The companion holds `step_sha256`, `history_sha256` and `history`. The latter

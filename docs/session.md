@@ -245,6 +245,10 @@ stage order and compares directional supports, topology, area and volume.
 
 ## Session feature language (`data-gen/features/2`)
 
+For tangent line/arc routes see [round sweeps](sweeps.md). Use `sweep` as
+an add, cut or gauge, inspect toroidal faces with `faces:{"kind":"Torus"}`,
+and require intact inner or outer bend surfaces with `required_bends`.
+
 Use a literal, `$name`, or an `=` formula for shape coordinates and dimensions.
 Inside a formula use plain names, parentheses, unary minus, `+ - * /`, and
 `sin` or `cos` of degrees. Use compact division like `=diameter/2` to avoid

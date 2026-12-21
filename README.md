@@ -132,6 +132,12 @@ For a constrained round-ended slot, run
 The [curved sketch](docs/session.md#circular-arc-sketches) uses a driving
 radius and tangent joins; separate box and cylinder gauges check the cut.
 
+For an editable 3D route with two tangent bends, run
+`./data-gen cad-probe examples/sweep.json --sheet /tmp/sweep.png`.
+The [round sweep](docs/sweeps.md) can add a bar or tube, cut a passage,
+or define a gauge. This example checks a continuous bore and a specific
+outlet bend against the reimported STEP.
+
 With `data-gen/features/2`, a single named cut can describe a row or bolt
 circle. Change the count, pitch or hole diameter without rewriting individual
 cuts. The [runnable probe](docs/session.md#session-feature-language-data-genfeatures2)

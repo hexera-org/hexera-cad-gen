@@ -2,7 +2,7 @@ import math
 
 import numpy as np
 
-from . import sketch
+from . import sketch, sweep
 
 
 def cylinder_frame(shape):
@@ -17,6 +17,8 @@ def cylinder_frame(shape):
 def margin(points, shape):
     """Positive strictly inside. Minimum distance to a primitive constraint in mm."""
     kind, x, y, z, *dims = shape
+    if kind == "sweep":
+        return sweep.margin(points, shape)
     p = points - [x, y, z]
     if kind in ("corner_fillet", "corner_chamfer"):
         a, b = np.array(dims[:3]), np.array(dims[3:6])
