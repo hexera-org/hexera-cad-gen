@@ -566,7 +566,7 @@ def evaluate(
     }
 
 
-def run(task, root, propose, identity, turns=10, *, origin=None):
+def run(task, root, propose, identity, turns=10, *, origin=None, candidate=None):
     task = deepcopy(task)
     grid, spec = validate(task)
     if not 2 <= turns <= 24 or not identity.strip():
@@ -589,8 +589,16 @@ def run(task, root, propose, identity, turns=10, *, origin=None):
             raise ValueError("changed generated task")
         write(root / "origin.json", origin)
         record.update(
-            origin_id=key(origin), planning_calls=2, total_call_limit=turns + 2
+            origin_id=key(origin),
+            planning_calls=2 if candidate is None else 0,
+            total_call_limit=origin["total_call_limit"],
         )
+
+    instructions = TOOLS
+    if candidate is not None:
+        index, count = candidate
+        record["candidate_index"] = index
+        instructions += f" Independently consider {count} feasible architectures, ordered from most direct to most unconventional. Pursue alternative {index + 1}. Vary the organization of material and interfaces, not just dimensions or feature names. Return only the action, not the alternatives."
 
     def save(**updates):
         record.update(updates)
@@ -609,7 +617,7 @@ def run(task, root, propose, identity, turns=10, *, origin=None):
         folder = root / f"turn-{turn}"
         folder.mkdir()
         request = {
-            "instructions": TOOLS,
+            "instructions": instructions,
             "brief": public["brief"],
             "parameters": public["parameters"],
             "spec": {"bounds": public["bounds"]},
@@ -727,6 +735,14 @@ def run(task, root, propose, identity, turns=10, *, origin=None):
     return save(**result)
 
 
+def starts(task, root, propose, identity, turns, *, candidates=1, origin=None):
+    if type(candidates) is int and candidates == 1:
+        return run(task, root, propose, identity, turns, origin=origin)
+    from .competition import compete
+
+    return compete(task, root, propose, identity, turns, candidates, origin)
+
+
 def dispatch(args, caller):
     probe = args.command == "cad-probe"
     path = caller / (args.request if probe else args.task)
@@ -771,6 +787,7 @@ def dispatch(args, caller):
             args.send_public_design,
             send_sections=args.send_sections,
             from_goal=from_goal,
+            candidates=args.candidates,
         )
     argv = args.adapter_argv
     if not argv or any(
@@ -795,11 +812,13 @@ def dispatch(args, caller):
             lambda stage, req: author.adapter(argv, {"stage": stage, **req}, 120),
             args.author,
             args.turns,
+            candidates=args.candidates,
         )
-    return run(
+    return starts(
         data,
         directory,
         lambda req: author.adapter(argv, req, 120),
         args.author,
         args.turns,
+        candidates=args.candidates,
     )

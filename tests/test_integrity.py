@@ -4,7 +4,6 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
-from data_gen.cad import exchange
 from data_gen.cad.session import evaluate, measure, run, validate
 from data_gen.run import attempt
 from data_gen.strict import key, loads
@@ -94,39 +93,6 @@ class WallTests(unittest.TestCase):
         for value in (True, 0.49, None, "1"):
             with self.assertRaises(ValueError):
                 probe(shapes, minimum_web_mm=value)
-
-    def test_archived_thin_wall_studies_are_withheld(self):
-        with (
-            TemporaryDirectory() as tmp,
-            patch.object(
-                exchange,
-                "BRIEFS",
-                {k: exchange.BRIEFS[k] for k in ("bleed", "return_line", "guide")},
-            ),
-        ):
-            root = Path(tmp) / "library"
-            summary = exchange.library(root)
-            self.assertEqual(list(summary["parents"]), ["guide"])
-            self.assertFalse(summary["complete_population"])
-            self.assertEqual(
-                (summary["tested_grid_cases"], summary["grid_cases"]), (16, 6)
-            )
-            for name, radii in [
-                ("bleed", [2.7, 2.9, 2.99, 3]),
-                ("return_line", [1.8, 2]),
-            ]:
-                self.assertFalse((root / name).exists())
-                failures = summary["withheld"][name]
-                self.assertEqual(len(failures), len(radii))
-                for r, row in zip(radii, failures, strict=True):
-                    remaining = (
-                        20 - math.hypot(7.688454, 15.105965)
-                        if name == "bleed"
-                        else 8 - math.hypot(4.11057, 4.232401)
-                    )
-                    self.assertAlmostEqual(
-                        row["checks"]["wall_screen"]["measured_mm"], remaining - r
-                    )
 
     def test_wall_and_gap_threshold_sweep(self):
         a = math.radians(29)

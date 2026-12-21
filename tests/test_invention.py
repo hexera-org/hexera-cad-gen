@@ -30,17 +30,7 @@ class InventionTests(unittest.TestCase):
             shutil.copytree(
                 ROOT / folder,
                 codebase / folder,
-                ignore=shutil.ignore_patterns(
-                    "__pycache__",
-                    "sections.py",
-                    "catalog.py",
-                    "exchange.py",
-                    "agent.py",
-                    "flange*.py",
-                    "housing.py",
-                    "carrier.py",
-                    "simulator.py",
-                ),
+                ignore=shutil.ignore_patterns("__pycache__", "simulator.py"),
             )
         goal = self.folder / "goal.txt"
         goal.write_text("Invent an adjustable interface")

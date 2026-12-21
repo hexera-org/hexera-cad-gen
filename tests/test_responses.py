@@ -12,6 +12,8 @@ from data_gen.ledger import Halt, checkpoint, restore
 from data_gen.rehearse import exchange, provision
 from data_gen.strict import key, loads
 
+from .test_session import HOLE, STOCK, TASK
+
 
 class ResponsesTests(unittest.TestCase):
     def setUp(self):
@@ -21,7 +23,7 @@ class ResponsesTests(unittest.TestCase):
         self.account = self.root / "account"
         self.limits = loads((ROOT / "examples/account.json").read_bytes())
         self.policy = provision(self.account, self.limits, wire=True)
-        self.example = loads((ROOT / "studio/guide.json").read_bytes())
+        self.example = {"program": [STOCK, HOLE]}
         self.fixture = self.root / "author.json"
         script = {"program": self.example["program"]}
         self.fixture.write_text(json.dumps(script))
@@ -48,20 +50,33 @@ class ResponsesTests(unittest.TestCase):
             self.assertFalse(body["store"] or body["stream"] or body["tools"])
             self.assertEqual(body["service_tier"], "default")
             self.assertTrue(body["text"]["format"]["strict"])
-            for folder in ("studio", "pilot"):
-                for file in (ROOT / folder).glob("*.json"):
-                    doc = loads(file.read_bytes())
-                    value = {
-                        "requirements": {"spec": doc["spec"], "interfaces": ["body"]},
-                        "author": doc["program"],
-                        "challenger": doc["edits"],
-                    }[role]
-                    self.assertTrue(
-                        responses.conforms(
-                            responses.wrap(role, value), responses.schema(role)
-                        ),
-                        (role, file),
-                    )
+            regions = TASK["private"]["regions"]
+            value = {
+                "requirements": {
+                    "spec": {
+                        "bounds": TASK["public"]["bounds"],
+                        "regions": regions,
+                        "parameter_regions": [{**regions[0], "id": "parameter_probe"}],
+                        "topology": {"handles": 1, "cavities": 0},
+                    },
+                    "interfaces": ["body"],
+                },
+                "author": self.example["program"],
+                "challenger": [
+                    {
+                        "id": f"fault_{i}",
+                        "kind": "mutant",
+                        "step": "bore",
+                        "replace": ["z", 15, 10, 0, 6, i],
+                        "target": "region:keep",
+                    }
+                    for i in (1, 2, 3)
+                ],
+            }[role]
+            self.assertTrue(
+                responses.conforms(responses.wrap(role, value), responses.schema(role)),
+                role,
+            )
 
     def test_copied_account_is_not_authoritative(self):
         other = self.root / "clone"

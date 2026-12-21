@@ -63,9 +63,12 @@ def _planning_call(propose, stage, request):
     return deepcopy(reply)
 
 
-def generate(goal, root, propose, identity, turns):
+def generate(goal, root, propose, identity, turns, *, candidates=1):
     """The two one-shot planners share no conversation or proposed geometry."""
     validate_goal(goal, turns)
+    from .competition import budgets
+
+    budgets(turns - 2, candidates)
     if not identity.strip() or root.exists():
         raise ValueError("invalid run")
     stage = "brief"
@@ -124,13 +127,14 @@ def generate(goal, root, propose, identity, turns):
         "initial_program": [],
         "novelty_established": False,
     }
-    return session.run(
+    return session.starts(
         task,
         root,
         lambda request: propose("author", request),
         identity,
         turns - 2,
         origin=origin,
+        candidates=candidates,
     )
 
 

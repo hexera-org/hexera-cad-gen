@@ -7,7 +7,6 @@ from pathlib import Path
 import gmsh
 
 from .cad import bores, brep, finishing, walls
-from .cad.quality import reference_overlap
 from .cad.slices import sections
 from .crosscheck import compare, gauge_conflicts
 from .inspect import geometry_checks, import_step, inspect_step, shape_facts, verdict
@@ -128,16 +127,12 @@ def measure(case, directory):
         and comparison["status"] != "consistent"
     ):
         status = "unverified"
-    overlap = {}
-    if status == "pass" and "reference_steps" in case:
-        overlap["reference_overlap"] = reference_overlap(case["reference_steps"])
     if case.get("preview") and "sections" in case:
         try:
             result["sections"] = sections(case, result["facts"]["bounds"])
         except Exception:  # noqa: BLE001 - optional inspection cannot certify a shape
             result["sections"] = {}
     return {
-        **overlap,
         **result,
         "case_id": key(
             {

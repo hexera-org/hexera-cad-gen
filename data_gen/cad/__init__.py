@@ -1,3 +1,1 @@
-"""CAD-only package authoring. Import the native kernel only in the sandbox."""
-
-VERSION = "data-gen/cad/1"
+"""Reference-free CAD authoring, verification and history replay."""

@@ -153,9 +153,20 @@ def propose(book, request, *, send_sections=False, stage="author"):
     return action
 
 
-def pilot(task, root, turns, cents, consent, *, send_sections=False, from_goal=False):
+def pilot(
+    task,
+    root,
+    turns,
+    cents,
+    consent,
+    *,
+    send_sections=False,
+    from_goal=False,
+    candidates=1,
+):
+    from .cad.competition import budgets
     from .cad.invention import generate, validate_goal
-    from .cad.session import run, validate
+    from .cad.session import starts, validate
 
     if (
         consent is not True
@@ -166,6 +177,7 @@ def pilot(task, root, turns, cents, consent, *, send_sections=False, from_goal=F
         or root.resolve().is_relative_to(ROOT)
     ):
         raise ValueError("invalid live authorization or directory")
+    budgets(turns - (2 if from_goal else 0), candidates)
     if from_goal:
         validate_goal(task, turns)
     else:
@@ -185,6 +197,7 @@ def pilot(task, root, turns, cents, consent, *, send_sections=False, from_goal=F
         "task": key(task),
         "send_sections": send_sections,
         "from_goal": from_goal,
+        "candidates": candidates,
     }
     with ledger.session(root, plan) as book:
 
@@ -195,10 +208,17 @@ def pilot(task, root, turns, cents, consent, *, send_sections=False, from_goal=F
                 raise ConnectionError("live session stopped") from None
 
         if from_goal:
-            result = generate(task, root / "design", adapter, MODEL, turns)
+            result = generate(
+                task, root / "design", adapter, MODEL, turns, candidates=candidates
+            )
         else:
-            result = run(
-                task, root / "design", lambda req: adapter("author", req), MODEL, turns
+            result = starts(
+                task,
+                root / "design",
+                lambda req: adapter("author", req),
+                MODEL,
+                turns,
+                candidates=candidates,
             )
         summary = {**result, "model": MODEL, "conservative_usage": book.usage()}
         book.state["result"] = summary

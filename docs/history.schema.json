@@ -32,7 +32,17 @@
           }
         },
         "intent": {"type":"object", "required":["authored","unknown"]},
-        "measured_step": {"$ref":"cad-metadata.schema.json#/properties/measured_step"},
+        "measured_step": {
+          "type":"object", "additionalProperties":false,
+          "required":["solids","shells","faces","edge_incidence_errors","loose_entities","boundary_euler","bounds","inertia_mm5","center_mm","area_mm2","volume_mm3"],
+          "properties":{
+            "solids":{"const":1},"shells":{"type":"integer","minimum":1},"faces":{"type":"integer","minimum":1},
+            "edge_incidence_errors":{"const":0},"loose_entities":{"const":0},"boundary_euler":{"type":"integer","multipleOf":2},
+            "bounds":{"type":"array","minItems":6,"maxItems":6,"items":{"type":"number"}},
+            "inertia_mm5":{"type":"array","minItems":9,"maxItems":9,"items":{"type":"number"}},
+            "center_mm":{"$ref":"#/$defs/xyz"},"area_mm2":{"type":"number","exclusiveMinimum":0},"volume_mm3":{"type":"number","exclusiveMinimum":0}
+          }
+        },
         "operations": {"type":"array", "minItems":1, "maxItems":64, "items":{"type":"object", "required":["id","op","shape","delta_mm3","volume_mm3","effective","solids"]}},
         "construction_graph": {"type":"array", "minItems":1, "maxItems":64, "items":{"type":"object", "required":["feature","input_body_after","parameters","operations"],"properties":{
           "operations":{"$ref":"#/$defs/indices"},

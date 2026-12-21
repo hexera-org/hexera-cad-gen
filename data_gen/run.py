@@ -24,8 +24,6 @@ def attempt(case, root, timeout, *, preview=False):
         for query in ("faces", "sections", "edges", "arcs"):
             if query in case:
                 payload[query] = case[query]
-    if "reference_steps" in case:
-        payload["reference_steps"] = case["reference_steps"]
     write(directory / "case.json", payload)
     try:
         subprocess.run(

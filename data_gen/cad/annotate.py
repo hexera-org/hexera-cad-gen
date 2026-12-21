@@ -79,25 +79,8 @@ def run(work):
     integrity.coverage(record)
     steps, features = construction(record)
     trace = []
-    if record["source"]["construction"] == "coordinated_carrier":
-        # OCC numbers PRODUCT names in export order. Reproduce earlier writes
-        # rather than ignoring product identity when comparing component bytes.
-        from .. import flange
-        from ..worker import measure
-
-        for role, case in flange.assembly(record["source"]["values"]["od_mm"]).items():
-            if role == record["role"]:
-                break
-            folder = work / role
-            folder.mkdir()
-            measure(case, folder)
-            import_step(folder / "part.step")
     gmsh.clear()
-    gmsh.model.add(
-        "component"
-        if record["source"]["construction"] == "catalog_recipe"
-        else "candidate"
-    )
+    gmsh.model.add("candidate")
     build(steps, trace)
     before = shape_facts()
     rebuilt = work / "rebuilt.step"

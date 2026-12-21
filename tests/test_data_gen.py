@@ -1,4 +1,3 @@
-import json
 import tempfile
 import unittest
 from copy import deepcopy
@@ -7,30 +6,14 @@ from unittest.mock import patch
 
 import gmsh
 
-from data_gen.cases import variants
 from data_gen.inspect import inspect_step
 from data_gen.program import compile_steps
 from data_gen.worker import measure
 
-BRIEFS = Path(__file__).resolve().parents[1] / "briefs"
-
-
-def brief(name):
-    return json.loads((BRIEFS / (name + ".json")).read_text())
+from .test_session import HOLE, STOCK, TASK
 
 
 class Contracts(unittest.TestCase):
-    def test_lineage(self):
-        for path in [
-            BRIEFS / f"{family}.json" for family in ("manifold", "clevis", "flange")
-        ]:
-            cases = list(variants(brief(path.stem)))
-            self.assertEqual(len(cases), 16 + len(brief(path.stem)["edits"]))
-            self.assertEqual(len({c["parent"] for c in cases}), 1)
-            self.assertEqual(len({c["contract"] for c in cases}), 1)
-            self.assertEqual(len({c["child"] for c in cases}), len(cases))
-            self.assertEqual(cases[0]["parent"], cases[0]["child"])
-
     def test_refuse_code_and_bad_dimensions(self):
         for value in (
             True,
@@ -47,10 +30,6 @@ class Contracts(unittest.TestCase):
                     [{"id": "x", "op": "add", "shape": ["box", 0, 0, 0, 1, 1, value]}],
                     {},
                 )
-        d = brief("flange")
-        d["edits"][0]["spec"] = {}
-        with self.assertRaises(ValueError):
-            list(variants(d))
 
 
 class RealGeometry(unittest.TestCase):
@@ -68,86 +47,65 @@ class RealGeometry(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.root = Path(tmp.name)
 
+    def case(self):
+        return {
+            "steps": compile_steps([STOCK, HOLE], {"radius": 2}),
+            "values": {"radius": 2},
+            "spec": {
+                "bounds": TASK["public"]["bounds"],
+                **TASK["private"],
+                "topology": {"handles": 1, "cavities": 0},
+                "openings": {"zmin": 1},
+            },
+        }
+
     def test_missing_and_oversize_and_blind_faults(self):
-        for name in ("flange", "clevis", "manifold"):
-            for c in variants(brief(name)):
-                if c["kind"] == "probe":
-                    continue
-                with self.subTest(case=c["id"]):
-                    result = measure(c, self.root)
-                    self.assertNotIn("error", result)
-                    if c["target"]:
-                        self.assertEqual(
-                            result["checks"][c["target"]]["status"], "fail"
-                        )
-                    else:
-                        self.assertEqual(result["status"], "pass")
+        for tool in (None, ["z", 15, 10, -1, 8, 3], ["z", 15, 10, -1, 5, 2]):
+            c = self.case()
+            if tool is None:
+                c["steps"].pop()
+            else:
+                c["steps"][1]["shape"] = tool
+            self.assertEqual(measure(c, self.root)["status"], "fail")
 
     def test_identical_global_properties_not_enough(self):
-        cases = list(variants(brief("flange")))
-        control = measure(cases[0], self.root)
-        shifted = measure(
-            next(c for c in cases if c["id"] == "flange-pitch"), self.root
-        )
+        c = self.case()
+        control = measure(c, self.root)
+        c["steps"][1]["shape"][1] += 1
+        shifted = measure(c, self.root)
         for k in ("volume_mm3", "area_mm2", "faces"):
             self.assertAlmostEqual(control["facts"][k], shifted["facts"][k])
         self.assertEqual(shifted["structure"], "pass")
         self.assertEqual(shifted["status"], "fail")
 
     def test_extra_hole_outside_fixtures(self):
-        case = next(variants(brief("flange")))
-        case["steps"].append(
-            {"op": "cut", "id": "spare", "shape": ["z", -12, -12, -1, 8, 2.5]}
-        )
-        row = measure(case, self.root)
+        c = self.case()
+        c["steps"].append({"id": "extra", "shape": ["z", 4, 4, -1, 8, 1], "op": "cut"})
+        row = measure(c, self.root)
         self.assertEqual(
             row["checks"]["openings:zmin"],
-            {"expected": 5, "actual": 6, "status": "fail"},
+            {"expected": 1, "actual": 2, "status": "fail"},
         )
         self.assertTrue(
             all(
-                c["status"] == "pass"
-                for k, c in row["checks"].items()
-                if k not in ("openings:zmin", "topology", "region:lower_web")
+                v["status"] == "pass"
+                for k, v in row["checks"].items()
+                if k.startswith("region:")
             )
         )
         self.assertEqual(row["status"], "fail")
 
     def test_off_fixture_tunnels_and_sealed_cavities(self):
-        for name, shape in [
-            ("manifold", ["y", 24, 12, 10, 14, 1.25]),
-            ("clevis", ["z", 39, 3, -1, 22, 0.8]),
-            ("flange", ["x", -25, -12, 3, 50, 0.8]),
-            ("flange", ["z", -13, 10, 1, 2, 1]),
-        ]:
-            with self.subTest(name=name, shape=shape):
-                case = next(variants(brief(name)))
-                case["steps"].append({"op": "cut", "id": "leak", "shape": shape})
-                result = measure(case, self.root)
-                self.assertEqual(result["structure"], "pass")
-                self.assertEqual(result["checks"]["topology"]["status"], "fail")
-                self.assertEqual(result["status"], "fail")
-
-    def test_swapped_parameters_wrong_position_and_excess_removal(self):
-        for family, change, target in [
-            ("clevis", ["box", 0, 9, 6, 6, "$rib_h", "$rib_w"], "rib_core"),
-            ("flange", ["z", "$dimple_x", 12, 5, 2, "$dimple_r"], "index_void"),
-            (
-                "manifold",
-                ["box", 6, 0, 4, "$relief_length", "$relief_depth", 11],
-                "relief_surround",
-            ),
-        ]:
-            with self.subTest(family=family):
-                doc = brief(family)
-                doc["program"][-2 if family == "clevis" else -1]["shape"] = change
-                case = next(variants(doc))
-                result = measure(case, self.root)
-                self.assertEqual(result["status"], "fail")
-                self.assertEqual(result["checks"]["region:" + target]["status"], "fail")
+        for shape in (["x", -1, 2, 3, 32, 0.8], ["z", 5, 5, 1, 2, 1]):
+            c = self.case()
+            c["steps"].append({"id": "leak", "shape": shape, "op": "cut"})
+            row = measure(c, self.root)
+            self.assertEqual(row["structure"], "pass")
+            self.assertEqual(row["checks"]["topology"]["status"], "fail")
+            self.assertEqual(row["status"], "fail")
 
     def test_failed_probe_never_approves_and_tampering_fails(self):
-        c = next(variants(brief("manifold")))
+        c = self.case()
         result = measure(c, self.root)
         path = self.root / "part.step"
         with patch("data_gen.inspect.occupancy", side_effect=RuntimeError("failed")):
@@ -161,7 +119,7 @@ class RealGeometry(unittest.TestCase):
         )
 
     def test_silent_operation_rejected(self):
-        c = next(variants(brief("manifold")))
+        c = self.case()
         c["steps"].append(
             {"id": "miss", "shape": ["box", 100, 100, 100, 1, 1, 1], "op": "cut"}
         )

@@ -2,11 +2,7 @@
 
 from ..program import identifier, number
 from ..strict import key
-from . import VERSION, language
-
-
-def _literal(tree):
-    return [{k: s[k] for k in ("op", "id", "shape")} for s in tree]
+from . import language
 
 
 def resolve(record, overrides):
@@ -24,26 +20,6 @@ def resolve(record, overrides):
         identifier(name)
         number(value)
     recipe = source["recipe"]
-    if recipe == VERSION:
-        from . import catalog
-
-        tree, _, _, _ = catalog.design(record["family"], edited)
-        if not overrides and tree != source["program"]:
-            raise ValueError("inconsistent catalog tree")
-        return _literal(tree), {}, [sorted(s["depends_on"]) for s in tree]
-    if recipe == "data-gen/carrier/1":
-        from .. import flange
-
-        role = record["role"]
-        tree = flange.assembly(edited["od_mm"])[role]["steps"]
-        if not overrides and tree != source["program"]:
-            raise ValueError("inconsistent carrier tree")
-        lo, hi = (flange.assembly(od)[role]["steps"] for od in (28, 34))
-        return (
-            tree,
-            {},
-            [["od_mm"] if a != b else [] for a, b in zip(lo, hi, strict=True)],
-        )
     if (
         recipe not in (language.VERSION, "data-gen/program/1")
         or source["axes"].keys() != edited.keys()
@@ -70,13 +46,7 @@ def construction(record):
         }
         identity = key([recipe, program, public])
     else:
-        job = {"family": family}
-        if recipe == VERSION:
-            job["parameters"] = source["values"]
-        elif recipe == "data-gen/carrier/1":
-            job["od_mm"] = source["values"]["od_mm"]
-        else:
-            job.update(brief_id=source["brief_id"], program=program)
+        job = {"family": family, "brief_id": source["brief_id"], "program": program}
         identity = key([recipe, job])
     if identity != record["design_id"]:
         raise ValueError("design identity mismatch")
@@ -135,35 +105,6 @@ def probe(record, overrides):
         program, values, _ = resolve(record, overrides)
         language.lower(program, values)
         bounds = record["measured_step"]["bounds"]
-        if overrides and record["source"]["construction"] in (
-            "catalog_recipe",
-            "coordinated_carrier",
-        ):
-            from pathlib import Path
-            from tempfile import TemporaryDirectory
-
-            from ..run import attempt
-
-            steps, _ = language.lower(program, values)
-            case = {
-                "id": "edited",
-                "steps": steps,
-                "values": values,
-                "spec": {"bounds": bounds, "regions": []},
-            }
-            with TemporaryDirectory() as tmp:
-                report = attempt(case, Path(tmp), 30, preview=True)
-            if (
-                report["structure"] != "pass"
-                or report["status"] == "unverified"
-                or any(
-                    c["status"] != "pass"
-                    for k, c in report["checks"].items()
-                    if k != "envelope"
-                )
-            ):
-                raise ValueError("invalid regenerated part")
-            bounds = report["facts"]["bounds"]
         if not isinstance(bounds, list) or len(bounds) != 6:
             raise ValueError("missing bounds")
         return {"program": program, "values": values, "bounds": bounds}

@@ -5,7 +5,6 @@ from itertools import product
 from math import dist, fsum, isclose, isfinite, pi, prod, radians, sin
 
 from ..strict import key
-from . import VERSION
 
 
 def _check(ok, message):
@@ -364,16 +363,23 @@ def _settings(record):
         and all(map(_numeric, values.values())),
         "invalid nominal settings",
     )
-    if recipe == VERSION:
-        from . import catalog
-
-        catalog.validate(record["family"], values)
-        ranges = catalog.CATALOG[record["family"]]["ranges"]
+    if recipe == "data-gen/cad/1":
+        # Read only the embedded declarations. The former generators are
+        # deliberately absent; this cannot certify their original ranges.
+        ranges = source["ranges"]
         _check(
             source["construction"] == "catalog_recipe"
-            and key(source["ranges"]) == key(ranges),
-            "wrong catalog ranges",
+            and isinstance(ranges, dict)
+            and ranges.keys() == values.keys(),
+            "invalid legacy ranges",
         )
+        for name, limits in ranges.items():
+            _vector(limits, 3)
+            lo, default, hi = limits
+            _check(
+                lo <= default <= hi and lo <= values[name] <= hi,
+                "invalid legacy setting",
+            )
         return [
             values,
             *(

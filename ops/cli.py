@@ -7,8 +7,9 @@ import subprocess
 import sys
 from pathlib import Path
 
-from data_gen.cad import package
+from data_gen.cad import history
 from data_gen.isolation import ROOT
+from data_gen.strict import loads
 
 
 def main(argv=None):
@@ -30,9 +31,6 @@ def main(argv=None):
     session.add_argument("directory", type=Path)
     session.add_argument("--author", required=True)
     session.add_argument("--turns", type=int, default=10)
-    session.add_argument(
-        "--command", dest="adapter_argv", nargs=argparse.REMAINDER, required=True
-    )
     live = commands.add_parser(
         "cad-openai", help="one paid OpenAI design session (explicit opt-in)"
     )
@@ -48,11 +46,41 @@ def main(argv=None):
     )
     for command in (session, live):
         command.add_argument(
+            "--candidates",
+            type=int,
+            choices=range(1, 5),
+            default=1,
+            help="independent starts on one brief, sharing the total turn budget",
+        )
+        command.add_argument(
             "--from-goal",
             action="store_true",
             help="read plain-text goal instead of task JSON; reserve two turns for a new brief and blind gauges",
         )
-    package.register(commands)
+    session.add_argument(
+        "--command",
+        dest="adapter_argv",
+        nargs=argparse.REMAINDER,
+        required=True,
+        help="offline adapter executable and arguments; must be last",
+    )
+    diff = commands.add_parser(
+        "cad-diff", help="measure added and removed material between STEP solids"
+    )
+    diff.add_argument("before", type=Path)
+    diff.add_argument("after", type=Path)
+    diff.add_argument("--policy", default="{}", help="JSON edit policy")
+    read = commands.add_parser(
+        "cad-history", help="recover the history embedded in a STEP file"
+    )
+    read.add_argument("step", type=Path)
+    read.add_argument(
+        "--replay", action="store_true", help="rebuild and verify each recorded setting"
+    )
+    read.add_argument(
+        "--probe", action="store_true", help="emit editable cad-probe input"
+    )
+    read.add_argument("--parameters", help="JSON overrides for --probe")
     args = parser.parse_args(argv)
     if args.command == "test":
         return subprocess.call(
@@ -64,8 +92,23 @@ def main(argv=None):
             from data_gen.cad.session import dispatch
 
             result = dispatch(args, caller)
+        elif args.command == "cad-diff":
+            from data_gen.cad.edits import compare_files
+
+            result = compare_files(
+                caller / args.before, caller / args.after, loads(args.policy)
+            )
         else:
-            result = package.dispatch(args, caller)
+            if args.parameters is not None and not args.probe:
+                raise ValueError("parameter edits require --probe")
+            result = history.recover(caller / args.step, replay=args.replay)
+            if args.probe:
+                from data_gen.cad.construction import probe as recover_probe
+
+                result = recover_probe(
+                    result["history"],
+                    loads(args.parameters) if args.parameters is not None else {},
+                )
     except (
         ValueError,
         TypeError,

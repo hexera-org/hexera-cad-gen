@@ -9,7 +9,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
-from data_gen.cad import attachment, construction, exchange, history, package, session
+from data_gen.cad import attachment, construction, history, session
 from data_gen.strict import key, loads
 
 from .test_language import DISK, HOLES, TASK
@@ -93,27 +93,29 @@ class ExportHistory(unittest.TestCase):
         with self.assertRaises(ValueError):
             construction.probe(record, {"count": 7})
 
-    def test_catalog_graph_replay_edit_and_swapped_files(self):
-        files = package.build("bushing", {"bore": 16, "length": 28, "flange": 4})
+    def _session_step(self):
         root = self.root / "part"
-        package.publish(root, files)
-        step = root / "model.step"
-        data = history.recover(step, replay=True)
-        self.assertEqual(len(data["history"]["edit_effects"]), 6)
-        self.assertEqual(
-            data["history"]["intent"]["proposed"]["material"], "Bearing bronze"
+        task = deepcopy(PLATE)
+        task["public"]["parameters"]["radius"] = [2, 3, 4]
+        actions = iter(
+            [{"tool": "build", "program": [STOCK, HOLE]}, {"tool": "submit"}]
         )
-        edited = construction.probe(data["history"], {"length": 40})
-        self.assertAlmostEqual(edited["bounds"][2], -40)
-        self.assertEqual(edited["program"][0]["shape"][4], 40)
-        (root / "model.step.json").write_bytes(b"{}")
+        result = session.run(task, root, lambda _: next(actions), "test", 2)
+        self.assertEqual(result["status"], "passed_checks")
+        return root / "model.step"
+
+    def test_session_replay_edit_and_swapped_files(self):
+        step = self._session_step()
+        data = history.recover(step, replay=True)
+        self.assertEqual(len(data["history"]["edit_effects"]), 2)
+        edited = construction.probe(data["history"], {"radius": 4})
+        self.assertEqual(edited["values"], {"radius": 4})
+        step.with_suffix(".step.json").write_bytes(b"{}")
         with self.assertRaisesRegex(ValueError, "companion"):
             history.recover(step)
-        with self.assertRaisesRegex(ValueError, "replay mismatch"):
-            package.verify(root)
-        bare, record = attachment.extract(files["model.step"])
+        bare, record = attachment.extract(step.read_bytes())
         with self.assertRaises(ValueError):
-            attachment.extract(files["model.step"] + b" ")
+            attachment.extract(step.read_bytes() + b" ")
         with self.assertRaises(ValueError):
             attachment.extract(bare)
         for incomplete in (
@@ -130,8 +132,7 @@ class ExportHistory(unittest.TestCase):
             history.recover(tampered, replay=True)
 
     def test_graph_and_grid_corruption_without_replay(self):
-        files = package.build("bushing", {"bore": 16, "length": 28, "flange": 4})
-        bare, original = attachment.extract(files["model.step"])
+        bare, original = attachment.extract(self._session_step().read_bytes())
         for label, corrupt in [
             (
                 "out-of-range face",
@@ -161,7 +162,7 @@ class ExportHistory(unittest.TestCase):
             ("partial tensor", lambda h: h["tested_settings"][1]["inertia_mm5"].pop()),
             (
                 "changed ranges",
-                lambda h: h["source"]["ranges"]["bore"].__setitem__(0, 10),
+                lambda h: h["source"]["axes"]["radius"].__setitem__(0, 10),
             ),
         ]:
             with self.subTest(fault=label):
@@ -171,45 +172,13 @@ class ExportHistory(unittest.TestCase):
                     attachment.extract(attachment.attach(bare, record))
 
     def test_legacy_scalar_settings_still_replay(self):
-        files = package.build("bushing", {"bore": 12, "length": 40, "flange": 4})
-        bare, record = attachment.extract(files["model.step"])
+        bare, record = attachment.extract(self._session_step().read_bytes())
         for row in record["tested_settings"]:
             del row["center_mm"], row["inertia_mm5"]
         record["edit_effects"] = construction.edit_effects(record)
         path = self.root / "old.step"
         path.write_bytes(attachment.attach(bare, record))
         self.assertEqual(history.recover(path, replay=True)["history"], record)
-
-    def test_component_records(self):
-        files = exchange.assembly(32)
-        manifest = loads(files["manifest.json"])
-        self.assertEqual(len(manifest["histories"]), 4)
-        for name, companion in manifest["histories"].items():
-            step = self.root / name
-            step.write_bytes(files[name])
-            data = history.recover(step, replay=True)
-            self.assertEqual(data, loads(files[companion]))
-            record = data["history"]
-            self.assertEqual(record["role"] + ".step", name)
-            self.assertEqual(record["design_id"], manifest["design_id"])
-            self.assertTrue(record["intent"]["assembly_interfaces"])
-            self.assertTrue(record["intent"]["measured_fit"]["accepted"])
-        (self.root / "shaft.step.json").write_bytes(files["cover.step.json"])
-        with self.assertRaises(ValueError):
-            history.recover(self.root / "shaft.step")
-
-    def test_program_history(self):
-        doc = exchange.document("guide")
-        files = exchange.program_files("guide", doc["program"])
-        record = loads(files["model.step.json"])["history"]
-        self.assertEqual(len(record["tested_settings"]), 6)
-        self.assertEqual(record["source"]["axes"], doc["parameters"])
-        self.assertEqual(
-            record["construction_graph"][-1]["parameters"], ["offset", "width"]
-        )
-        self.assertEqual(
-            record["source"]["program"][-1]["shape"], doc["program"][-1]["shape"]
-        )
 
     def test_missing_or_oversize_attachment_blocks_export(self):
         raw = b"x" * (attachment.LIMIT + 1)

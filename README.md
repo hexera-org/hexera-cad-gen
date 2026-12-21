@@ -25,31 +25,26 @@ Both commands support [goal-only generation](docs/session.md#from-a-goal-to-a-de
 or an externally specified task. For a generalization benchmark, use unseen
 operator-written tasks and independent checks, not model-generated tasks.
 
-**Do not count the fixture archive as generated data.** `cad-library`,
-`cad-collection` and `cad-inventory` exercise historical regression cases.
-One accepted program is one candidate, not one design per parameter value.
-Neither successful replay nor a new program ID establishes novelty.
-See [quality evidence and limitations](docs/quality.md).
-
-![Section through the housing seat, face groove and two counterbored mounting holes](docs/housing-section.svg)
-
-This section comes from a plane cut through the exported STEP solid, not the
-feature sketch. Change the bearing seat diameter, depth or bolt circle and
-rebuild to inspect how the shoulder, register and mounting pattern move.
+Use `--candidates 3` to explore three independent designs for the same
+frozen problem. Each starts empty, without another candidate’s program,
+measurements or score. The total turn limit is shared, **not multiplied**.
+Compare the results in `competition.json`. See [competing starts](docs/session.md#competing-starts)
+and [quality limitations](docs/quality.md). The CLI has no component library,
+family selector, or reference program fallback. The probe examples below
+are tool demonstrations; they are never injected into a session.
 
 ## Recover and edit a STEP export
 
 Every newly released STEP carries its accepted construction history and a
-measured face/edge graph, including individual assembly components. A matching
+measured face/edge graph. A matching
 `.step.json` companion is written alongside it. With the offline environment
 below, try copying **just the STEP** to a new location:
 
 ```sh
 mkdir -p artifacts
-./data-gen cad-build bushing artifacts/original
-cp artifacts/original/model.step artifacts/copied.step
+cp /private/new-run/model.step artifacts/copied.step
 ./data-gen cad-history artifacts/copied.step --replay > artifacts/history.json
-./data-gen cad-history artifacts/copied.step --probe --parameters '{"bore":18,"length":32}' > artifacts/edit.json
+./data-gen cad-history artifacts/copied.step --probe > artifacts/edit.json
 ./data-gen cad-probe artifacts/edit.json
 ```
 
@@ -67,8 +62,7 @@ that the designs match. To check that a larger bore removes material only
 inside a specified cylinder, try:
 
 ```sh
-./data-gen cad-build bushing artifacts/larger --parameters '{"bore":18}'
-./data-gen cad-diff artifacts/original/model.step artifacts/larger/model.step \
+./data-gen cad-diff /private/original.step /private/larger.step \
   --policy '{"windows":[["z",0,0,-29,34,10]],"mode":"remove","minimum_change_mm3":1}'
 ```
 
@@ -139,7 +133,7 @@ In a session, `repair` compares proposed edits, while `fit` searches up to
 can promote a shortlisted candidate; neither pixels nor sampled points can.
 See [search protocol, evidence and limits](docs/session.md#measured-repair).
 
-## Offline environment and regression fixtures
+## Offline environment and tests
 
 Use Linux with Python 3.11, the pinned `requirements.txt`, Gmsh runtime libraries,
 Ruff, `/usr/bin/prlimit` and `/usr/bin/bwrap` with namespace isolation enabled.
@@ -147,14 +141,6 @@ Set `PYTHON` to the absolute interpreter in your environment. From the checkout:
 
 ```sh
 mkdir -p artifacts
-./data-gen cad-program manifold artifacts/manifold
-./data-gen cad-verify artifacts/manifold
-./data-gen cad-carrier artifacts/bearing --od 34
-./data-gen cad-verify artifacts/bearing
-./data-gen cad-build sink artifacts/sink --parameters '{"fins":10}'
-./data-gen cad-build housing artifacts/housing --parameters '{"seat":48,"depth":20,"pcd":84}'
-./data-gen cad-verify artifacts/housing
-./data-gen cad-library artifacts/library
 ./ops/ci.sh
 ```
 
@@ -164,48 +150,6 @@ published revision, runs CI locally in that clone and checks the remote again.
 It needs GitHub read access and the same absolute `PYTHON` path as CI. This is
 not a server-side required status check.
 
-Use new destinations. `cad-library` checks 31 archived design briefs in
-`briefs`, `studio` and `pilot` (207 total parameter combinations, **not** 207
-distinct designs). Only complete passing families are exported. The current
-wall screen withholds `bleed` and `return_line` (29 packages, 197 published
-assignments). See `withheld` in `collection.json` for measurements. The
-library also rejects matching nominal measurement signatures.
-`cad-collection` separately exercises four dimensional recipes.
-The carrier is a coordinated four-component assembly. These are synthetic
-references, not a general manufacturability or model-performance benchmark.
-
-## Rebuild archived sections (regression only)
-
-```sh
-./data-gen cad-briefs
-./data-gen cad-program channel_20_24_3 artifacts/channel
-./data-gen cad-verify artifacts/channel
-./data-gen cad-library artifacts/extended --include-sections
-```
-
-These fixtures check compatibility with old section configurations. They
-are not a vocabulary for generation, a training corpus or evidence of
-generalization. See [archive counts](docs/quality.md) and
-[section conventions](docs/cad.md#section-configurations).
-
-## Author against an archived brief (regression only)
-
-```sh
-./data-gen cad-author manifold artifacts/repair --author scripted-v1 \
-  --command "$PYTHON" "$PWD/examples/manifold_replay.py"
-./data-gen cad-verify artifacts/repair/accepted
-```
-
-The example intentionally drills a blind outlet, reads the measured violation
-and replaces its program. `--command` is an operator-trusted offline adapter,
-not model input. The isolated adapter receives the fixed requirements but not
-the reference program. It returns `{"program":[...]}`. The checked language in
-`data_gen/program.py` supports up to 64 named additive/subtractive features,
-parameter references, profile extrusions and revolutions. No model code runs.
-Only the successfully rebuilt package belongs in a dataset; keep `attempts/`
-private. To check one proposal without an adapter, use `cad-program` with
-`--proposal FILE`. These offline commands do not call the API.
-
-Use `data_gen` for Python imports. See [exchange contracts](docs/cad.md).
-The offline broker's `simulator.py` is a fixture provider for agent
-accounting tests, not an engineering simulator.
+Use new output directories. The offline broker’s simulator is a fixture
+provider for accounting tests, not an engineering simulator. Older files
+that need deleted Python recipes are covered by the [migration notes](docs/history.md#legacy-exports).

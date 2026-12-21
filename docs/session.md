@@ -41,6 +41,39 @@ The private evidence binds `origin.json` and `parameter-challenges.json`.
 Keep those files and all run logs private. These checks do not validate
 the prose, certify manufacturing or prove novelty.
 
+## Competing starts
+
+For `cad-session` or `cad-openai`, set `--candidates 2` through `4` before
+`--command` (default 1). The total `--turns` limit is shared across all
+starts. If using `--from-goal`, the brief and checks are generated once,
+using two turns. Split the remainder evenly, giving spare turns to the first
+starts. Each must have at least two turns. Unused turns do not roll over.
+The online spending limit is also shared. A transport error stops new starts.
+
+Each author starts empty with the same public requirements and a different
+architecture exploration instruction. There is no list of part families,
+no sibling history and no private verdict in the prompt. This is context
+separation, not a guarantee of statistical independence or originality.
+Each `candidate-N` directory is a normal session. The root contains a private
+`competition.json`, not a winner STEP. A successful competition means at least
+one passing submission and completed comparisons, not that all candidates
+passed. Review unsuccessful attempts as well as the shortlist.
+
+The evaluator replays passing designs and compares every pair of their STEP
+solids at **every** matching setting in the shared task frame. It reports
+material intersection over union (IoU), symmetric difference and changes in
+boundary Euler characteristic. A pair within 1e-6 mm³ difference throughout
+is `same_solid`. Otherwise any IoU ≥0.99 or matching scale-normalized area
+and principal inertia signature at any setting triggers `similarity_review`.
+The latter screen is insensitive to translation, rotation and uniform scale,
+but can collide; it is not a rigid registration test. Remaining pairs are
+`different_geometry`, not certified novel. The shortlist keeps passing starts
+in index order only when different from all earlier retained starts. Identical
+programs or similar geometry are not counted as additional shortlist entries.
+All successful submissions remain available for review. Failure to establish
+a comparison yields `unverified` without a shortlist. This is a bounded
+within-task comparison, not corpus-wide deduplication.
+
 ## From an externally specified task
 
 Run from the checkout with the normal offline environment:
@@ -78,7 +111,6 @@ program and feedback including calls_remaining. Emit one JSON object on stdout:
   the top-level nominal `model.step` and `model.step.json`. These contain
   the public brief, accepted program, parameter axes, measured edit outcomes
   and [STEP-local graph](history.md). Review for disclosure before sharing.
-  This is not a cad-verify package.
   Each successful case must have the expected checks, matching input and
   STEP digests, effective source operations and consistent probe counts.
   A separate worker rebuilds nominal geometry and must reproduce the normalized
@@ -221,7 +253,6 @@ surface centroid and OCC bounding boxes (not precise support limits). Use
 `offset` for pages of 12. Queries are read-only and recomputed each build;
 no stable topology IDs or construction references are implied. Source formulas
 survive in submission.json; each case records literal expanded worker inputs.
-The older catalog and fixed-brief authoring dialects are unchanged.
 
 ## Circular arc sketches
 

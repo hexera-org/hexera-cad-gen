@@ -177,19 +177,6 @@ def turn_volume(loop):
     )
 
 
-def attachment(loop, op):
-    """Return the two radii for the single planar rim pair used by V16."""
-    on = loop[:, 1] == 0
-    if (
-        op not in ("cut", "add")
-        or on.sum() != 2
-        or not (on & np.roll(on, 1)).any()
-        or np.any(loop[:, 1] * (1 if op == "add" else -1) < 0)
-    ):
-        raise ValueError("expected one annular attachment at local height zero")
-    return sorted(loop[on, 0])
-
-
 def revolve(shape):
     x, y, z = shape[1:4]
     (loop,) = loops(shape)
@@ -263,13 +250,3 @@ def interfaces(shape):
             near = middle + inward * MINIMUM / 4
             yield near, vertical
             yield near + vertical * shape[4], vertical
-
-
-def rotate(shape):
-    x, y, z, h = shape[1:5]
-    result = ["profile", -y, x, z, h]
-    for loop in loops(shape):
-        result.append(len(loop))
-        for u, v in loop:
-            result.extend([-float(v), float(u)])
-    return result

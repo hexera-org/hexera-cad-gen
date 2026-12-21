@@ -60,85 +60,6 @@ def setting(values, facts, *, extended=True):
     }
 
 
-def package_histories(files, design_id, construction):
-    design, meta, report = (
-        loads(files[name + ".json"]) for name in ("design", "metadata", "verification")
-    )
-    family = design["family"]
-    roles = {}
-    for filename in sorted(k for k in files if k.endswith(".step")):
-        role = filename.removesuffix(".step")
-        source = {"recipe": design["recipe"], "construction": construction}
-        if construction == "catalog_recipe":
-            row = report["nominal"]
-            facts, trace = row["step"], row["operations"]
-            source.update(
-                program=design["features"],
-                values=design["parameters"],
-                ranges=design["requirements"]["ranges"],
-            )
-            settings = [setting(source["values"], facts)] + [
-                setting({**source["values"], **r["edit"]}, r["step"])
-                for r in report["regenerations"]
-            ]
-            intent = {
-                k: v
-                for k, v in meta.items()
-                if k not in ("measured_step", "units", "handedness")
-            }
-            intent["rules"] = row["rules"]
-        elif construction == "bounded_feature_program":
-            row = report["grid"][0]
-            facts, trace = row["facts"], row["trace"]
-            source.update(
-                program=design["program"],
-                values=row["parameters"],
-                axes=design["parameters"],
-                brief_id=design["brief_id"],
-            )
-            settings = [setting(r["parameters"], r["facts"]) for r in report["grid"]]
-            intent = {
-                k: v for k, v in meta.items() if k not in ("measured_step", "units")
-            }
-        elif construction == "coordinated_carrier":
-            row = report["components"][role]
-            facts, trace = row["facts"], row["trace"]
-            source.update(
-                program=design["features"][role],
-                values={"od_mm": design["od_mm"]},
-                ranges={"od_mm": [28, 34, 34]},
-            )
-            settings = [setting(source["values"], facts)]
-            intent = {
-                "frame": meta["frame"],
-                "authored": meta["authored_roles"][role],
-                "unknown": meta["unknown"],
-                "assembly_interfaces": [r for r in meta["interfaces"] if role in r[:2]],
-                "measured_fit": meta["measured_fit"],
-                "rims_xy_z_radius_mm": meta["measured_rims_xy_z_radius_mm"][role],
-            }
-        else:
-            raise ValueError("unknown construction")
-        step, sidecar = release(
-            files[filename],
-            design_id=design_id,
-            family=family,
-            role=role,
-            source=source,
-            intent=intent,
-            facts=facts,
-            trace=trace,
-            settings=settings,
-        )
-        files[filename] = step
-        files[filename + ".json"] = sidecar
-        roles[filename] = filename + ".json"
-        if "step_sha256" in row:
-            row["geometry_step_sha256"] = row["step_sha256"]
-            row["step_sha256"] = wire.digest(step)
-    return roles, report
-
-
 def session_history(step, program, settings, row, public):
     from .language import VERSION
 
@@ -187,6 +108,15 @@ def recover(path, *, replay=False):
         )
     ):
         raise ValueError("companion metadata mismatch")
-    if replay and _worker(step) != step:
-        raise ValueError("construction replay mismatch")
-    return loads(sidecar)
+    result = loads(sidecar)
+    if replay:
+        if result["history"]["source"]["recipe"] in (
+            "data-gen/cad/1",
+            "data-gen/carrier/1",
+        ):
+            raise ValueError(
+                "legacy generator removed; use revision 0c5209b for replay"
+            )
+        if _worker(step) != step:
+            raise ValueError("construction replay mismatch")
+    return result
