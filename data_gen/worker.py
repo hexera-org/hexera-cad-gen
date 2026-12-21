@@ -6,7 +6,7 @@ from pathlib import Path
 
 import gmsh
 
-from .cad import bores, walls
+from .cad import bores, finishing, walls
 from .cad.quality import reference_overlap
 from .cad.slices import sections
 from .crosscheck import compare, gauge_conflicts
@@ -31,13 +31,23 @@ def face_page(query):
             > query["within"] ** 2
         ):
             continue
+        attributes = finishing.face_properties(face, query)
+        if attributes is None:
+            continue
         area = model.occ.getMass(*face)
         bounds = model.getBoundingBox(*face)
-        matches.append((kind, tuple(center), area, tuple(bounds), face))
+        matches.append((kind, tuple(center), area, tuple(bounds), face, attributes))
     start = query.get("offset", 0)
     groups = {}
-    for kind, center, area, bounds, face in sorted(matches)[start : start + 12]:
-        measured = {"centroid_mm": center, "area_mm2": area, "occ_bounds_mm": bounds}
+    for kind, center, area, bounds, face, attributes in sorted(matches)[
+        start : start + 12
+    ]:
+        measured = {
+            "centroid_mm": center,
+            "area_mm2": area,
+            "occ_bounds_mm": bounds,
+            **attributes,
+        }
         if kind == "Cylinder":
             measured.update(bores.cylinder(face))
         groups.setdefault(kind, []).append(measured)
@@ -49,7 +59,15 @@ def measure(case, directory):
     trace = []
     gmsh.clear()
     gmsh.model.add("candidate")
-    build(case["steps"], trace)
+    try:
+        build(case["steps"], trace)
+    except finishing.FinishError as exc:
+        return {
+            "status": "unverified",
+            "finish_error": {"operation_index": len(trace), **exc.details},
+            "trace": trace,
+        }
+    tools = finishing.tools(trace)
     before = shape_facts()
     gmsh.write(str(path))
     # Only the exploratory tool can omit gauges. Acceptance always uses inspect_step.
@@ -67,8 +85,15 @@ def measure(case, directory):
         )
     checks = result["checks"]
     if result["structure"] == "pass" and case["spec"]["regions"]:
-        checks.update(gauge_conflicts(case, checks))
+        checks.update(gauge_conflicts({**case, "steps": tools}, checks))
     import_step(path)
+    if trace[-1]["op"] in finishing.OPS:
+        try:
+            checks["edge_finish"] = finishing.verify(path, case["steps"], trace)
+        except Exception:  # noqa: BLE001 - never authorize an unverified finish
+            checks["edge_finish"] = {"status": "unverified"}
+    if "required_finishes" in case and result["structure"] == "pass":
+        checks["required_finishes"] = finishing.inspect(case["required_finishes"])
     if "through_bores" in case and result["structure"] == "pass":
         try:
             checks.update(bores.inspect(case["through_bores"], case["spec"]["bounds"]))
@@ -76,7 +101,9 @@ def measure(case, directory):
             checks["through_bores"] = {"status": "unverified"}
     if case.get("preview") and "faces" in case:
         result["face_page"] = face_page(case["faces"])
-    comparison = compare(result["facts"]["bounds"], case["steps"])
+    if case.get("preview") and "edges" in case and result["structure"] == "pass":
+        result["edge_page"] = finishing.page(case["edges"])
+    comparison = compare(result["facts"]["bounds"], tools)
     ineffective = [s["id"] for s in trace if not s["effective"]]
     checks["effective_steps"] = {
         "status": "fail" if ineffective else "pass",
@@ -111,7 +138,14 @@ def measure(case, directory):
         "case_id": key(
             {
                 k: case[k]
-                for k in ("steps", "values", "spec", "minimum_web_mm", "through_bores")
+                for k in (
+                    "steps",
+                    "values",
+                    "spec",
+                    "minimum_web_mm",
+                    "through_bores",
+                    "required_finishes",
+                )
                 if k in case
             }
         ),

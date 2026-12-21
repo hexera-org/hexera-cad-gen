@@ -18,6 +18,16 @@ def margin(points, shape):
     """Positive strictly inside. Minimum distance to a primitive constraint in mm."""
     kind, x, y, z, *dims = shape
     p = points - [x, y, z]
+    if kind in ("corner_fillet", "corner_chamfer"):
+        a, b = np.array(dims[:3]), np.array(dims[3:6])
+        length, r = dims[6:]
+        u, v, w = p @ a, p @ b, p @ np.cross(a, b)
+        base = np.minimum(np.minimum(u, v), np.minimum(w, length - w))
+        if kind == "corner_chamfer":
+            return np.minimum(base, (r - u - v) / math.sqrt(2))
+        return np.minimum(
+            np.minimum(base, np.minimum(r - u, r - v)), np.hypot(u - r, v - r) - r
+        )
     if kind in sketch.KINDS:
         return sketch.margin(p, shape)
     if kind == "sphere":

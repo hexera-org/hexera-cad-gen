@@ -17,7 +17,7 @@ from ..program import identifier, number
 from ..recheck import stable_step
 from ..run import attempt, write
 from ..strict import key, loads
-from . import bores, edits, walls
+from . import bores, edits, finishing, walls
 from .history import session_history, setting
 from .language import VERSION, FeatureError, gauges, lower
 from .repair import fit, patch, search
@@ -26,7 +26,7 @@ from .slices import PLANES, sheet
 TOOLS = (
     "Choose the architecture and return one JSON action per turn. "
     'Start with {"tool":"build","program":[{"id":"stock","op":"add","shape":[...]}]}. '
-    "Use 1..64 steps; first add, then add or cut. Unique lowercase identifiers. "
+    "Use 1..64 steps; first add, then add or cut, optionally finish last. Unique lowercase identifiers. "
     + author.PRIMITIVES.removesuffix(
         "Use every parameter by exact string reference $name. No expressions. "
     )
@@ -35,6 +35,8 @@ TOOLS = (
     "Optional step field repeat is a positive integer or $count. idx is zero-based within that step. "
     'Example: {"id":"row","op":"cut","repeat":4,"shape":["z","=5+idx*10",6,-1,12,2]}. '
     "Maximum 64 expanded steps. source_indices maps expanded steps to zero-based source features. "
+    'Preview candidate convex 90-degree straight edges with edges:{"direction":[0,0,1]} plus optional near, within (midpoint distance in mm) and offset. '
+    'One terminal step e.g. {"id":"round","op":"fillet","shape":["edges",2,0,0,1,4]} uses radius or equal-leg chamfer size, direction XYZ and exact expected count (1..16). Append cx,cy,cz,within for midpoint filtering. Use only isolated full-length edges with square ends. For finished parts use repair, not fit. '
     "For any sketch plane use [profile3d,x,y,z,height,nx,ny,nz,ux,uy,uz,n,u1,v1,...]. Project the U hint onto the plane; V = normal cross U. "
     'Optional feature constraints on profile, profile3d or revolve solve literal seed vertices (zero-based across loops). Example triangle: [["at",0,0,0],["horizontal",0,1],["du",0,1,8],["vertical",0,2],["dv",0,2,4]]. '
     "Use exactly two independent scalar equations per vertex. at, midpoint(point,end1,end2), mirror_u or mirror_v(pair,axis position) count twice. Other rules: u/v(vertex,value), du/dv/length(pair,value), horizontal/vertical(pair), equal/parallel/perpendicular(two pairs). Targets allow formulas. "
@@ -42,7 +44,7 @@ TOOLS = (
     + "Build replaces the whole design. To change named steps or append new ones, use "
     '{"tool":"edit","steps":[...]} with complete steps. To measure again use {"tool":"inspect"}. '
     'Use {"tool":"restore","turn":N} to return to an earlier build or edit and remeasure. '
-    "Any of these may include faces ({} or filters kind e.g. Cylinder or Plane, near:[x,y,z] with within in mm for centroid distance, offset for pages of 12), values (complete parameter assignment) and regions "
+    "Any of these may include faces ({} or filters kind e.g. Cylinder or Plane, normal:[x,y,z] for outward planar normals, loops for boundary loop count, near:[x,y,z] with within in mm for centroid distance, offset for pages of 12), values (complete parameter assignment) and regions "
     '({"id":"clearance","expect":"void" or "material","shape":[...]} with optional repeat and local idx, up to 16 expanded regions). '
     'Request STEP cross-sections with sections e.g. {"z":3,"y":10} (one interior coordinate in mm per axis). '
     "Cylinder faces report axis, diameter and inward (hole vs outer wall). Optional minimum_web_mm can tighten the default 0.5 mm wall screen. "
@@ -68,7 +70,15 @@ def fields(obj, required, optional=()):
 
 
 _ABSENT = object()
-_QUERIES = ["values", "regions", "faces", "sections", "through_bores", "minimum_web_mm"]
+_QUERIES = [
+    "values",
+    "regions",
+    "faces",
+    "edges",
+    "sections",
+    "through_bores",
+    "minimum_web_mm",
+]
 
 
 def _inspection(options, values, bounds, *, preview=False):
@@ -93,6 +103,7 @@ def measure(
     root,
     faces=_ABSENT,
     sections=_ABSENT,
+    edges=_ABSENT,
     **inspection,
 ):
     if not isinstance(values, dict) or len(values) > 6:
@@ -121,8 +132,43 @@ def measure(
         "values": values,
         "spec": {"bounds": bounds, "regions": regions},
     }
+    if edges is not _ABSENT:
+        fields(edges, ["direction"], ["near", "within", "offset"])
+        direction = edges["direction"]
+        if (
+            not isinstance(direction, list)
+            or len(direction) != 3
+            or sum(number(v) ** 2 for v in direction) < 1e-16
+            or type(edges.get("offset", 0)) is not int
+            or not 0 <= edges.get("offset", 0) <= 100000
+            or ("near" in edges) != ("within" in edges)
+        ):
+            raise ValueError("invalid edge query")
+        if "near" in edges:
+            if (
+                not isinstance(edges["near"], list)
+                or len(edges["near"]) != 3
+                or number(edges["within"]) < 0
+            ):
+                raise ValueError("invalid edge location")
+            for coordinate in edges["near"]:
+                number(coordinate)
+        case["edges"] = edges
     if faces is not _ABSENT:
-        fields(faces, [], ["kind", "near", "within", "offset"])
+        fields(faces, [], ["kind", "near", "within", "offset", "normal", "loops"])
+        if "normal" in faces:
+            normal = faces["normal"]
+            if (
+                faces.get("kind", "Plane") != "Plane"
+                or not isinstance(normal, list)
+                or len(normal) != 3
+                or sum(number(v) ** 2 for v in normal) < 1e-16
+            ):
+                raise ValueError("invalid planar normal")
+        if "loops" in faces and (
+            type(faces["loops"]) is not int or not 1 <= faces["loops"] <= 4096
+        ):
+            raise ValueError("invalid boundary loop count")
         offset = faces.get("offset", 0)
         if (
             type(offset) is not int
@@ -166,6 +212,17 @@ def measure(
             "source_indices": sources,
             **({"sketch_solutions": solutions} if solutions else {}),
             **({"face_page": row["face_page"]} if "face_page" in row else {}),
+            **({"edge_page": row["edge_page"]} if "edge_page" in row else {}),
+            **(
+                {
+                    "finish_error": {
+                        **row["finish_error"],
+                        "source_index": sources[row["finish_error"]["operation_index"]],
+                    }
+                }
+                if "finish_error" in row
+                else {}
+            ),
             "values": values,
             "facts": row.get("facts"),
             "checks": row.get("checks"),
@@ -253,6 +310,7 @@ def validate(task):
             "rectangular_pocket",
             "coaxial_taper",
             "through_bores",
+            "required_finishes",
             "minimum_web_mm",
             "edit_scopes",
         ],
@@ -270,11 +328,17 @@ def _case_spec(spec, values):
     basic = {
         k: v
         for k, v in spec.items()
-        if k not in ("through_bores", "minimum_web_mm", "edit_scopes")
+        if k
+        not in ("through_bores", "minimum_web_mm", "edit_scopes", "required_finishes")
     }
     basic["regions"] = gauges(spec["regions"], values)
     requirements(basic, values)
-    return {"spec": basic, **_inspection(spec, values, spec["bounds"])}
+    case = {"spec": basic, **_inspection(spec, values, spec["bounds"])}
+    if "required_finishes" in spec:
+        case["required_finishes"] = finishing.contract(
+            spec["required_finishes"], values
+        )
+    return case
 
 
 def _confirmed(case, row, root):
@@ -294,6 +358,17 @@ def _confirmed(case, row, root):
         *("bore_count:" + b["shape"][0] for b in case.get("through_bores", [])),
         *(k for k in ("rectangular_pocket", "coaxial_taper") if k in spec),
     }
+    if "required_finishes" in case:
+        expected.add("required_finishes")
+        if checks["required_finishes"]["matched_faces"] != len(
+            case["required_finishes"]
+        ):
+            raise ValueError("invalid finish count")
+    if case["steps"][-1]["op"] in finishing.OPS:
+        expected.add("edge_finish")
+        finishing.validate_evidence(
+            case["steps"][-1], row["trace"][-1], checks["edge_finish"]
+        )
     if (
         row["case_id"] != key(payload)
         or structure != "pass"
@@ -320,7 +395,9 @@ def _confirmed(case, row, root):
             or not evidence["fixture_mm3"] > 0
         ):
             raise ValueError("inconsistent gauge evidence")
-    validate_comparison(row["crosscheck"], case, facts)
+    validate_comparison(
+        row["crosscheck"], {**case, "steps": finishing.tools(row["trace"])}, facts
+    )
     path = root / case["id"] / "part.step"
     if path.is_symlink() or not path.is_file():
         raise ValueError("missing STEP")
@@ -334,6 +411,7 @@ def evaluate(program, grid, spec, root, *, public=None, revision_id=None):
     seen = set()
     manifest = []
     settings = []
+    selection = None
     for i, values in enumerate(grid):
         case = {
             "id": f"check-{i}",
@@ -351,6 +429,16 @@ def evaluate(program, grid, spec, root, *, public=None, revision_id=None):
             }
         try:
             step = _confirmed(case, row, root)
+            if case["steps"][-1]["op"] in finishing.OPS:
+                rails = row["trace"][-1]["selected_edges"]
+                if not i:
+                    selection = rails
+                elif not finishing.same_selection(selection, rails):
+                    return {
+                        "status": "unverified",
+                        "checked": i + 1,
+                        "selection_changed": True,
+                    }
             signature = measurement_key(row["facts"])
         except (ValueError, TypeError, KeyError, IndexError, ArithmeticError, OSError):
             return {"status": "unverified", "checked": i + 1}

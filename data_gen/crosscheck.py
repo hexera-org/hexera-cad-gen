@@ -12,6 +12,18 @@ def interfaces(shape):
     """Tool face centres, caps and radial samples, with transverse directions."""
     kind, x, y, z, *dims = shape
     origin = np.array([x, y, z], dtype=float)
+    if kind in ("corner_fillet", "corner_chamfer"):
+        a, b = np.array(dims[:3]), np.array(dims[3:6])
+        length, r = dims[6:]
+        for zfrac in (0.2, 0.5, 0.8):
+            center = origin + np.cross(a, b) * length * zfrac
+            for f in (0.2, 0.5, 0.8):
+                if kind == "corner_fillet":
+                    radial = np.cos(f * np.pi / 2) * a + np.sin(f * np.pi / 2) * b
+                    yield center + r * (a + b - radial), radial
+                else:
+                    yield center + r * (f * a + (1 - f) * b), (a + b) / np.sqrt(2)
+        return
     if kind in sketch.KINDS:
         yield from sketch.interfaces(shape)
         return
@@ -153,7 +165,7 @@ def probe_points(bounds, steps, seed):
     for step in steps:
         kind, x, y, z, *dims = step["shape"]
         origin = np.array([x, y, z], dtype=float)
-        if kind in sketch.KINDS:
+        if kind in (*sketch.KINDS, "corner_fillet", "corner_chamfer"):
             yield np.array(
                 [
                     p + sign * d * 0.0001

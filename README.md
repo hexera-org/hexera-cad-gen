@@ -63,6 +63,11 @@ offline adapter chooses the construction, measurements, edits and submission.
 `cad-probe` is the standalone measurement tool. See [protocol](docs/session.md).
 Neither command includes a model or contacts a provider.
 
+For a bored plate with editable edge fillets, try
+`./data-gen cad-probe examples/finished-plate.json --sheet /tmp/plate.png`.
+See [edge selection and finishing](docs/session.md#edge-selection-and-finishing)
+for the supported geometry, independent finish requirements and limits.
+
 With `data-gen/features/2`, a single named cut can describe a row or bolt
 circle. Change the count, pitch or hole diameter without rewriting individual
 cuts. The [runnable probe](docs/session.md#session-feature-language-data-genfeatures2)

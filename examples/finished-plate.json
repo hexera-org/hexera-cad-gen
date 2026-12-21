@@ -1,0 +1,14 @@
+{
+  "bounds": [0, 0, 0, 40, 30, 8],
+  "values": {"radius": 3, "bore": 10},
+  "program": [
+    {"id":"blank","op":"add","shape":["box",0,0,0,40,30,8]},
+    {"id":"seat","op":"cut","shape":["z",20,15,-1,10,"=bore/2"]},
+    {"id":"corners","op":"fillet","shape":["edges","$radius",0,0,1,4]}
+  ],
+  "through_bores":[{"id":"seat","shape":["z",20,15,0,8,"=bore/2"],
+                    "center_tolerance_mm":0.001,"diameter_tolerance_mm":0.001}],
+  "regions":[{"id":"land","expect":"material","shape":["ring_z",20,15,0,8,"=bore/2",10]}],
+  "sections":{"z":4},
+  "faces":{"kind":"Cylinder"}
+}

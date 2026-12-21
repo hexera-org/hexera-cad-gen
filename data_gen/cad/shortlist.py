@@ -14,12 +14,15 @@ from ..program import identifier
 from ..run import write
 from ..strict import key, loads
 from .constraints import SIGNATURES
+from .finishing import OPS as FINISHES
 from .language import gauges, lower
 
 
 def variables_for(program, variables):
     if not program or not isinstance(variables, list) or not 1 <= len(variables) <= 4:
         raise ValueError("invalid fit request")
+    if any(s["op"] in FINISHES for s in program):
+        raise ValueError("use measured repair for finished geometry")
     features = {step["id"]: step for step in program}
     space = {}
     for var in variables:

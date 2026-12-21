@@ -51,7 +51,12 @@ def _attribute(samples, steps):
             & (sign * margin(points + offsets, shape) < -1e-7)
         )
         if hits.any():
-            candidates.append({"operation_index": i, "hits": int(hits.sum())})
+            candidates.append(
+                {
+                    "operation_index": step.get("operation_index", i),
+                    "hits": int(hits.sum()),
+                }
+            )
     return {"samples": len(samples), "candidates": candidates}
 
 

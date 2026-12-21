@@ -2,7 +2,7 @@
 
 from collections import Counter
 from itertools import product
-from math import fsum, isclose, isfinite, prod
+from math import dist, fsum, isclose, isfinite, pi, prod
 
 from ..strict import key
 from . import VERSION, catalog
@@ -135,6 +135,91 @@ def topology(record):
         ),
         "inconsistent graph measurements",
     )
+
+
+def finishes(record):
+    """Check selection records without loading the CAD runtime or running source."""
+    source = record["source"]["program"]
+    nodes = record["construction_graph"]
+    ops = record["operations"]
+    for i, (feature, node) in enumerate(zip(source, nodes, strict=True)):
+        finished = feature["op"] in ("fillet", "chamfer")
+        _check(
+            finished == ("finishes" in node), "missing or unexpected finish evidence"
+        )
+        if not finished:
+            continue
+        _check(
+            i == len(source) - 1
+            and i > 0
+            and node["operations"] == [len(ops) - 1]
+            and ops[-1]["op"] == feature["op"],
+            "invalid finish operation",
+        )
+        rows = node["finishes"]
+        _check(
+            isinstance(rows, list) and len(rows) == len(record["tested_settings"]),
+            "incomplete finish settings",
+        )
+        for j, row in enumerate(rows):
+            shape = row["selector"]
+            rails = row["selected_edges"]
+            check = row["verification"]
+            _check(
+                type(row["setting_index"]) is int
+                and row["setting_index"] == j
+                and isinstance(shape, list)
+                and len(shape) in (6, 10)
+                and shape[0] == "edges"
+                and all(map(_numeric, shape[1:]))
+                and shape[1] >= 0.001
+                and isinstance(rails, list)
+                and type(shape[5]) is int
+                and 1 <= shape[5] == len(rails) <= 16,
+                "invalid finish selector",
+            )
+            if not j:
+                _check(
+                    key(shape) == key(ops[-1]["shape"])
+                    and key(rails) == key(ops[-1]["selected_edges"]),
+                    "finish trace mismatch",
+                )
+            for rail in rails:
+                for field in (
+                    "start_mm",
+                    "end_mm",
+                    "midpoint_mm",
+                    "inward_u",
+                    "inward_v",
+                ):
+                    _vector(rail[field], 3)
+                p, q = rail["start_mm"], rail["end_mm"]
+                _check(
+                    _numeric(rail["length_mm"])
+                    and rail["length_mm"] > 0
+                    and isclose(dist(p, q), rail["length_mm"], abs_tol=1e-8)
+                    and dist(
+                        rail["midpoint_mm"],
+                        [(a + b) / 2 for a, b in zip(p, q, strict=True)],
+                    )
+                    < 1e-8,
+                    "invalid finish endpoints",
+                )
+            factor = 1 - pi / 4 if feature["op"] == "fillet" else 0.5
+            expected = factor * shape[1] ** 2 * fsum(r["length_mm"] for r in rails)
+            _check(
+                check["status"] == "pass"
+                and type(check["matched_faces"]) is int
+                and check["matched_faces"] == len(rails)
+                and check["excess_mm3"] == check["missing_mm3"] == 0
+                and all(
+                    _numeric(check[k])
+                    and check[k] > 0
+                    and isclose(check[k], expected, rel_tol=1e-7, abs_tol=1e-7)
+                    for k in ("removed_mm3", "expected_removed_mm3")
+                ),
+                "invalid finish measurements",
+            )
 
 
 def sketch_solutions(record):

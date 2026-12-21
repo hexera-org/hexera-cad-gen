@@ -11,6 +11,8 @@ import numpy as np
 from ..program import compile_steps, identifier, number
 from ..sketch import KINDS, PLANE_ITEMS, loops
 from .constraints import ConstraintError, solve
+from .finishing import OPS as FINISHES
+from .finishing import selector
 
 VERSION = "data-gen/features/2"
 OPS = {
@@ -130,6 +132,7 @@ def lower(program, values, *, require_all=False, solutions=None, dependencies=No
         raise FeatureError(-1, "expected_1_to_64_features")
     all_used = set()
     remaining_vertices = 192
+    finish = None
     flat = []
     sources = []
     names = set()
@@ -147,6 +150,30 @@ def lower(program, values, *, require_all=False, solutions=None, dependencies=No
             name = identifier(step["id"])
         except ValueError:
             raise FeatureError(index, "invalid_identifier") from None
+        if step["op"] in FINISHES:
+            if (
+                not index
+                or index != len(program) - 1
+                or name in names
+                or set(step) != {"id", "op", "shape"}
+                or not isinstance(step["shape"], list)
+                or len(step["shape"]) not in (6, 10)
+                or step["shape"][0] != "edges"
+            ):
+                raise FeatureError(index, "expected_one_terminal_finish")
+            try:
+                shape = ["edges", *(scalar(v, values, used) for v in step["shape"][1:])]
+                selector(shape)
+            except (ValueError, ArithmeticError, SyntaxError):
+                raise FeatureError(index, "invalid_edge_selector") from None
+            if len(flat) >= 64 or any(s["id"] == name for s in flat):
+                raise FeatureError(index, "invalid_finish_id_or_budget")
+            if dependencies is not None:
+                dependencies.append(sorted(used))
+            all_used.update(used)
+            sources.append(index)
+            finish = {**step, "shape": shape}
+            break
         if name in names or step["op"] not in (("add", "cut") if index else ("add",)):
             raise FeatureError(index, "duplicate_id_or_invalid_operation")
         names.add(name)
@@ -211,7 +238,10 @@ def lower(program, values, *, require_all=False, solutions=None, dependencies=No
     if require_all and not set(values) <= all_used:
         raise FeatureError(-1, "unused_parameter")
     try:
-        return compile_steps(flat, {}), sources
+        compiled = compile_steps(flat, {})
+        if finish is not None:
+            compiled.append(finish)
+        return compiled, sources
     except (ValueError, TypeError):
         # Locate the first failing prefix only when validation fails.
         for end in range(1, len(flat) + 1):

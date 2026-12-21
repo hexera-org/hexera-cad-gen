@@ -140,16 +140,23 @@ def volume(entities):
 
 def build(steps, history):
     """Record every prefix, including redundant or destructive booleans."""
+    from .cad import finishing
+
     occ = gmsh.model.occ
     bodies = []
     previous = 0.0
     for step in steps:
-        tool = primitive(step["shape"])
-        if not bodies:
-            bodies = tool
+        selected = {}
+        if step["op"] in finishing.OPS:
+            bodies, rails = finishing.apply(bodies, step)
+            selected["selected_edges"] = rails
         else:
-            operation = occ.fuse if step["op"] == "add" else occ.cut
-            bodies, _ = operation(bodies, tool)
+            tool = primitive(step["shape"])
+            if not bodies:
+                bodies = tool
+            else:
+                operation = occ.fuse if step["op"] == "add" else occ.cut
+                bodies, _ = operation(bodies, tool)
         current = volume(bodies)
         if not math.isfinite(current):
             raise ValueError("non-finite operation volume")
@@ -157,6 +164,7 @@ def build(steps, history):
         history.append(
             {
                 **step,
+                **selected,
                 "solids": len(bodies),
                 "volume_mm3": current,
                 "delta_mm3": delta,

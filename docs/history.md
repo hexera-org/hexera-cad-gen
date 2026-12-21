@@ -59,6 +59,13 @@ need their original checkout for exact byte replay.
   equation count, rank, remaining degrees of freedom, redundancy, maximum
   residual, row-normalized condition number and iteration count. Replay
   solves the original constraints again, not just the final coordinates.
+* A terminal session fillet or chamfer stores `selected_edges` in the nominal
+  trace. Its construction node stores `finishes` in setting order. Each row
+  includes the resolved selector, sharp endpoints, midpoint, length, inward
+  local axes and verification (matched face count, predicted and measured
+  removal, and two residual volumes). Replay reselects on each rebuilt prefix
+  and rechecks the exported solid. The selections describe the **pre-finish**
+  body, not indices into the final graph. Private finish requirements stay out.
 * `tested_settings` reports measurements at each tested assignment. For catalog
   parts these are nominal plus individual endpoint challenges. `edit_effects`
   contrasts single-axis changes with nominal volume, area, face count and

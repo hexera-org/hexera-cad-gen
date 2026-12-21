@@ -55,7 +55,7 @@ the source feature responsible for expanded operation `i`. Invalid actions
 cost a turn and preserve the previous program. A valid build or edit that
 fails geometry checks is still editable and restorable.
 
-Standalone probe input uses `program`, `bounds`, optional `values`, `faces`, `sections`, `regions` and the inspection options below
+Standalone probe input uses `program`, `bounds`, optional `values`, `faces`, `edges`, `sections`, `regions` and the inspection options below
 as above, without `tool`. Read the JSON status, not just the process exit code.
 
 Each session costs 2–24 calls maximum (120 seconds per adapter, 30 per CAD
@@ -68,6 +68,72 @@ The adapter must not share secrets or prior evaluations across trials. The
 task digest is not authentication. Tests are only as good as the supplied
 requirements; passing is not evidence of novelty, generalization or production
 qualification. The Python callback used by tests is trusted, not a sandbox.
+
+## Edge selection and finishing
+
+Inspect the sharp part before choosing a finish. For example:
+
+```json
+{"tool":"inspect","faces":{"normal":[0,0,1],"loops":2},"edges":{"direction":[0,0,1],"near":[0,0,4],"within":0.01}}
+```
+
+`normal` filters planar faces by outward direction. `loops` counts all
+boundary wires, including the outer wire. The edge query finds straight
+convex edges parallel to a nonzero vector, bounded by two perpendicular
+planes. `near` and `within` optionally restrict midpoint distance (mm,
+1e-6 numerical allowance). `edge_page` includes up to 12 sorted results
+starting at `offset` (default zero), total count, endpoints, midpoint,
+length and inward support normals. These are measurements on reimported STEP,
+not permanent names. No kernel tags are accepted. A candidate may still
+lack stock for the requested size.
+
+Add **one terminal feature** (counts toward the 64 expanded operations):
+
+```json
+{"id":"corners","op":"fillet","shape":["edges","$radius",0,0,1,4]}
+```
+
+The array encodes size (fillet radius or equal chamfer setback ≥0.001 mm),
+direction XYZ, expected count (integer 1–16), then optionally midpoint filter
+`cx,cy,cz,within`. Use `chamfer` instead of `fillet` for a 45° facet.
+Dimensions can be expressions. A wrong count fails rather than selecting
+the closest edge. The finish itself cannot have constraints or repeat.
+Only isolated, full-length prismatic corners with square end caps are
+supported. No interior blends, interacting corners or curved rails. Rotated
+parts can have smaller **finished** bounds. Diagnose `finish_error`, edit
+or restore an earlier revision; measured `repair` is available, analytical
+`fit` is not available after finishing. See `examples/finished-plate.json`.
+
+Each grid setting reselects the edges. Release and replay require a unique
+match to nominal by the ordered pair of inward plane normals. This allows
+translation and resizing but rejects rotated frames and repeated parallel
+corners with indistinguishable normals across settings. It cannot detect
+every substitution by a different edge with identical normals. Protect
+specific locations with private requirements and constrain edits separately.
+
+`edge_finish` checks exported face type, location, area, endpoints, adjacent
+planes and radius or bevel normal. A separate construction cuts triangular
+prisms or squares minus cylinders from the unmodified prefix. Both directed
+STEP differences must be empty. Removed volume must agree with length times
+`size² × (1 − π/4)` or `size² / 2`. Analytical membership, including samples
+on both sides of each finish, remains active. Booleans and STEP readback
+share OpenCASCADE; this is not cross-kernel validation.
+
+Optional `private.required_finishes` is independent of the submitted program.
+Example for one vertical rail on the plate:
+
+```json
+[{"id":"datum_corner","shape":["fillet","$radius",0,0,0,0,0,8,1,0,0,0,1,0]}]
+```
+
+After type and size specify sharp start XYZ, end XYZ and two orthogonal
+unit vectors U and V pointing into material, with U × V pointing along
+the edge. Each of 1–16 requirements must match a distinct, complete trimmed
+STEP face even if the design does not use a finish operation. Like gauges,
+requirements allow expressions and bounded `repeat`. Unlisted corners are
+not forbidden. Use material gauges to protect shoulders and mating lands.
+Run `python -B -m ops.finish_sweep --seed 83015` for the rotated-frame
+regression using closed-form support, area and volume checks.
 
 ## Session feature language (`data-gen/features/2`)
 
