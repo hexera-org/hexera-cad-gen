@@ -82,6 +82,13 @@ need their original checkout for exact byte replay.
   persistent topology names or oriented half-edges. Face records include
   area, surface type, centroid, OCC bounds, available sampled normals and
   cylinder data. Bounding boxes can overestimate trimmed extents.
+  For designs using `arcprofile` or `arcprofile3d`, every nominal STEP
+  `Circle` edge also stores `circle`: center, unit axis, midpoint, radius
+  and unsigned sweep in degrees. Measurements come from the trimmed STEP
+  curve, not the sketch bulges. A Boolean can split or erase source arcs,
+  and the axis follows curve parameterization, not wire orientation. The
+  original sketch and its signed bulges are retained separately. Histories
+  without arc sketches keep the earlier edge representation for byte replay.
 * `sampled_support` compares up to five on-face samples with analytical tools
   on both sides of the local normal. Each candidate references `operations`
   and reports how many samples support it. There can be zero or several; this

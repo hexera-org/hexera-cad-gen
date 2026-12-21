@@ -1,0 +1,25 @@
+{
+  "bounds": [0, 0, 0, 48, 30, 8],
+  "values": {"pitch": 18, "radius": 4},
+  "program": [
+    {"id":"plate","op":"add","shape":["box",0,0,0,48,30,8]},
+    {"id":"slot","op":"cut",
+     "shape":["arcprofile",24,15,-1,10,4, -8,-3,0, 8,-3,1, 8,3,0, -8,3,1],
+     "constraints":[
+       ["mirror_u",0,1,0], ["du",0,1,"$pitch"],
+       ["v",0,"=-radius"], ["smooth",0,1,2], ["radius",1,2,"$radius"],
+       ["smooth",1,2,3], ["smooth",2,3,0]
+     ]}
+  ],
+  "regions": [
+    {"id":"passage","expect":"void","shape":["box","=24-pitch/2","=15-radius",0,"$pitch","=2*radius",8]},
+    {"id":"ends","repeat":2,"expect":"void","shape":["z","=24+(idx-0.5)*pitch",15,0,8,"$radius"]},
+    {"id":"lands","expect":"material","shape":["box",0,0,0,48,30,8],"except":[
+      ["box","=24-pitch/2","=15-radius",0,"$pitch","=2*radius",8],
+      ["z","=24-pitch/2",15,0,8,"$radius"], ["z","=24+pitch/2",15,0,8,"$radius"]
+    ]}
+  ],
+  "faces":{"kind":"Cylinder"},
+  "arcs":{"near":[24,15,8],"within":12},
+  "sections":{"z":4}
+}

@@ -1,4 +1,4 @@
-"""Bounded straight-edged sections for extrusions and full Z revolutions."""
+"""Bounded sections for extrusions and full Z revolutions."""
 
 import math
 
@@ -10,12 +10,18 @@ MAX_VERTICES = 24
 MAX_LOOPS = 3
 MAX_ITEMS = 5 + 2 * MAX_VERTICES + MAX_LOOPS
 PLANE_ITEMS = MAX_ITEMS + 6
-KINDS = ("profile", "profile3d", "revolve")
+ARC_ITEMS = PLANE_ITEMS + MAX_VERTICES
+CURVED = ("arcprofile", "arcprofile3d")
+KINDS = ("profile", "profile3d", "revolve", *CURVED)
+
+
+def header(shape):
+    return 11 if shape[0] in ("profile3d", "arcprofile3d") else 5
 
 
 def frame(shape):
     """Columns map local U,V,depth into world XYZ. Positive normal is depth."""
-    if shape[0] != "profile3d":
+    if header(shape) == 5:
         return np.eye(3)
     normal = np.array(shape[5:8], float)
     hint = np.array(shape[8:11], float)
@@ -36,16 +42,19 @@ def frame(shape):
 
 def loops(shape):
     """Flat encoding preserves scalar parameter references and recipe identity."""
-    i = 11 if shape[0] == "profile3d" else 5
+    i = header(shape)
+    stride = 3 if shape[0] in CURVED else 2
     result = []
     while i < len(shape):
         count = shape[i]
         if type(count) is not int or not 3 <= count <= MAX_VERTICES:
             raise ValueError("invalid sketch vertex count")
-        end = i + 1 + 2 * count
+        end = i + 1 + stride * count
         if end > len(shape):
             raise ValueError("truncated sketch loop")
-        result.append(np.asarray(shape[i + 1 : end], dtype=float).reshape(count, 2))
+        result.append(
+            np.asarray(shape[i + 1 : end], dtype=float).reshape(count, stride)[:, :2]
+        )
         i = end
     if not 1 <= len(result) <= MAX_LOOPS or sum(map(len, result)) > MAX_VERTICES:
         raise ValueError("sketch outside loop or vertex budget")
@@ -78,8 +87,13 @@ def distance(p, a, b):
 
 
 def validate(shape):
-    if shape[0] == "profile3d":
+    if header(shape) == 11:
         frame(shape)
+    if shape[0] in CURVED:
+        from . import arcs
+
+        arcs.validate(shape)
+        return
     contours = loops(shape)
     if shape[0] == "revolve":
         if shape[4] != 360 or len(contours) != 1 or min(contours[0][:, 0]) < MINIMUM:
@@ -122,6 +136,10 @@ def validate(shape):
 
 
 def extrude(shape):
+    if shape[0] in CURVED:
+        from . import arcs
+
+        return arcs.extrude(shape)
     x, y, z, height = shape[1:5]
     occ = gmsh.model.occ
     wires = []
@@ -192,8 +210,12 @@ def revolve(shape):
 
 
 def margin(local, shape):
-    if shape[0] == "profile3d":
+    if header(shape) == 11:
         local = local @ frame(shape)
+    if shape[0] in CURVED:
+        from . import arcs
+
+        return arcs.margin(local, shape)
     z = local[..., 2]
     turned = shape[0] == "revolve"
     xy = (
@@ -212,6 +234,11 @@ def margin(local, shape):
 
 
 def interfaces(shape):
+    if shape[0] in CURVED:
+        from . import arcs
+
+        yield from arcs.interfaces(shape)
+        return
     origin = np.array(shape[1:4], float)
     if shape[0] == "profile3d":
         basis = frame(shape)

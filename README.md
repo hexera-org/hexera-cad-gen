@@ -68,6 +68,11 @@ For a bored plate with editable edge fillets, try
 See [edge selection and finishing](docs/session.md#edge-selection-and-finishing)
 for the supported geometry, independent finish requirements and limits.
 
+For a constrained round-ended slot, run
+`./data-gen cad-probe examples/arc-slot.json --sheet /tmp/slot.png`.
+The [curved sketch](docs/session.md#circular-arc-sketches) uses a driving
+radius and tangent joins; separate box and cylinder gauges check the cut.
+
 With `data-gen/features/2`, a single named cut can describe a row or bolt
 circle. Change the count, pitch or hole diameter without rewriting individual
 cuts. The [runnable probe](docs/session.md#session-feature-language-data-genfeatures2)

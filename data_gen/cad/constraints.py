@@ -1,8 +1,10 @@
-"""Bounded local 2D point constraints for polygon sketches. No executable inputs."""
+"""Bounded local 2D sketch constraints. No executable inputs."""
+
+import math
 
 import numpy as np
 
-from .. import sketch
+from .. import arcs, sketch
 
 TOL = 1e-9
 MAX_ITERATIONS = 32
@@ -24,6 +26,8 @@ SIGNATURES = {
     "perpendicular": (4, 0),
     "parallel": (4, 0),
     "tangent": (2, 3),
+    "radius": (2, 1),
+    "smooth": (3, 0),
 }
 
 
@@ -52,7 +56,7 @@ def _parse(rules, count, dimension):
             ):
                 raise ValueError
             targets = [dimension(v) for v in rule[refs + 1 :]]
-            if name == "length" and targets[0] < sketch.MINIMUM:
+            if name in ("length", "radius") and targets[0] < sketch.MINIMUM:
                 raise ValueError
             if name == "tangent" and abs(targets[2]) < sketch.MINIMUM:
                 raise ValueError
@@ -62,6 +66,39 @@ def _parse(rules, count, dimension):
             ) from None
         result.append((name, ids, targets))
     return result
+
+
+def _arc_rules(shape, contours, rules):
+    # Bulges fix the turning angles, not the radii. Reduce radius to a
+    # chord length scaled back to radius units for residuals. Smoothness
+    # compares the outgoing and incoming tangents at the shared vertex.
+    outgoing = {}
+    if shape[0] in sketch.CURVED:
+        offset = 0
+        for values in arcs.bulges(shape, contours):
+            for j, value in enumerate(values):
+                outgoing[offset + j, offset + (j + 1) % len(values)] = value
+            offset += len(values)
+    for i, (name, ids, args) in enumerate(rules):
+        if name not in ("radius", "smooth"):
+            continue
+        try:
+            a = outgoing[ids[0], ids[1]]
+            if name == "radius":
+                # Smaller bulges cannot meet both the sagitta floor and
+                # the radius ceiling. Reject before dividing by a tiny seed.
+                if not 1e-8 <= abs(a) <= 1:
+                    raise ValueError
+                args.append((1 + a * a) / (4 * abs(a)))
+            else:
+                b = outgoing[ids[1], ids[2]]
+                if not a and not b:
+                    raise ValueError
+                angle = 2 * (math.atan(a) + math.atan(b))
+                c, s = math.cos(angle), math.sin(angle)
+                args.append(np.array([[c, -s], [s, c]]))
+        except (KeyError, ValueError, ArithmeticError):
+            raise ConstraintError("invalid_arc_reference", constraint_index=i) from None
 
 
 def _system(points, basis, rules):
@@ -109,8 +146,9 @@ def _system(points, basis, rules):
                 raise ConstraintError(
                     "degenerate_constraint_segment", constraint_index=i
                 )
-            if name == "length":
-                append(i, length - args[0], (ab / length) @ dab)
+            if name in ("length", "radius"):
+                scale = args[1] if name == "radius" else 1
+                append(i, scale * length - args[0], scale * ((ab / length) @ dab))
                 continue
             if name == "tangent":
                 # Signed distance of the datum centre from directed line AB.
@@ -125,7 +163,11 @@ def _system(points, basis, rules):
                     relative @ dnormal - normal @ basis[a],
                 )
                 continue
-            c, d = ids[2:]
+            if name == "smooth":
+                c, d = ids[1:]
+                ab, dab = args[0] @ ab, args[0] @ dab
+            else:
+                c, d = ids[2:]
             cd = points[d] - points[c]
             dcd = basis[d] - basis[c]
             other = np.linalg.norm(cd)
@@ -139,7 +181,7 @@ def _system(points, basis, rules):
             # Normalize the second segment so the residual is in millimetres.
             unit = cd / other
             derivative = (dcd - np.outer(unit, unit @ dcd)) / other
-            if name == "parallel":
+            if name in ("parallel", "smooth"):
                 unit = unit[[1, 0]] * [1, -1]
                 derivative = derivative[[1, 0]] * np.array([[1], [-1]])
             append(i, ab @ unit, unit @ dab + ab @ derivative)
@@ -149,6 +191,7 @@ def _system(points, basis, rules):
 def solve(shape, contours, rules, dimension):
     points = np.vstack(contours)
     rules = _parse(rules, len(points), dimension)
+    _arc_rules(shape, contours, rules)
     basis = np.eye(points.size).reshape(*points.shape, points.size)
     for iteration in range(MAX_ITERATIONS + 1):
         residual, jac, owners = _system(points, basis, rules)
@@ -203,16 +246,22 @@ def solve(shape, contours, rules, dimension):
     if stats["condition_number"] > MAX_CONDITION:
         raise ConstraintError("ill_conditioned_constraints", **stats)
     for i, (name, ids, args) in enumerate(rules):
+        if name == "smooth":
+            a, b, c = points[ids]
+            if (args[0] @ (b - a)) @ (c - b) <= 0:
+                raise ConstraintError("reversed_tangent", constraint_index=i)
         if name == "tangent":
             a, b = points[ids]
             fraction = (np.array(args[:2]) - a) @ (b - a) / ((b - a) @ (b - a))
             if not -TOL <= fraction <= 1 + TOL:
                 raise ConstraintError("tangent_outside_segment", constraint_index=i)
-    result = shape[: 11 if shape[0] == "profile3d" else 5]
+    result = shape[: sketch.header(shape)]
+    values = arcs.bulges(shape, contours)
     offset = 0
     for loop in contours:
-        result.extend(
-            [len(loop), *points[offset : offset + len(loop)].ravel().tolist()]
-        )
+        solved = points[offset : offset + len(loop)]
+        if shape[0] in sketch.CURVED:
+            solved = np.column_stack((solved, next(values)))
+        result.extend([len(loop), *solved.ravel().tolist()])
         offset += len(loop)
     return result, stats

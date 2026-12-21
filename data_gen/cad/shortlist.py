@@ -12,6 +12,7 @@ from ..inspect import requirements
 from ..local import depth
 from ..program import identifier
 from ..run import write
+from ..sketch import header
 from ..strict import key, loads
 from .constraints import SIGNATURES
 from .finishing import OPS as FINISHES
@@ -44,7 +45,7 @@ def variables_for(program, variables):
             slots = rules[rule_index]
             first = 1 + SIGNATURES[slots[0]][0]
         elif "constraints" in target:
-            slots = slots[: 11 if slots[0] == "profile3d" else 5]
+            slots = slots[: header(slots)]
         if (
             name not in features
             or type(slot) is not int

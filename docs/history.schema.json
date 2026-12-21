@@ -71,7 +71,13 @@
           "properties": {
             "vertices_mm": {"type":"array", "items":{"$ref":"#/$defs/xyz"}},
             "faces": {"type":"array", "items":{"type":"object", "required":["surface","area_mm2","centroid_mm","loops","occ_bounds_mm","sampled_support"],"properties":{"loops":{"type":"array","items":{"$ref":"#/$defs/indices"}},"centroid_mm":{"$ref":"#/$defs/xyz"}}}},
-            "edges": {"type":"array", "items":{"type":"object", "required":["curve","length_mm","vertices","face_uses"],"properties":{"face_uses":{"$ref":"#/$defs/indices","minItems":2,"maxItems":2},"vertices":{"$ref":"#/$defs/indices"}}}}
+            "edges": {"type":"array", "items":{"type":"object", "required":["curve","length_mm","vertices","face_uses"],"properties":{
+              "face_uses":{"$ref":"#/$defs/indices","minItems":2,"maxItems":2},"vertices":{"$ref":"#/$defs/indices"},
+              "circle":{"type":"object","required":["center_mm","axis","midpoint_mm","radius_mm","sweep_deg"],"properties":{
+                "center_mm":{"$ref":"#/$defs/xyz"},"axis":{"$ref":"#/$defs/xyz"},"midpoint_mm":{"$ref":"#/$defs/xyz"},
+                "radius_mm":{"type":"number","exclusiveMinimum":0},"sweep_deg":{"type":"number","exclusiveMinimum":0,"maximum":360.00001}
+              }}
+            }}}
           }
         },
         "qualification": {"const":{"scope":"sampled_cad_checks_only", "manufacturing_qualified":false, "novelty_established":false}}

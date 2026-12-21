@@ -27,6 +27,7 @@ PRIMITIVES = (
     "[profile,x,y,z,height,n,u1,v1,...,un,vn] extrudes a simple CCW local XY outline "
     "along +Z. Append up to two CW interior loops, each prefixed by its integer count. "
     "3..24 vertices per loop, 24 total; close implicitly. No touching, crossings or collinear turns. "
+    "For exact line/arc extrusions use arcprofile or arcprofile3d with the corresponding profile header and triples u,v,bulge per vertex. Bulge controls the edge to the next vertex: 0 line, 1 CCW semicircle, -1 CW semicircle, 0.414213562373095 CCW quarter circle. Require at least one arc; abs(bulge)<=1. "
     "[revolve,cx,cy,z,360,n,r1,h1,...,rn,hn] turns one such CCW loop in radius and "
     "local height about Z at (cx,cy); radii >= 0.001 mm. No holes or partial turns. "
     "Use every parameter by exact string reference $name. No expressions. "

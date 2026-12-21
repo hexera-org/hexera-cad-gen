@@ -55,7 +55,7 @@ the source feature responsible for expanded operation `i`. Invalid actions
 cost a turn and preserve the previous program. A valid build or edit that
 fails geometry checks is still editable and restorable.
 
-Standalone probe input uses `program`, `bounds`, optional `values`, `faces`, `edges`, `sections`, `regions` and the inspection options below
+Standalone probe input uses `program`, `bounds`, optional `values`, `faces`, `edges`, `arcs`, `sections`, `regions` and the inspection options below
 as above, without `tool`. Read the JSON status, not just the process exit code.
 
 Each session costs 2–24 calls maximum (120 seconds per adapter, 30 per CAD
@@ -180,6 +180,64 @@ no stable topology IDs or construction references are implied. Source formulas
 survive in submission.json; each case records literal expanded worker inputs.
 The older catalog and fixed-brief authoring dialects are unchanged.
 
+## Circular arc sketches
+
+For an extrusion mixing lines and circular arcs, use the `profile` or
+`profile3d` header with kind `arcprofile` or `arcprofile3d`. Follow each
+loop count with triples `u,v,bulge` instead of pairs. For example:
+
+```json
+["arcprofile",24,15,-1,10,4, -9,-4,0, 9,-4,1, 9,4,0, -9,4,1]
+```
+
+This makes a 10 mm deep tool with two straight sides and two semicircles.
+Bulge describes the **outgoing** edge, including the closing edge. It is
+the tangent of a quarter of the signed sweep: zero is straight, positive
+is CCW viewed from +N, negative is CW. Use ±1 for semicircles or
+±0.414213562373095 for quarter circles. Split larger sweeps. The same
+encoding works for regions, exclusions and edit windows. These are
+extrusions, not sections for `revolve`.
+
+Require at least one arc, 3–24 vertices per loop, 24 total, one CCW outer
+loop and up to two disjoint CW holes. Chords, arc sagittas (maximum
+deviation from the chord) and height must be at least 0.001 mm; radii
+are bounded at 10000 mm. Non-adjacent edges must be separated by at least
+0.001 mm. The validator checks arc/arc, arc/line and line/line intersections
+and rejects cusps, nested holes and degenerate joins. These are sketch
+validity tolerances, not a substitute for the wall screen.
+
+The kernel constructs circular arcs through their exact midpoints. Each
+edge length, the signed area including circular segments, and the extruded
+volume are checked before Boolean composition. The separate membership
+checker uses chord parity corrected by circular segments and distances to
+trimmed arcs. It samples the curve and both caps, not just the chord.
+For a repeatable tilted-plane regression, run
+`python -B -m ops.arc_sweep --seed 78301`.
+
+Inspect the reimported result with `arcs:{}` or e.g.
+`arcs:{"near":[24,15,8],"within":12,"offset":0}`. `arc_page` shows up
+to 12 circular edges sorted by center, with radius, axis, midpoint and
+sweep. The optional location filter refers to the **center**, not a point
+on the curve. Full circles are included. This works regardless of source.
+
+Optional `private.required_arcs` tests individual STEP edges, not the
+construction used to produce them. For example, require the left top rim
+of the slot in `examples/arc-slot.json`:
+
+```json
+[{"id":"left_rim","shape":["arc","=24-pitch/2",15,8,0,0,1,"=24-pitch/2-radius",15,8,180]}]
+```
+
+The fields are center XYZ, axis XYZ (either sign), arc midpoint XYZ and
+unsigned sweep in degrees strictly between 0 and 360. The radius is the
+center-to-midpoint distance. Each of 1–32 requirements after optional
+`repeat` expansion must match one distinct unsplit circular edge. The
+matching tolerances are 1e-6 mm for distances, 1e-6 degrees for sweep and
+1e-7 for normalized axis distance. A split rim or polygonal substitute
+fails even if a clearance gauge happens to pass. Extra edges are not
+forbidden. Specify material and void regions separately; an edge by itself
+does not establish wall direction or a through opening.
+
 ## Constrained sketches
 
 Use `profile` for XY, `revolve` for a full Z turn in local radius/height,
@@ -216,6 +274,14 @@ at zero across all loops in order. Each repeated instance solves separately.
 | `["equal",a,b,c,d]` | Equal segment lengths AB and CD | 1 |
 | `["parallel",a,b,c,d]`, `["perpendicular",a,b,c,d]` | Segment directions | 1 |
 | `["tangent",a,b,cu,cv,r]` | Line AB tangent to the datum circle, contact on segment. Positive r puts its center left of A→B, negative right. | 1 |
+| `["radius",a,b,r]` | Drive the positive radius of the directed circular edge A→B | 1 |
+| `["smooth",a,b,c]` | Forward tangent continuity at B between consecutive edges A→B and B→C; at least one must be an arc | 1 |
+
+For constrained arc sketches, bulges are fixed numeric literals (not
+unknowns); coordinates are seeds. Other segment rules refer to chords,
+including `length`. With no constraints, bulges may be expressions. See
+the [slotted plate](../examples/arc-slot.json) for a solved example. A
+`fit` variable can target the radius rule's slot 3, not a seed or bulge.
 
 Use exactly two independent equations per vertex **in total**. Shared
 vertices are coincident by construction. Limits: 24 vertices per sketch,

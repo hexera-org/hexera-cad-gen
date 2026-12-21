@@ -2,7 +2,7 @@
 
 from collections import Counter
 from itertools import product
-from math import dist, fsum, isclose, isfinite, pi, prod
+from math import dist, fsum, isclose, isfinite, pi, prod, radians, sin
 
 from ..strict import key
 from . import VERSION, catalog
@@ -57,6 +57,9 @@ def topology(record):
     for point in vertices:
         _vector(point, 3)
     referenced = set()
+    curved = any(
+        op["shape"][0] in ("arcprofile", "arcprofile3d") for op in record["operations"]
+    )
     for edge in edges:
         _check(
             isinstance(edge["vertices"], list)
@@ -66,6 +69,46 @@ def topology(record):
             "invalid edge",
         )
         referenced.update(_index(v, len(vertices)) for v in edge["vertices"])
+        _check(
+            ("circle" in edge) == (curved and edge["curve"] == "Circle"),
+            "missing or unexpected circular support",
+        )
+        if "circle" in edge:
+            info = edge["circle"]
+            center, axis, mid = info["center_mm"], info["axis"], info["midpoint_mm"]
+            for vector in (center, axis, mid):
+                _vector(vector, 3)
+            r, angle = info["radius_mm"], info["sweep_deg"]
+            _check(
+                _numeric(r)
+                and r > 0
+                and _numeric(angle)
+                and 0 < angle <= 360.00001
+                and isclose(
+                    edge["length_mm"], r * radians(angle), rel_tol=1e-8, abs_tol=1e-8
+                )
+                and isclose(fsum(x * x for x in axis), 1, abs_tol=1e-7),
+                "invalid circular dimensions",
+            )
+            ends = [vertices[j] for j in edge["vertices"]]
+            for p in [mid, *ends]:
+                _check(
+                    isclose(dist(center, p), r, abs_tol=1e-6)
+                    and abs(
+                        fsum(
+                            (x - y) * z for x, y, z in zip(p, center, axis, strict=True)
+                        )
+                    )
+                    < 1e-6,
+                    "invalid circular support",
+                )
+            for p in ends:
+                _check(
+                    isclose(
+                        dist(mid, p), 2 * r * sin(radians(angle) / 4), abs_tol=1e-6
+                    ),
+                    "invalid circular trim",
+                )
         _check(
             isinstance(edge["face_uses"], list) and len(edge["face_uses"]) == 2,
             "invalid incidence",
@@ -241,16 +284,18 @@ def sketch_solutions(record):
             _check(
                 isinstance(shape, list)
                 and shape
-                and shape[0] in ("profile", "profile3d", "revolve"),
+                and shape[0]
+                in ("profile", "profile3d", "revolve", "arcprofile", "arcprofile3d"),
                 "invalid constrained source",
             )
-            pos = 11 if shape[0] == "profile3d" else 5
+            pos = 11 if shape[0] in ("profile3d", "arcprofile3d") else 5
+            stride = 3 if shape[0] in ("arcprofile", "arcprofile3d") else 2
             vertices = 0
             while pos < len(shape):
                 n = shape[pos]
                 _check(type(n) is int and 3 <= n <= 24, "invalid sketch counts")
                 vertices += n
-                pos += 1 + 2 * n
+                pos += 1 + stride * n
             _check(
                 pos == len(shape) and 3 <= vertices <= 24, "invalid sketch vertex count"
             )

@@ -8,8 +8,9 @@ from functools import partial
 
 import numpy as np
 
+from ..arcs import ArcError
 from ..program import compile_steps, identifier, number
-from ..sketch import KINDS, PLANE_ITEMS, loops
+from ..sketch import ARC_ITEMS, KINDS, header, loops
 from .constraints import ConstraintError, solve
 from .finishing import OPS as FINISHES
 from .finishing import selector
@@ -86,7 +87,7 @@ def gauges(regions, values, *, preview=False):
     """Resolve gauges only from their author's inputs, never from compiled CAD."""
 
     def resolve(shape, env):
-        if not isinstance(shape, list) or not 2 <= len(shape) <= PLANE_ITEMS:
+        if not isinstance(shape, list) or not 2 <= len(shape) <= ARC_ITEMS:
             raise ValueError("invalid gauge shape")
         try:
             return [shape[0], *(scalar(v, env, set()) for v in shape[1:])]
@@ -189,13 +190,14 @@ def lower(program, values, *, require_all=False, solutions=None, dependencies=No
         ):
             raise FeatureError(index, "integer_repeat_max_64_total_idx_reserved")
         shape = step["shape"]
-        if not isinstance(shape, list) or not 2 <= len(shape) <= PLANE_ITEMS:
+        if not isinstance(shape, list) or not 2 <= len(shape) <= ARC_ITEMS:
             raise FeatureError(index, "invalid_shape_array")
         constrained = "constraints" in step
         if constrained and shape[0] not in KINDS:
             raise FeatureError(index, "constraints_require_sketch")
-        header = 11 if shape[0] == "profile3d" else 5
-        if constrained and any(type(v) not in (int, float) for v in shape[header:]):
+        if constrained and any(
+            type(v) not in (int, float) for v in shape[header(shape) :]
+        ):
             raise FeatureError(index, "expected_literal_sketch_seed")
         for instance in range(count):
             env = {**values, "idx": instance} if repeat else values
@@ -247,6 +249,10 @@ def lower(program, values, *, require_all=False, solutions=None, dependencies=No
         for end in range(1, len(flat) + 1):
             try:
                 compile_steps(flat[:end], {})
+            except ArcError as exc:
+                raise FeatureError(
+                    sources[end - 1], str(exc), operation_index=end - 1
+                ) from None
             except (ValueError, TypeError):
                 raise FeatureError(
                     sources[end - 1], "invalid_primitive_or_expanded_id"

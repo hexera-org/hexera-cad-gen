@@ -11,12 +11,17 @@ def attempt(case, root, timeout, *, preview=False):
     directory = root / case["id"]
     directory.mkdir(mode=0o700)
     payload = {k: case[k] for k in ("steps", "values", "spec")}
-    for field in ("minimum_web_mm", "through_bores", "required_finishes"):
+    for field in (
+        "minimum_web_mm",
+        "through_bores",
+        "required_finishes",
+        "required_arcs",
+    ):
         if field in case:
             payload[field] = case[field]
     if preview:
         payload["preview"] = True
-        for query in ("faces", "sections", "edges"):
+        for query in ("faces", "sections", "edges", "arcs"):
             if query in case:
                 payload[query] = case[query]
     if "reference_steps" in case:

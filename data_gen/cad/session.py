@@ -17,7 +17,7 @@ from ..program import identifier, number
 from ..recheck import stable_step
 from ..run import attempt, write
 from ..strict import key, loads
-from . import bores, edits, finishing, walls
+from . import bores, brep, edits, finishing, walls
 from .history import session_history, setting
 from .language import VERSION, FeatureError, gauges, lower
 from .repair import fit, patch, search
@@ -38,7 +38,9 @@ TOOLS = (
     'Preview candidate convex 90-degree straight edges with edges:{"direction":[0,0,1]} plus optional near, within (midpoint distance in mm) and offset. '
     'One terminal step e.g. {"id":"round","op":"fillet","shape":["edges",2,0,0,1,4]} uses radius or equal-leg chamfer size, direction XYZ and exact expected count (1..16). Append cx,cy,cz,within for midpoint filtering. Use only isolated full-length edges with square ends. For finished parts use repair, not fit. '
     "For any sketch plane use [profile3d,x,y,z,height,nx,ny,nz,ux,uy,uz,n,u1,v1,...]. Project the U hint onto the plane; V = normal cross U. "
-    'Optional feature constraints on profile, profile3d or revolve solve literal seed vertices (zero-based across loops). Example triangle: [["at",0,0,0],["horizontal",0,1],["du",0,1,8],["vertical",0,2],["dv",0,2,4]]. '
+    'Optional feature constraints on all sketches solve literal seed vertices (zero-based across loops). Example triangle: [["at",0,0,0],["horizontal",0,1],["du",0,1,8],["vertical",0,2],["dv",0,2,4]]. '
+    'On arcprofile or arcprofile3d use ["radius",a,b,r] on a directed arc and ["smooth",a,b,c] for forward tangency at b on consecutive edges. Bulges are fixed literals when constrained. Other segment rules use chords. '
+    'Inspect circular STEP edges with arcs:{} or arcs:{"near":[0,0,0],"within":5,"offset":0} filtering by circle center. '
     "Use exactly two independent scalar equations per vertex. at, midpoint(point,end1,end2), mirror_u or mirror_v(pair,axis position) count twice. Other rules: u/v(vertex,value), du/dv/length(pair,value), horizontal/vertical(pair), equal/parallel/perpendicular(two pairs). Targets allow formulas. "
     "tangent(a,b,cu,cv,signed_radius) places a line segment tangent to a datum circle, positive when center lies left of a to b. At most 192 constrained vertices after expansion. "
     + "Build replaces the whole design. To change named steps or append new ones, use "
@@ -75,6 +77,7 @@ _QUERIES = [
     "regions",
     "faces",
     "edges",
+    "arcs",
     "sections",
     "through_bores",
     "minimum_web_mm",
@@ -104,6 +107,7 @@ def measure(
     faces=_ABSENT,
     sections=_ABSENT,
     edges=_ABSENT,
+    arcs=_ABSENT,
     **inspection,
 ):
     if not isinstance(values, dict) or len(values) > 6:
@@ -132,6 +136,28 @@ def measure(
         "values": values,
         "spec": {"bounds": bounds, "regions": regions},
     }
+    for query in (arcs, edges, faces):
+        if query is _ABSENT:
+            continue
+        if (
+            not isinstance(query, dict)
+            or type(query.get("offset", 0)) is not int
+            or not 0 <= query.get("offset", 0) <= 100000
+            or ("near" in query) != ("within" in query)
+        ):
+            raise ValueError("invalid topology query")
+        if "near" in query:
+            if (
+                not isinstance(query["near"], list)
+                or len(query["near"]) != 3
+                or number(query["within"]) < 0
+            ):
+                raise ValueError("invalid search location")
+            for coordinate in query["near"]:
+                number(coordinate)
+    if arcs is not _ABSENT:
+        fields(arcs, [], ["near", "within", "offset"])
+        case["arcs"] = arcs
     if edges is not _ABSENT:
         fields(edges, ["direction"], ["near", "within", "offset"])
         direction = edges["direction"]
@@ -139,20 +165,8 @@ def measure(
             not isinstance(direction, list)
             or len(direction) != 3
             or sum(number(v) ** 2 for v in direction) < 1e-16
-            or type(edges.get("offset", 0)) is not int
-            or not 0 <= edges.get("offset", 0) <= 100000
-            or ("near" in edges) != ("within" in edges)
         ):
             raise ValueError("invalid edge query")
-        if "near" in edges:
-            if (
-                not isinstance(edges["near"], list)
-                or len(edges["near"]) != 3
-                or number(edges["within"]) < 0
-            ):
-                raise ValueError("invalid edge location")
-            for coordinate in edges["near"]:
-                number(coordinate)
         case["edges"] = edges
     if faces is not _ABSENT:
         fields(faces, [], ["kind", "near", "within", "offset", "normal", "loops"])
@@ -169,13 +183,6 @@ def measure(
             type(faces["loops"]) is not int or not 1 <= faces["loops"] <= 4096
         ):
             raise ValueError("invalid boundary loop count")
-        offset = faces.get("offset", 0)
-        if (
-            type(offset) is not int
-            or not 0 <= offset <= 100000
-            or ("near" in faces) != ("within" in faces)
-        ):
-            raise ValueError("invalid face query")
         if "kind" in faces and faces["kind"] not in (
             "Plane",
             "Cylinder",
@@ -186,15 +193,6 @@ def measure(
             "Surface of Revolution",
         ):
             raise ValueError("unsupported surface type")
-        if "near" in faces:
-            if (
-                not isinstance(faces["near"], list)
-                or len(faces["near"]) != 3
-                or number(faces["within"]) < 0
-            ):
-                raise ValueError("invalid centroid search")
-            for coordinate in faces["near"]:
-                number(coordinate)
         case["faces"] = faces
     if sections is not _ABSENT:
         fields(sections, [], PLANES)
@@ -213,6 +211,7 @@ def measure(
             **({"sketch_solutions": solutions} if solutions else {}),
             **({"face_page": row["face_page"]} if "face_page" in row else {}),
             **({"edge_page": row["edge_page"]} if "edge_page" in row else {}),
+            **({"arc_page": row["arc_page"]} if "arc_page" in row else {}),
             **(
                 {
                     "finish_error": {
@@ -311,6 +310,7 @@ def validate(task):
             "coaxial_taper",
             "through_bores",
             "required_finishes",
+            "required_arcs",
             "minimum_web_mm",
             "edit_scopes",
         ],
@@ -329,11 +329,19 @@ def _case_spec(spec, values):
         k: v
         for k, v in spec.items()
         if k
-        not in ("through_bores", "minimum_web_mm", "edit_scopes", "required_finishes")
+        not in (
+            "through_bores",
+            "minimum_web_mm",
+            "edit_scopes",
+            "required_finishes",
+            "required_arcs",
+        )
     }
     basic["regions"] = gauges(spec["regions"], values)
     requirements(basic, values)
     case = {"spec": basic, **_inspection(spec, values, spec["bounds"])}
+    if "required_arcs" in spec:
+        case["required_arcs"] = brep.arc_contract(spec["required_arcs"], values)
     if "required_finishes" in spec:
         case["required_finishes"] = finishing.contract(
             spec["required_finishes"], values
@@ -358,6 +366,9 @@ def _confirmed(case, row, root):
         *("bore_count:" + b["shape"][0] for b in case.get("through_bores", [])),
         *(k for k in ("rectangular_pocket", "coaxial_taper") if k in spec),
     }
+    if "required_arcs" in case:
+        expected.add("required_arcs")
+        brep.validate_arcs(case["required_arcs"], checks["required_arcs"])
     if "required_finishes" in case:
         expected.add("required_finishes")
         if checks["required_finishes"]["matched_faces"] != len(

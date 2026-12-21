@@ -6,7 +6,7 @@ from pathlib import Path
 
 import gmsh
 
-from .cad import bores, finishing, walls
+from .cad import bores, brep, finishing, walls
 from .cad.quality import reference_overlap
 from .cad.slices import sections
 from .crosscheck import compare, gauge_conflicts
@@ -94,6 +94,8 @@ def measure(case, directory):
             checks["edge_finish"] = {"status": "unverified"}
     if "required_finishes" in case and result["structure"] == "pass":
         checks["required_finishes"] = finishing.inspect(case["required_finishes"])
+    if "required_arcs" in case and result["structure"] == "pass":
+        checks["required_arcs"] = brep.inspect_arcs(case["required_arcs"])
     if "through_bores" in case and result["structure"] == "pass":
         try:
             checks.update(bores.inspect(case["through_bores"], case["spec"]["bounds"]))
@@ -101,6 +103,8 @@ def measure(case, directory):
             checks["through_bores"] = {"status": "unverified"}
     if case.get("preview") and "faces" in case:
         result["face_page"] = face_page(case["faces"])
+    if case.get("preview") and "arcs" in case and result["structure"] == "pass":
+        result["arc_page"] = brep.circle_page(case["arcs"])
     if case.get("preview") and "edges" in case and result["structure"] == "pass":
         result["edge_page"] = finishing.page(case["edges"])
     comparison = compare(result["facts"]["bounds"], tools)
@@ -145,6 +149,7 @@ def measure(case, directory):
                     "minimum_web_mm",
                     "through_bores",
                     "required_finishes",
+                    "required_arcs",
                 )
                 if k in case
             }
