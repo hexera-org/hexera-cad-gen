@@ -10,7 +10,10 @@ from .strict import loads
 def attempt(case, root, timeout):
     directory = root / case["id"]
     directory.mkdir(mode=0o700)
-    write(directory / "case.json", {k: case[k] for k in ("steps", "values", "spec")})
+    payload = {k: case[k] for k in ("steps", "values", "spec")}
+    if "reference_steps" in case:
+        payload["reference_steps"] = case["reference_steps"]
+    write(directory / "case.json", payload)
     try:
         subprocess.run(
             kernel(directory, "worker"),

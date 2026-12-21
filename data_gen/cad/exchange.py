@@ -1,12 +1,14 @@
 """Package existing engineering briefs and V20 assembly without solver dependencies."""
 
 import subprocess
+from collections import Counter
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from .. import author, responses
 from ..cases import measurement_key, variants
 from ..isolation import ENV, ROOT, kernel
+from ..program import compile_steps
 from ..recheck import stable_step
 from ..run import attempt
 from ..strict import loads
@@ -29,6 +31,43 @@ def document(name):
     if name in sections.CONFIGS:
         return sections.document(name)
     return loads(BRIEFS[name].read_bytes())
+
+
+def inventory():
+    docs = [document(name) for name in ALL_BRIEFS]
+    return {
+        "scope": "reference_recipes_not_generated_samples",
+        "recipes": len(docs),
+        "fixed": sum(not d["parameters"] for d in docs),
+        "family_labels": len({d["family"] for d in docs}),
+        "operation_counts": dict(Counter(len(d["program"]) for d in docs)),
+        "declared_sources": dict(Counter(d["source"] for d in docs)),
+    }
+
+
+def quality_summary(files):
+    grid = loads(files["verification.json"])["grid"]
+    result = {
+        "assignments": len(grid),
+        "novelty_established": False,
+        "manufacturing_qualified": False,
+    }
+    if "reference_overlap" not in grid[0]:
+        return {**result, "reference_relation": "reference_program"}
+    overlaps = [r["reference_overlap"] for r in grid]
+    scores = [r["iou"] for r in overlaps]
+    if all(r["added_mm3"] + r["removed_mm3"] <= 1e-6 for r in overlaps):
+        relation = "same_solid_within_tolerance"
+    elif min(scores) >= 0.99:
+        relation = "near_reference_review"
+    else:
+        relation = "different_geometry_review"
+    return {
+        **result,
+        "reference_relation": relation,
+        "min_iou": min(scores),
+        "max_iou": max(scores),
+    }
 
 
 def library(root, *, include_sections=False):
@@ -70,6 +109,7 @@ def author_package(name, root, propose, identity):
     program = loads((work / "candidate.json").read_bytes())["program"]
     files = program_files(name, program)
     return {
+        "quality": quality_summary(files),
         "design_id": publish(root / "accepted", files),
         "turns": len(loads((work / "history.json").read_bytes())),
     }
@@ -92,6 +132,7 @@ def program_files(name, steps):
         raise ValueError("invalid program")
     required = author.request_for(doc)["required_step_ids"]
     program = author.named_steps(steps, required)
+    changed = program != author.named_steps(doc["program"], required)
     candidate = {**doc, "program": program, "source": "cad_program", "edits": []}
     cases = list(variants(candidate))
     job = {"family": doc["family"], "brief_id": name, "program": program}
@@ -100,6 +141,8 @@ def program_files(name, steps):
     seen = set()
     with TemporaryDirectory() as temp:
         for case in cases:
+            if changed:
+                case["reference_steps"] = compile_steps(doc["program"], case["values"])
             result = attempt(case, Path(temp), 30)
             if result["status"] != "pass":
                 raise ValueError("CAD probe failed")

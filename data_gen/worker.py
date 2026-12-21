@@ -5,6 +5,7 @@ from pathlib import Path
 
 import gmsh
 
+from .cad.quality import reference_overlap, thin_web
 from .crosscheck import compare, gauge_conflicts
 from .inspect import import_step, inspect_step, shape_facts, verdict
 from .program import build
@@ -30,12 +31,18 @@ def measure(case, directory):
         "status": "fail" if ineffective else "pass",
         "ineffective": ineffective,
     }
+    if verdict(checks) == "pass" and (fault := thin_web()):
+        checks["thin_planar_web"] = fault
     status = verdict(checks)
     if comparison["status"] == "disagreement" or (
         status == "pass" and comparison["status"] != "consistent"
     ):
         status = "unverified"
+    overlap = {}
+    if status == "pass" and "reference_steps" in case:
+        overlap["reference_overlap"] = reference_overlap(case["reference_steps"])
     return {
+        **overlap,
         **result,
         "before": before,
         "status": status,

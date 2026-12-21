@@ -43,6 +43,39 @@ class CADExchange(unittest.TestCase):
             for k in exchange.BRIEFS
         )
         self.assertEqual(total, 207)
+        inventory = exchange.inventory()
+        self.assertEqual(inventory["fixed"], 117)
+        self.assertEqual(inventory["recipes"], 148)
+        self.assertEqual(sum(inventory["operation_counts"].values()), 148)
+
+    def test_thin_floor_rejected_with_feedback(self):
+        steps = exchange.document("guide")["program"]
+        fault = {"id": "extra", "op": "cut", "shape": ["box", 6, 1, 0.1, 4, 3, 17]}
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp) / "run"
+            with self.assertRaisesRegex(ValueError, "no accepted candidate"):
+                exchange.author_package(
+                    "guide", root, lambda _: {"program": steps + [fault]}, "fault-test"
+                )
+            history = loads((root / "attempts/history.json").read_bytes())
+            self.assertEqual(len(history), 3)
+            self.assertFalse((root / "accepted").exists())
+            check = history[0]["feedback"]["violations"]["thin_planar_web"]
+            self.assertAlmostEqual(check["measured_mm"], 0.1)
+            self.assertEqual(check["minimum_mm"], 0.5)
+
+    def test_small_pocket_is_not_novelty_evidence(self):
+        steps = exchange.document("guide")["program"]
+        steps.append({"id": "extra", "op": "cut", "shape": ["box", 6, 1, 15, 4, 3, 2]})
+        files = exchange.program_files("guide", steps)
+        summary = exchange.quality_summary(files)
+        self.assertEqual(summary["reference_relation"], "near_reference_review")
+        self.assertFalse(summary["novelty_established"])
+        for row in loads(files["verification.json"])["grid"]:
+            self.assertAlmostEqual(
+                row["reference_overlap"]["removed_mm3"], 12, places=5
+            )
+            self.assertAlmostEqual(row["reference_overlap"]["added_mm3"], 0, places=5)
 
     def test_dependency_chain(self):
         for stage, failed in enumerate(("seat_fit", "pilot_web", "cover_alignment")):
@@ -67,6 +100,10 @@ class CADExchange(unittest.TestCase):
         steps = exchange.document("guide")["program"]
         steps[1], steps[2] = steps[2], steps[1]
         files = exchange.program_files("guide", steps)
+        self.assertEqual(
+            exchange.quality_summary(files)["reference_relation"],
+            "same_solid_within_tolerance",
+        )
         self.assertEqual(len(loads(files["verification.json"])["grid"]), 6)
         with TemporaryDirectory() as tmp:
             root = Path(tmp) / "design"

@@ -103,7 +103,7 @@ def verify(root):
     source = loads(paths["design.json"].read_bytes())
     if not isinstance(source, dict) or "recipe" not in source:
         raise ValueError("invalid design")
-    from .exchange import ASSEMBLY, PROGRAM, assembly, program_files
+    from .exchange import ASSEMBLY, PROGRAM, assembly, program_files, quality_summary
 
     if source["recipe"] == ASSEMBLY:
         expected = assembly(source.get("od_mm"))
@@ -119,6 +119,11 @@ def verify(root):
         raise ValueError("replay mismatch")
     return {
         "verified": True,
+        **(
+            {"quality": quality_summary(expected)}
+            if source["recipe"] == PROGRAM
+            else {}
+        ),
         "design_id": loads(expected["manifest.json"])["design_id"],
     }
 
@@ -174,9 +179,16 @@ def register(commands):
                 help="also export V28 sectional configurations",
             )
     commands.add_parser("cad-briefs", help="list program briefs and section dimensions")
+    commands.add_parser(
+        "cad-inventory", help="audit reference sources and operation counts"
+    )
 
 
 def dispatch(args, caller):
+    if args.command == "cad-inventory":
+        from .exchange import inventory
+
+        return inventory()
     if args.command == "cad-briefs":
         from .exchange import BRIEFS, sections
 
@@ -208,11 +220,11 @@ def dispatch(args, caller):
 
         return {"design_id": publish(root, assembly(args.od))}
     if args.command == "cad-program":
-        from .exchange import program_files, proposal
+        from .exchange import program_files, proposal, quality_summary
 
         path = caller / args.proposal if args.proposal else None
         files = program_files(args.brief, proposal(args.brief, path))
-        return {"design_id": publish(root, files)}
+        return {"quality": quality_summary(files), "design_id": publish(root, files)}
     if args.command == "cad-build":
         overrides = loads(args.parameters)
         if not isinstance(overrides, dict):

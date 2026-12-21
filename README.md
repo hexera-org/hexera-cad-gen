@@ -5,6 +5,11 @@ off design intent and measured facts. This repository does not configure
 analyses, generate meshes or run solvers. Physical performance and manufacturing
 qualification are outside the scope of a CAD pass.
 
+**Current status: offline reference and verification tooling.** The example
+adapter is scripted. A replay pass is not a claim of AI authorship, novelty,
+generalization or manufacturability. Run `./data-gen cad-inventory` for the
+recipe breakdown. See [quality evidence and limitations](docs/quality.md).
+
 ![Section through the housing seat, face groove and two counterbored mounting holes](docs/housing-section.svg)
 
 This section comes from a plane cut through the exported STEP solid, not the
@@ -29,6 +34,12 @@ mkdir -p artifacts
 ./data-gen cad-library artifacts/library
 ./ops/ci.sh
 ```
+
+After publishing a reviewed commit, run `./ops/verify-main.sh` from a clean
+checkout. It checks GitHub's HEAD and main against local HEAD, clones the
+published revision, runs CI locally in that clone and checks the remote again.
+It needs GitHub read access and the same absolute `PYTHON` path as CI. This is
+not a server-side required status check.
 
 Use new destinations. `cad-library` exports the 31 archived design briefs in
 `briefs`, `studio` and `pilot` (207 total parameter combinations, **not** 207
