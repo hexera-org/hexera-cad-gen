@@ -11,6 +11,7 @@ from tempfile import TemporaryDirectory
 import numpy as np
 
 from data_gen.cad.session import measure
+from data_gen.sweep import properties
 
 
 def cases(seed):
@@ -97,12 +98,53 @@ def check(case):
     return None
 
 
+def clearance_cases(seed):
+    """End disk approaching the first run on rigidly rotated return paths."""
+    rng = np.random.default_rng(seed)
+    for i in range(64):
+        u, v, _ = np.linalg.qr(rng.normal(size=(3, 3)))[0]
+        origin = rng.uniform(-20, 20, size=3)
+        r = float(rng.uniform(1.5, 3.5))
+        gap = (-0.3, 0, 0.0005, 0.1)[i % 4]
+        turns = (origin + 40 * u, origin + 40 * (u + v), origin + 40 * v)
+        end = origin + (r + gap) * v
+        yield (
+            i,
+            [
+                "sweep",
+                *origin.tolist(),
+                r,
+                r - 1,
+                *(x for p in turns for x in [*p.tolist(), 6]),
+                *end.tolist(),
+            ],
+            gap,
+        )
+
+
+def check_clearance(case):
+    index, shape, gap = case
+    bounds = properties(shape)["bounds"]
+    with TemporaryDirectory() as tmp:
+        row = measure(
+            [{"id": "route", "op": "add", "shape": shape}], bounds, {}, [], Path(tmp)
+        )
+    if gap < 0.001:
+        code = "sweep_insufficient_clearance" if gap > 0 else "sweep_self_contact"
+        if row["status"] == "unverified" and row.get("sweep_error", {}).get(code):
+            return None
+    elif row["status"] == "pass":
+        return None
+    return {"index": index, "gap_mm": gap, "shape": shape, "result": row}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--seed", type=int, default=62311)
     args = parser.parse_args()
     with ThreadPoolExecutor(max_workers=4) as pool:
         results = list(pool.map(check, cases(args.seed)))
+        results.extend(pool.map(check_clearance, clearance_cases(args.seed)))
     failures = [r for r in results if r]
     print(
         json.dumps(

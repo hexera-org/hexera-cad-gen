@@ -60,6 +60,9 @@ policy for noncircular sections. These are open paths with flat end faces.
   individually before comparing the final section. For bounds, each disk
   contributes `a sqrt(1−(d·t)²)` beyond its center in unit direction `d`
   with tangent `t`. Include bend-interior extrema, not just the end disks.
+  Independent STEP measurement supplements the distance-to-slab queries
+  with stationary points computed from imported torus supports. A candidate
+  must project back to the same XYZ and lie in the trimmed UV domain.
 
 ## What the STEP must show
 
@@ -95,7 +98,10 @@ bend faces do not establish a clear passage through the whole part.
 The [wall screen](quality.md) includes bend faces in routed designs. It
 does not model stock bending, ovalization, springback, tooling or fixtures.
 The random stress command tests 64 rigidly oriented routes against an
-independent centerline calculation and 8,193 support stations per elbow.
+independent centerline calculation and 8,193 support stations per elbow,
+plus 64 rotated end-clearance cases (overlap, touch, short gap and clear).
+Seed `73249` includes a return bend for which both the OCC box and the
+distance query understated a Z extremum by about 0.10 mm.
 It is a regression control, not a measure of autonomous design ability.
 
 **Known limitation:** in a protected-edit experiment on the example,

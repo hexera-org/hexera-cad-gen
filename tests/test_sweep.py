@@ -13,6 +13,7 @@ from data_gen.cad.language import FeatureError, lower
 from data_gen.isolation import ROOT
 from data_gen.run import attempt
 from data_gen.strict import loads
+from ops.path_sweep import clearance_cases
 
 EXAMPLE = loads((ROOT / "examples/sweep.json").read_bytes())
 PROGRAM = EXAMPLE["program"]
@@ -108,6 +109,31 @@ class PathTests(unittest.TestCase):
             (sweep.margin(points, shape) > 0).tolist(),
             [False, True, False, False, True, False, False, False],
         )
+
+    def test_trimmed_torus_support_beyond_kernel_box(self):
+        # The slab distance alone missed both Z extrema by 0.09992 mm.
+        _, shape, gap = list(clearance_cases(73249))[23]
+        self.assertEqual(gap, 0.1)
+        expected = [
+            -36.8987797612,
+            -39.6364381221,
+            1.9700450442,
+            16.8121502441,
+            18.5019767117,
+            25.2592681965,
+        ]
+        program = [{"id": "return", "op": "add", "shape": shape}]
+        row = session.measure(program, expected, {}, [], self.root)
+        self.assertEqual(row["status"], "pass")
+        np.testing.assert_allclose(row["facts"]["bounds"], expected, atol=1e-7, rtol=0)
+        # A mistakenly shortened envelope must not be accepted.
+        wrong = expected.copy()
+        wrong[2] += 0.09992
+        wrong[5] -= 0.09992
+        folder = self.root / "wrong"
+        folder.mkdir()
+        row = session.measure(program, wrong, {}, [], folder)
+        self.assertEqual(row["checks"]["envelope"]["status"], "fail")
 
     def test_edit_replay_and_independent_gauges(self):
         folder = self.root / "run"

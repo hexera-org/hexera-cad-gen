@@ -4,10 +4,50 @@ import math
 from collections import Counter
 
 import gmsh
+import numpy as np
 
 from . import datum, taper
 from .privacy import diagnostic
 from .program import identifier, number, primitive, resolve, volume
+
+
+def _torus_extrema(bodies, bounds):
+    """Supplement slab queries with actual stationary points on trimmed tori.
+
+    A tilted torus can protrude past both its OCC box and the distance
+    witness. Use only the measured face, never a route or expected bounds.
+    """
+    m = gmsh.model
+    for face in m.getBoundary(bodies, combined=False, oriented=False):
+        if m.getType(*face) != "Torus":
+            continue
+        props = m.getEntityProperties(*face)[1]
+        if len(props) != 8 or not np.isfinite(props).all():
+            raise ValueError("invalid torus support")
+        center, axis = props[:3], props[3:6]
+        major, minor = props[6:]
+        if not major > minor > 0 or abs(np.linalg.norm(axis) - 1) > 1e-7:
+            continue
+        for side in range(6):
+            i = side % 3
+            sign = -1 if side < 3 else 1
+            direction = sign * np.eye(3)[i]
+            planar = direction - axis * (axis @ direction)
+            magnitude = np.linalg.norm(planar)
+            if magnitude < 1e-10:
+                continue  # non-isolated extremum; keep the slab result
+            point = center + major * planar / magnitude + minor * direction
+            if sign * (point[i] - bounds[side]) <= 1e-7:
+                continue
+            projected, uv = m.getClosestPoint(*face, point)
+            # Trim classification by itself can project onto the opposite
+            # meridian. Check XYZ as well as the actual trimmed UV domain.
+            if (
+                math.dist(projected, point) <= 1e-7
+                and m.isInside(*face, uv, parametric=True) == 1
+                and math.dist(m.getValue(*face, uv), point) <= 1e-7
+            ):
+                bounds[side] = float(point[i])
 
 
 def support_bounds(bodies):
@@ -35,6 +75,7 @@ def support_bounds(bodies):
             result.append(plane - sign * min(distances))
         finally:
             occ.remove([(3, slab)], recursive=True)
+    _torus_extrema(bodies, result)
     return result
 
 
