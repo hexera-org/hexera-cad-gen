@@ -10,7 +10,7 @@ from .. import arcs, sketch
 from ..inspect import occupancy
 from ..program import number
 from ..strict import key
-from . import milling, pockets, reach, stages, stepped
+from . import milling, pockets, reach, remnants, stages, stepped
 
 EPS = stepped.EPS
 MAX_NODES = 4
@@ -233,7 +233,9 @@ def inspect(query, facts, bounds, steps):
                     trial["status"] = check["status"]
                     continue
                 milling.validate_pass(policy, facts, bounds, check)
-                partition = stages.partition(loops, {0: swept}, shape[4])
+                partition = stages.partition(
+                    loops, {0: swept}, shape[4], locate=query.get("residual_map", False)
+                )
                 trial.update(
                     status="pass", tool=tool, entry_check=check, coverage=c, **partition
                 )
@@ -419,6 +421,7 @@ def plan(row, query, bounds, facts):
                 "stock_mm3": n["stock_mm3"],
                 "islands": len(n["contours"]) - 1,
                 "eligible_tools": [p[0] for p in passes[i] if len(p) == 1],
+                **({"contours_uv": n["contours"]} if query.get("residual_map") else {}),
             }
             for i, n in enumerate(nodes)
         ],
@@ -455,7 +458,18 @@ def plan(row, query, bounds, facts):
             return {"level": i, "holder_level": j, "clearance_mm": margin}, None
         return None, {"level": j, "clearance_mm": margin}
 
+    def locate(i, a):
+        stage, _, _, swept = options[i][a]
+        return remnants.locate(
+            layers[i][0],
+            swept,
+            nodes[i]["trials"][a]["fragments"],
+            _frame(row["side"], bounds),
+            stage,
+        )
+
     best = None
+    over_limit = None
     defect = None
     dependencies = [(i, j) for i in ids for j in _ancestors(nodes, i)]
     for indices in product(*passes):
@@ -480,6 +494,7 @@ def plan(row, query, bounds, facts):
         if residual > query.get("maximum_residual_mm3", math.inf):
             if defect is None or residual < defect.get("residual_mm3", math.inf):
                 defect = {"residual_mm3": residual}
+                over_limit = indices
             continue
         fine = math.fsum(
             _increment(options[i], p)
@@ -500,6 +515,11 @@ def plan(row, query, bounds, facts):
             if best is None or score < best[0]:
                 best = score, margins, changes, residual, fine
     if not best:
+        if over_limit and query.get("residual_map"):
+            defect["layers"] = [
+                {"level": i, "tool_index": p[-1], "remnants": locate(i, p[-1])}
+                for i, p in enumerate(over_limit)
+            ]
         return {**failure, "defect": defect}
     (_, order, indices), margins, changes, residual, fine = best
     sequence = []
@@ -508,6 +528,8 @@ def plan(row, query, bounds, facts):
         for a in indices[i]:
             stage, entries, _, _ = options[i][a]
             step = {**stage, "holder_margins": margins[i, a]}
+            if query.get("residual_map"):
+                step["remnants"] = locate(i, a)
             if len(indices[i]) == 2:
                 if a == indices[i][0]:
                     # Child openings may still contain stock after roughing;
@@ -539,6 +561,13 @@ def plan(row, query, bounds, facts):
     }
     if cutoff is not None:
         summary.update(fine_cut_mm3=fine, operations=len(sequence))
+    if query.get("residual_map"):
+        final = [r for step in completed for r in step["remnants"]]
+        stages._close(math.fsum(r["volume_mm3"] for r in final), residual)
+        summary.update(
+            remnant_count=len(final),
+            largest_remnant_mm3=max((r["volume_mm3"] for r in final), default=0.0),
+        )
     return {
         **base,
         "status": "pass",

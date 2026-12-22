@@ -358,6 +358,30 @@ never the rough opening. There is no axial stepdown or wall allowance model.
 `"$PYTHON" -B -m ops.cavity_sweep --seed 41873` checks all six approaches
 with varying depth, analytical stock volumes, holder vetoes and entry rechecks.
 
+#### Locating remaining stock
+
+Add `"residual_map":true` to a cavity tree, with or without roughing.
+`./data-gen cad-probe examples/residual-map.json` reports five remnants in
+the opening, none in the slot, and four in the finished seat. Each seat
+corner shrinks from 3.434 mm³ after roughing to 0.858 mm³ after finishing.
+`summary.remnant_count` and `largest_remnant_mm3` consider only the last
+pass of each layer. Regions are not merged across different depths.
+
+* `plan[].remnants` covers just that layer immediately after the pass.
+  Each item gives volume, world `centroid_mm` and axis-aligned `bounds_mm`
+  (XYZ min then XYZ max). Neither a centroid nor a box is an entry witness.
+* `source_spans` gives zero-based `[ring, edge]` pairs on the node's
+  `contours_uv`. Each `[u,v,bulge]` starts a span to the next vertex, wrapping
+  at the end. Ring zero is the opening; later rings are islands. UV uses the
+  next two cyclic axes after the approach axis, with V negated for min sides.
+* If the whole-tree residual cap alone blocks a clearance-checked assignment,
+  `defect.layers` locates the lowest-residual such assignment without returning
+  a plan or suggested access. Holder failures alone produce no map.
+* The planner subtracts the swept outline, integrates signed triangle and
+  circular segment moments and matches each region to a separate stock solid.
+  Ambiguous topology, inconsistent evidence or more than 32 remnants in a
+  mapped layer return `unverified`. This is projected stock, not a toolpath.
+
 ### Redesign from a missed boundary
 
 The [session redesign action](session.md#automatic-pocket-redesign) uses

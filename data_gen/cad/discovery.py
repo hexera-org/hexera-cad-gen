@@ -21,6 +21,7 @@ def contract(query):
         "stepped",
         "cavity_tree",
         "roughing_radius_mm",
+        "residual_map",
         "maximum_residual_mm3",
     } != {"tools"}:
         raise ValueError("expected a tool list")
@@ -47,6 +48,10 @@ def contract(query):
         or query.get("stepped")
     ):
         raise ValueError("cavity_tree needs staged coverage without stepped")
+    if "residual_map" in query and (
+        type(query["residual_map"]) is not bool or not query.get("cavity_tree")
+    ):
+        raise ValueError("residual_map requires a cavity tree")
     if "roughing_radius_mm" in query and (
         not query.get("cavity_tree")
         or type(query["roughing_radius_mm"]) not in (int, float)

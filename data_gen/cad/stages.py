@@ -20,7 +20,7 @@ def _components(loops):
     return groups
 
 
-def partition(contours, footprints, depth):
+def partition(contours, footprints, depth, *, locate=False):
     """Fragment a fresh stock prism and the sweeps together. Bit i means tool i.
 
     Never sum tool areas: even disconnected center regions may have overlapping
@@ -74,7 +74,14 @@ def partition(contours, footprints, depth):
         cells = [
             {"mask": m, "volume_mm3": math.fsum(volumes[m])} for m in sorted(volumes)
         ]
-        return {"stock_cells": cells, "stock_checks": checks}
+        result = {"stock_cells": cells, "stock_checks": checks}
+        if locate:
+            result["fragments"] = [
+                [_mass(part), *occ.getCenterOfMass(*part), *occ.getBoundingBox(*part)]
+                for part, mask in masks.items()
+                if mask == 0
+            ]
+        return result
     finally:
         model.remove()
         model.setCurrent(original)

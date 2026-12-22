@@ -103,6 +103,86 @@ class CavityTests(unittest.TestCase):
         self.assertEqual(row["summary"]["tool_changes"], 3)
         self.assertAlmostEqual(row["summary"]["residual_mm3"], 46 * (1 - math.pi / 4))
 
+    def test_residual_map_matches_corner_moments_and_final_layers(self):
+        row = screen(MOUTH, SEAT, SLOT, roughing_radius_mm=2, residual_map=True)
+        self.assertEqual(row["status"], "pass")
+        self.assertEqual([len(s["remnants"]) for s in row["plan"]], [5, 0, 4, 4])
+        self.assertEqual(row["summary"]["remnant_count"], 9)
+        corner = 1 - math.pi / 4
+        self.assertAlmostEqual(row["summary"]["largest_remnant_mm3"], 24 * corner)
+        for stage in row["plan"]:
+            self.assertAlmostEqual(
+                sum(r["volume_mm3"] for r in stage["remnants"]),
+                stage["layer_residual_mm3"],
+            )
+        for stage, radius in zip(row["plan"][-2:], (2, 1), strict=True):
+            part = stage["remnants"][0]
+            self.assertEqual(part["source_spans"], [[0, 0], [0, 3]])
+            self.assertEqual(
+                part["bounds_mm"], [10, 12, 6, 10 + radius, 12 + radius, 10]
+            )
+            self.assertAlmostEqual(part["volume_mm3"], 4 * radius**2 * corner)
+            offset = radius * (5 / 6 - math.pi / 4) / corner
+            for actual, expected in zip(
+                part["centroid_mm"], [10 + offset, 12 + offset, 8], strict=True
+            ):
+                self.assertAlmostEqual(actual, expected)
+
+    def test_map_rejects_incomplete_or_displaced_fragments(self):
+        query = {**QUERY, "residual_map": True}
+        case = {
+            "id": "map",
+            "spec": {"bounds": BOUNDS, "regions": []},
+            "steps": EXAMPLE["program"],
+            "values": {},
+            "discover_access": query,
+        }
+        result = attempt(case, self.root, 30, preview=True)
+        for fault in ("lost", "duplicate", "volume", "center", "bounds", "bool"):
+            data = deepcopy(result["discovery"])
+            parts = data["nodes"][1]["trials"][1]["fragments"]
+            if fault == "lost":
+                parts.pop()
+            elif fault == "duplicate":
+                parts[0] = parts[1]
+            elif fault == "bool":
+                parts[0][6] = False
+            else:
+                parts[0][{"volume": 0, "center": 1, "bounds": 4}[fault]] += 0.01
+            report = discovery.feedback(
+                data,
+                query["tools"],
+                BOUNDS,
+                case["steps"],
+                query=query,
+                facts=result["facts"],
+            )
+            self.assertEqual(report, {"status": "unverified"}, fault)
+
+    def test_over_limit_map_is_diagnostic_only(self):
+        row = screen(MOUTH, SEAT, SLOT, residual_map=True, maximum_residual_mm3=29)
+        self.assertEqual(row["status"], "fail")
+        self.assertNotIn("plan", row)
+        self.assertNotIn("suggested", row)
+        layers = row["defect"]["layers"]
+        self.assertEqual([len(s["remnants"]) for s in layers], [5, 4, 0])
+        self.assertAlmostEqual(
+            sum(r["volume_mm3"] for s in layers for r in s["remnants"]),
+            row["defect"]["residual_mm3"],
+        )
+        self.assertEqual(row["nodes"][1]["contours_uv"][0][0], [10, 12, 0])
+        blocked = screen(MOUTH, BLOCKED, SLOT, residual_map=True)
+        self.assertNotIn("layers", blocked["defect"])
+
+    def test_residual_map_contract(self):
+        for change in (
+            {"residual_map": 1},
+            {"residual_map": True, "cavity_tree": False},
+        ):
+            with self.assertRaises(ValueError):
+                discovery.contract({**QUERY, **change})
+        self.assertNotIn("remnants", screen(MOUTH, SEAT)["plan"][0])
+
     def test_joint_sweep_evidence_required(self):
         query = {**QUERY, "roughing_radius_mm": 2}
         case = {

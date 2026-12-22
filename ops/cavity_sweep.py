@@ -70,6 +70,7 @@ def check(case):
     rough = kind == "rough"
     if rough:
         query["roughing_radius_mm"] = 2
+        query["residual_map"] = True
     report = probe(shapes, bounds, discover_access=query)["discovery"]
     if kind in ("order", "rough"):
         good = (
@@ -95,6 +96,27 @@ def check(case):
             and probe(shapes, bounds, billet_milling=report["suggested"])["status"]
             == "pass"
         )
+        if good and rough:
+            parts = report["plan"][-1]["remnants"]
+            z = low[axis] + (10 - t / 2 if sign > 0 else 6 + t / 2)
+            corners = {
+                (x, y) for x in (10, 23) for y in ((12, 29) if sign > 0 else (14, 31))
+            }
+            good = (
+                report["summary"]["remnant_count"] == 9
+                and len(parts) == 4
+                and all(
+                    math.isclose(p["centroid_mm"][axis], z, abs_tol=1e-7) for p in parts
+                )
+                and {
+                    (
+                        round(p["bounds_mm"][a] - low[a]),
+                        round(p["bounds_mm"][b] - low[b]),
+                    )
+                    for p in parts
+                }
+                == corners
+            )
     else:
         field, value = (
             ("clearance_mm", -2.25) if kind == "holder" else ("residual_mm3", expected)
