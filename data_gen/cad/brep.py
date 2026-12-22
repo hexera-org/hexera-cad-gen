@@ -208,7 +208,7 @@ def graph(facts, steps):
     points = [m.getValue(*vertex, []).tolist() for vertex in vertices]
     curves = []
     routed = any(step["shape"][0] == "sweep" for step in steps)
-    cubic = any(step["shape"][0] in bezier.KINDS for step in steps)
+    cubic = any(step["shape"][0] in (*bezier.KINDS, "skin") for step in steps)
     curved = routed or any(step["shape"][0] in CURVED for step in steps)
     for edge in edges:
         ends = m.getBoundary([edge], combined=False, oriented=False)

@@ -73,6 +73,17 @@ def architecture(record):
         if feature["op"] == "shell":
             data = ops[node["operations"][0]]["shell"]
             sequence[-1].append([len(data["outer"]), data["open_roles"]])
+        if feature["shape"][0] == "skin":
+            structure = []
+            for j in node["operations"]:
+                shape = ops[j]["shape"]
+                n, k = shape[10:12]
+                codes = shape[12 : 12 + n]
+                chain = [c for c in codes if c]
+                structure.append(
+                    [k, min(chain[i:] + chain[:i] for i in range(len(chain)))]
+                )
+            sequence[-1].append(structure)
         if feature["shape"][0] == "loft":
             sequence[-1].append(
                 [

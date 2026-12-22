@@ -57,7 +57,9 @@ def topology(record):
         _vector(point, 3)
     referenced = set()
     routed = any(op["shape"][0] == "sweep" for op in record["operations"])
-    cubic = any("bezier" in op for op in record["operations"])
+    cubic = any(
+        "bezier" in op or op["shape"][0] == "skin" for op in record["operations"]
+    )
     controls = []
     curved = routed or any(
         op["shape"][0] in ("arcprofile", "arcprofile3d") for op in record["operations"]
@@ -144,15 +146,13 @@ def topology(record):
         from . import cubics
 
         shape = record["operations"][0]["shape"]
-        targets = cubics.targets(shape)
-        _check(
-            len(controls) == len(targets)
-            and all(
-                sum(cubics.matches(target, row) for row in controls) == 1
-                for target in targets
-            ),
-            "invalid cubic correspondence",
-        )
+        if shape[0] == "skin":
+            from .. import skin
+
+            skin.verify_graph(shape, vertices, edges)
+        else:
+            _cubic_correspondence(cubics.targets(shape), controls)
+
     uses = [[] for _ in edges]
     supported = 0
     for i, face in enumerate(faces):
@@ -253,6 +253,19 @@ def topology(record):
     )
 
 
+def _cubic_correspondence(targets, controls):
+    from . import cubics
+
+    _check(
+        len(controls) == len(targets)
+        and all(
+            sum(cubics.matches(target, row) for row in controls) == 1
+            for target in targets
+        ),
+        "invalid cubic correspondence",
+    )
+
+
 def tool_properties(record):
     """Check dimensions and graph bindings without executing CAD or expressions."""
     ops = record["operations"]
@@ -287,16 +300,17 @@ def tool_properties(record):
                 shelled == (op["op"] == "shell") == ("shell" in op),
                 "invalid shell operation",
             )
-            lofted = feature["shape"][0] == "loft"
+            lofted = feature["shape"][0] in ("loft", "skin")
             _check(
-                lofted == (op["shape"][0] == "loft") == ("loft" in op),
+                lofted == (op["shape"][0] in ("loft", "skin")) == ("loft" in op),
                 "missing or unexpected loft",
             )
             if lofted:
                 from .. import loft
 
                 _check(
-                    key(op["loft"]) == key(loft.properties(op["shape"])),
+                    feature["shape"][0] == op["shape"][0]
+                    and key(op["loft"]) == key(loft.properties(op["shape"])),
                     "invalid loft dimensions",
                 )
             _check(

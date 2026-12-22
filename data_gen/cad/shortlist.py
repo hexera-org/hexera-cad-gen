@@ -54,6 +54,13 @@ def variables_for(program, variables):
             first = 1 + SIGNATURES[slots[0]][0]
         elif "constraints" in target:
             slots = slots[: header(slots)]
+        elif slots and slots[0] == "skin" and type(slot) is int:
+            n, k = slots[10:12]
+            if type(n) is not int or type(k) is not int:
+                raise ValueError("skin fit requires literal counts")
+            guides = 12 + n + k * (1 + 2 * n)
+            if 10 <= slot < 12 + n or (slot >= guides and (slot - guides) % 4 < 2):
+                raise ValueError("fit only skin dimensions and slopes")
         elif (
             slots
             and slots[0] in bezier.KINDS

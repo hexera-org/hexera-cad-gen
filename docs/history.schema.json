@@ -50,7 +50,7 @@
             "if":{"properties":{"op":{"const":"shell"}}},
             "then":{"required":["shell"]},"else":{"not":{"required":["shell"]}}
           },{
-            "if":{"properties":{"shape":{"type":"array","minItems":1,"prefixItems":[{"const":"loft"}]}}},
+            "if":{"properties":{"shape":{"type":"array","minItems":1,"prefixItems":[{"enum":["loft","skin"]}]}}},
             "then":{"required":["loft"]},"else":{"not":{"required":["loft"]}}
           },{
             "if":{"properties":{"shape":{"type":"array","minItems":1,"prefixItems":[{"enum":["bezier","bezier3d","bezierturn"]}]}}},

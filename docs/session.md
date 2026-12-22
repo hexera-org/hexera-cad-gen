@@ -249,6 +249,8 @@ For tangent line/arc routes see [round sweeps](sweeps.md). Use `sweep` as
 an add, cut or gauge, inspect toroidal faces with `faces:{"kind":"Torus"}`,
 and require intact inner or outer bend surfaces with `required_bends`.
 For changing polygon sections see [ruled lofts and section measurements](lofts.md).
+Use [guided curved lofts](skin.md) to interpolate through parallel line/cubic
+sections and edit longitudinal slopes at individual anchors and handles.
 For editable cubic segments see [Bézier sketches](bezier.md). `bezier` and
 `bezier3d` extrude, `bezierturn` revolves, and `required_cubics` inspects
 whole edges on the finished STEP, independently of the author's program.

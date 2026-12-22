@@ -29,7 +29,7 @@ def resolve(shape, parameters):
     arity.update(cylinder=7, frustum=8, rotbox=7, sphere=4, torus=5, prism=7)
     if kind == "sweep" and len(shape) <= 9 + 4 * sweep.MAX_BENDS:
         arity[kind] = len(shape) - 1
-    if kind == "loft" and len(shape) <= sketch.ARC_ITEMS:
+    if kind in loft.KINDS and len(shape) <= sketch.ARC_ITEMS:
         arity[kind] = len(shape) - 1
     if kind in ("profile", "revolve") and 12 <= len(shape) <= sketch.MAX_ITEMS:
         arity[kind] = len(shape) - 1
@@ -52,7 +52,7 @@ def resolve(shape, parameters):
         coords.append(number(v))
     if kind == "sweep":
         sweep.route([kind, *coords])
-    elif kind == "loft":
+    elif kind in loft.KINDS:
         loft.parse([kind, *coords])
     elif kind in sketch.KINDS:
         sketch.validate([kind, *coords])
@@ -90,7 +90,7 @@ def primitive(shape):
     kind, x, y, z, *dims = shape
     if kind == "sweep":
         return sweep.build(shape)
-    if kind == "loft":
+    if kind in loft.KINDS:
         return loft.build(shape)
     if kind in bezier.KINDS:
         return bezier.build(shape)
@@ -203,7 +203,7 @@ def build(steps, history, *, export_prefixes=None):
                 tool = primitive(step["shape"])
             if step["shape"][0] == "sweep":
                 selected["sweep"] = sweep.properties(step["shape"])
-            if step["shape"][0] == "loft":
+            if step["shape"][0] in loft.KINDS:
                 selected["loft"] = loft.properties(step["shape"])
             if step["shape"][0] in bezier.KINDS:
                 selected["bezier"] = bezier.properties(step["shape"])

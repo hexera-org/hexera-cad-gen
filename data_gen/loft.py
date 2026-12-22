@@ -7,6 +7,8 @@ from itertools import pairwise
 
 import numpy as np
 
+KINDS = ("loft", "skin")
+
 
 class LoftError(ValueError):
     """Fixed diagnostics suitable for public feedback."""
@@ -48,6 +50,10 @@ def _check_span(a, b):
 
 
 def parse(shape):
+    if isinstance(shape, list) and shape and shape[0] == "skin":
+        from . import skin
+
+        return skin.parse(shape)
     if (
         not isinstance(shape, list)
         or not 25 <= len(shape) <= 86
@@ -123,13 +129,17 @@ def _panel_area(panel):
     return fine
 
 
-@lru_cache(maxsize=3)
+@lru_cache(maxsize=10)
 def _quadrature(order):
     nodes, weights = np.polynomial.legendre.leggauss(order)
     return (nodes + 1) / 2, weights / 2
 
 
 def properties(shape):
+    if shape[0] == "skin":
+        from . import skin
+
+        return skin.properties(shape)
     loft = parse(shape)
     volumes = []
     moment = np.zeros(3)
@@ -159,6 +169,10 @@ def properties(shape):
 
 
 def margin(points, shape):
+    if shape[0] == "skin":
+        from . import skin
+
+        return skin.margin(points, shape)
     loft = parse(shape)
     local = (points - loft.origin) @ loft.frame.T
     h = local[..., 2]
@@ -185,6 +199,11 @@ def margin(points, shape):
 
 
 def interfaces(shape):
+    if shape[0] == "skin":
+        from . import skin
+
+        yield from skin.interfaces(shape)
+        return
     loft = parse(shape)
     for cap in (loft.world[0], loft.world[-1]):
         yield cap.mean(axis=0), loft.frame[2]
@@ -198,6 +217,11 @@ def interfaces(shape):
 def build(shape):
     import gmsh
 
+    if shape[0] == "skin":
+        from . import skin
+
+        return skin.build(shape)
+
     occ = gmsh.model.occ
     loft = parse(shape)
     original = set(occ.getEntities())
@@ -208,12 +232,18 @@ def build(shape):
         faces.append(occ.addPlaneSurface([occ.addCurveLoop(edges)]))
     for a, b, c, d in panels(points):
         faces.append(occ.addBezierSurface([a, b, c, d], 2))
+    return sew(original, faces, properties(shape))
+
+
+def sew(original, faces, metrics):
+    import gmsh
+
+    occ = gmsh.model.occ
     # Sewing makes its own topology. Remove only the new construction
     # entities, never any pre-existing solids or gauges in this worker.
     temporary = set(occ.getEntities()) - original
     body = (3, occ.addVolume([occ.addSurfaceLoop(faces, sewing=True)]))
     occ.remove(sorted(temporary, reverse=True), recursive=True)
-    metrics = properties(shape)
     shells = occ.getSurfaceLoops(body[1])[1]
     if (
         len(shells) != 1
@@ -231,7 +261,7 @@ def build(shape):
 
 
 def standalone(steps):
-    return len(steps) == 1 and steps[0]["shape"][0] == "loft"
+    return len(steps) == 1 and steps[0]["shape"][0] in KINDS
 
 
 def _matches(points, vertices):
@@ -247,17 +277,25 @@ def inspect(shape):
     import gmsh
 
     m = gmsh.model
-    world = parse(shape).world
+    from . import skin
+
+    item = parse(shape)
+    curved = shape[0] == "skin"
+    world = item.vertices() if curved else item.world
+    n = world.shape[1]
     vertices = world.reshape(-1, 3)
     if (
         len(m.getEntities(0)) != len(vertices)
-        or len(m.getEntities(2)) != 2 + len(vertices) - shape[10]
+        or len(m.getEntities(2)) != 2 + len(vertices) - n
     ):
         raise LoftError("loft_topology_mismatch")
     if sorted(
         _matches([m.getValue(*v, []) for v in m.getEntities(0)], vertices)
     ) != list(range(len(vertices))):
         raise LoftError("loft_vertex_mismatch")
+    if curved:
+        skin.measure_curves(item, vertices)
+        patches = {tuple(sorted(ids)): (ids, p) for ids, p in skin.panel_map(item)}
     rows = []
     for face in m.getEntities(2):
         kind = m.getType(*face)
@@ -267,11 +305,18 @@ def inspect(shape):
         if len(edges) != len(corners) or len(m.occ.getCurveLoops(face[1])[0]) != 1:
             raise LoftError("invalid_loft_trim")
         lo, hi = m.getParametrizationBounds(*face)
+        extra = {}
         if kind == "Plane":
             normal = m.getNormal(face[1], (lo + hi) / 2)
-            sign = -1 if min(corners) < shape[10] else 1
-            if not sign * (normal @ parse(shape).frame[2]) > 1 - 1e-7:
+            sign = -1 if min(corners) < n else 1
+            if not sign * (normal @ item.frame[2]) > 1 - 1e-7:
                 raise LoftError("invalid_loft_cap")
+        elif curved and kind == "BSpline surface":
+            patch = patches.get(tuple(sorted(corners)))
+            if patch is None:
+                raise LoftError("invalid_skin_trim")
+            ids, p = patch
+            extra = skin.measure_panel(face, p, ids, vertices)
         elif kind == "BSpline surface":
             # Reconstruct from the measured corners in STEP parameter order.
             # Neither the tags nor the UV directions are persistent identifiers.
@@ -300,17 +345,28 @@ def inspect(shape):
                 "vertices": sorted(corners),
                 "cap": kind == "Plane",
                 "area_mm2": m.occ.getMass(*face),
+                **extra,
             }
         )
     return {"status": "pass", "faces": sorted(rows, key=lambda row: row["vertices"])}
 
 
 def validate(shape, facts, report):
+    from . import skin
+
     metrics = properties(shape)
-    indices = np.arange(parse(shape).world.size // 3).reshape(-1, shape[10])
+    item = parse(shape)
+    curved = shape[0] == "skin"
+    n = len(item.edges) if curved else shape[10]
+    indices = np.arange(len(item.heights) * n).reshape(-1, n)
     areas = metrics["section_areas_mm2"]
     expected = {tuple(indices[i]): (True, areas[i]) for i in (0, -1)}
-    for panel, area in zip(panels(indices), metrics["panel_areas_mm2"], strict=True):
+    patches = (
+        {tuple(sorted(ids)): p for ids, p in skin.panel_map(item)} if curved else {}
+    )
+    for panel, area in zip(
+        patches if curved else panels(indices), metrics["panel_areas_mm2"], strict=True
+    ):
         expected[tuple(sorted(panel))] = (False, area)
     rows = report["faces"]
     if (
@@ -320,13 +376,19 @@ def validate(shape, facts, report):
         or facts["faces"] != len(expected)
         or facts["shells"] != 1
         or facts["boundary_euler"] != 2
-        or any(math.dist(facts[k], metrics[k]) > 1e-6 for k in ("bounds", "center_mm"))
+        or any(
+            not math.dist(facts[k], metrics[k]) <= 1e-6 for k in ("bounds", "center_mm")
+        )
         or any(
             not math.isclose(facts[k], metrics[k], rel_tol=1e-7)
             for k in ("volume_mm3", "area_mm2")
         )
     ):
         raise LoftError("loft_step_mismatch")
+    if curved and not math.isclose(
+        math.fsum(row["area_mm2"] for row in rows), facts["area_mm2"], rel_tol=1e-10
+    ):
+        raise LoftError("skin_step_area_mismatch")
     for row in rows:
         ids = row["vertices"]
         if (
@@ -336,6 +398,9 @@ def validate(shape, facts, report):
         ):
             raise LoftError("loft_correspondence_changed")
         cap, area = expected.pop(tuple(ids))
+        if curved and not cap and row["cap"] is False:
+            skin.validate_panel(patches[tuple(ids)], row, area)
+            continue
         if (
             row["cap"] is not cap
             or type(row["area_mm2"]) not in (int, float)

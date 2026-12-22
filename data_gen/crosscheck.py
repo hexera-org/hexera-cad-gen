@@ -11,7 +11,7 @@ from .local import depth, margin
 def interfaces(shape):
     """Tool face centres, caps and radial samples, with transverse directions."""
     kind, x, y, z, *dims = shape
-    if kind == "loft":
+    if kind in loft.KINDS:
         yield from loft.interfaces(shape)
         return
     if kind == "sweep":
@@ -171,7 +171,13 @@ def probe_points(bounds, steps, seed):
     for step in steps:
         kind, x, y, z, *dims = step["shape"]
         origin = np.array([x, y, z], dtype=float)
-        if kind in (*sketch.KINDS, "corner_fillet", "corner_chamfer", "sweep", "loft"):
+        if kind in (
+            *sketch.KINDS,
+            "corner_fillet",
+            "corner_chamfer",
+            "sweep",
+            *loft.KINDS,
+        ):
             yield np.array(
                 [
                     p + sign * d * 0.0001

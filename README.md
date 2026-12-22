@@ -150,6 +150,11 @@ Edit the height or inset of the middle polygon. `required_sections` checks
 the area, centroid and topology of a plane cut through the finished STEP,
 without requiring the design to use any particular feature.
 
+For a [guided curved loft](docs/skin.md), run
+`./data-gen cad-probe examples/skin.json --sheet /tmp/skin.png`.
+Edit the intermediate width and guide slopes independently. Check the
+waist section, an intact cubic rim and the imported side panels.
+
 For a [shell with an editable side port](docs/shells.md), run
 `./data-gen cad-probe examples/shell.json --sheet /tmp/shell.png`.
 The shell operation hollows the stock inward. `required_walls` checks

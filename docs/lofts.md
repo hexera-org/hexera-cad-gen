@@ -1,5 +1,8 @@
 # Ruled polygon lofts
 
+For curved sections and smooth longitudinal guides, use [skin](skin.md)
+instead. `loft` remains polygonal and piecewise ruled.
+
 `loft` connects two to five parallel polygon sections. Each vertex has a
 specified partner at the next height. The section may translate, change
 aspect ratio, skew or twist. Use the same array as an additive feature,

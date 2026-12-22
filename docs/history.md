@@ -130,6 +130,14 @@ are not stored in the STEP history.
 
 ## Inward shells
 
+For a [guided skin](skin.md), `operations[i].loft` records the station areas,
+span volumes, panel areas, center, area, bounds and volume. The resolved
+shape retains correspondence codes, heights, handles and guide slopes.
+For standalone skins, portable checks bind imported cubic edge controls to
+the expected anchor pairs. Replay reconstructs and inspects the panels at
+each recorded setting. Full sampled surface evidence stays in the individual
+verification reports rather than in the STEP header.
+
 For [Bézier tools](bezier.md), `operations[i].bezier` stores section area,
 perimeter, volume, surface area, centroid, bounds and numerical peak curvature
 per cubic. The solved shape retains the handles. In programs with such tools,

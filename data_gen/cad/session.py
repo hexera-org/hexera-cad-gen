@@ -359,7 +359,17 @@ def measure(
         check = (result.get("checks") or {}).get(name)
         if check and "faces" in check:
             # Keep per-face evidence on disk; use paged face queries for details.
-            check["matched_faces"] = len(check.pop("faces"))
+            measured = check.pop("faces")
+            check["matched_faces"] = len(measured)
+            if name == "loft_geometry" and case["steps"][0]["shape"][0] == "skin":
+                samples = [
+                    sample for face in measured for sample in face.get("samples", [])
+                ]
+                check["differential_samples"] = len(samples)
+                if samples:
+                    check["sampled_max_abs_curvature_per_mm"] = max(
+                        abs(k) for s in samples for k in s[6:]
+                    )
     finish = (result.get("checks") or {}).get("edge_finish", {})
     for stage in finish.get("stages", []):
         # No raw identifiers or digests in the feedback; use the source index.
@@ -618,7 +628,7 @@ def _confirmed(case, row, root):
                 raise ValueError("invalid bezier properties")
         elif "bezier" in record:
             raise ValueError("unexpected bezier evidence")
-        if step["shape"][0] == "loft":
+        if step["shape"][0] in loft.KINDS:
             if key(record["loft"]) != key(loft.properties(step["shape"])):
                 raise ValueError("invalid loft properties")
         elif "loft" in record:
