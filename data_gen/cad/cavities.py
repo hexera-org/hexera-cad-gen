@@ -1,6 +1,7 @@
 """Axial line/arc pocket trees. Measure stock once per parent-to-floor layer."""
 
 import math
+from functools import cache
 from itertools import pairwise, permutations, product
 
 import gmsh
@@ -458,17 +459,26 @@ def plan(row, query, bounds, facts):
             return {"level": i, "holder_level": j, "clearance_mm": margin}, None
         return None, {"level": j, "clearance_mm": margin}
 
-    def locate(i, a):
+    @cache
+    def mapped(i, a):
         stage, _, _, swept = options[i][a]
-        return remnants.locate(
+        groups = []
+        parts = remnants.locate(
             layers[i][0],
             swept,
             nodes[i]["trials"][a]["fragments"],
             _frame(row["side"], bounds),
             stage,
+            collect=groups,
         )
+        return parts, groups
+
+    def locate(i, a):
+        return mapped(i, a)[0]
 
     best = None
+    limit = query.get("maximum_remnant_mm3")
+    closest = None
     over_limit = None
     defect = None
     dependencies = [(i, j) for i in ids for j in _ancestors(nodes, i)]
@@ -491,9 +501,21 @@ def plan(row, query, bounds, facts):
         residual = math.fsum(
             options[i][indices[i][-1]][0]["layer_residual_mm3"] for i in ids
         )
-        if residual > query.get("maximum_residual_mm3", math.inf):
-            if defect is None or residual < defect.get("residual_mm3", math.inf):
+        largest = 0.0
+        if limit is not None:
+            largest = max(
+                (r["volume_mm3"] for i in ids for r in locate(i, indices[i][-1])),
+                default=0.0,
+            )
+        if residual > query.get("maximum_residual_mm3", math.inf) or (
+            limit is not None and largest > limit
+        ):
+            miss = (max(0.0, largest - limit) if limit is not None else 0.0, residual)
+            if closest is None or miss < closest:
+                closest = miss
                 defect = {"residual_mm3": residual}
+                if limit is not None:
+                    defect["largest_remnant_mm3"] = largest
                 over_limit = indices
             continue
         fine = math.fsum(
@@ -505,13 +527,15 @@ def plan(row, query, bounds, facts):
             route = [a for i in order for a in indices[i]]
             changes = sum(a != b for a, b in pairwise(route))
             cost = (len(set(route)), changes)
-            score = (
-                (*cost, residual)
-                if cutoff is None
-                else (residual, fine, *cost, len(route)),
-                order,
-                indices,
-            )
+            if cutoff is None:
+                rank = (*cost, residual)
+            elif limit is None:
+                rank = (residual, fine, *cost, len(route))
+            else:
+                # With explicit local tolerances, avoid extra fine work
+                # solely to improve an already acceptable corner.
+                rank = (fine, *cost, len(route), residual)
+            score = (rank, order, indices)
             if best is None or score < best[0]:
                 best = score, margins, changes, residual, fine
     if not best:
@@ -544,6 +568,10 @@ def plan(row, query, bounds, facts):
                             "new_mm3": _increment(options[i], indices[i]),
                         }
                     )
+                    if limit is not None:
+                        step["corrections"] = remnants.corrections(
+                            mapped(i, indices[i][0]), mapped(i, a), step["new_mm3"]
+                        )
             targets.extend(entries)
             sequence.append(step)
     for k, stage in enumerate(sequence):

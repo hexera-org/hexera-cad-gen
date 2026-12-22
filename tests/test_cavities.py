@@ -5,7 +5,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
-from data_gen.cad import cavities, discovery, explore, redesign, session
+from data_gen.cad import cavities, discovery, explore, redesign, remnants, session
 from data_gen.run import attempt
 from data_gen.strict import loads
 
@@ -17,6 +17,7 @@ EXAMPLE = loads((EXAMPLES / "branching-pocket.json").read_bytes())
 BOUNDS = EXAMPLE["bounds"]
 BLANK, MOUTH, SEAT, SLOT = [s["shape"] for s in EXAMPLE["program"]]
 QUERY = EXAMPLE["discover_access"]
+CORRECT = loads((EXAMPLES / "corrective-tooling.json").read_bytes())["discover_access"]
 ROUGH, FINE = QUERY["tools"]
 BLOCKED = ["box", 6, 12, 6, 14, 18, 11]
 
@@ -173,6 +174,78 @@ class CavityTests(unittest.TestCase):
         self.assertEqual(row["nodes"][1]["contours_uv"][0][0], [10, 12, 0])
         blocked = screen(MOUTH, BLOCKED, SLOT, residual_map=True)
         self.assertNotIn("layers", blocked["defect"])
+
+    def test_per_region_limit_selects_least_fine_cut(self):
+        corner = 1 - math.pi / 4
+        # Each corner leaves (1 - pi/4) * radius² * layer thickness.
+        # At 2 mm³ the 6 mm mouth needs a finer tool than the 4 mm seat.
+        for limit, mouth, seat in ((3, 1, 1), (2, 2, 1), (1.5, 2, 2)):
+            row = screen(MOUTH, SEAT, SLOT, **{**CORRECT, "maximum_remnant_mm3": limit})
+            self.assertEqual(row["status"], "pass")
+            self.assertEqual(
+                [s["tool_index"] for s in row["plan"]], [0, mouth, 0, 0, seat]
+            )
+            self.assertLessEqual(row["summary"]["largest_remnant_mm3"], limit)
+            for step in row["plan"]:
+                if step.get("pass") != "finish":
+                    continue
+                radius = CORRECT["tools"][step["tool_index"]]["cutter_radius_mm"]
+                self.assertEqual(
+                    len(step["corrections"]), 5 if step["level"] == 0 else 4
+                )
+                for i, correction in enumerate(step["corrections"]):
+                    self.assertEqual(correction["rough_index"], i)
+                    self.assertEqual(correction["finish_indices"], [i])
+                    self.assertAlmostEqual(
+                        correction["new_mm3"],
+                        (4 - radius**2) * corner * step["thickness_mm"],
+                    )
+                    self.assertAlmostEqual(
+                        correction["remaining_mm3"],
+                        radius**2 * corner * step["thickness_mm"],
+                    )
+        loose = screen(MOUTH, SEAT, SLOT, **{**CORRECT, "maximum_remnant_mm3": 6})
+        self.assertEqual(loose["summary"]["fine_cut_mm3"], 0)
+        self.assertEqual(loose["summary"]["operations"], 3)
+
+    def test_remnant_limit_rejects_and_preserves_clearance(self):
+        row = screen(MOUTH, SEAT, SLOT, **{**CORRECT, "maximum_remnant_mm3": 1})
+        self.assertEqual(row["status"], "fail")
+        self.assertNotIn("suggested", row)
+        self.assertGreater(row["defect"]["largest_remnant_mm3"], 1)
+        self.assertLess(row["defect"]["residual_mm3"], 50)
+        rough, mid, small = CORRECT["tools"]
+        row = screen(
+            MOUTH,
+            SEAT,
+            SLOT,
+            **{**CORRECT, "tools": [rough, {**mid, "holder_radius_mm": 8}, small]},
+        )
+        self.assertEqual(row["status"], "pass")
+        self.assertEqual(
+            [s["tool_index"] for s in row["plan"] if s["level"] == 1], [0, 2]
+        )
+
+    def test_remnant_split_and_disappearance(self):
+        def box(x, width):
+            return redesign._contours(
+                ["profile", 0, 0, 0, 1, 4, x, 0, x + width, 0, x + width, 1, x, 1]
+            )
+
+        before = ([{"volume_mm3": 5}, {"volume_mm3": 1}], [box(0, 5), box(6, 1)])
+        after = ([{"volume_mm3": 1}, {"volume_mm3": 1}], [box(0, 1), box(4, 1)])
+        rows = remnants.corrections(before, after, 4)
+        self.assertEqual([r["finish_indices"] for r in rows], [[0, 1], []])
+        self.assertEqual([r["new_mm3"] for r in rows], [3, 1])
+        with self.assertRaises(ValueError):
+            remnants.corrections(before, after, 5)
+
+    def test_remnant_limit_contract(self):
+        for value in (False, -1, math.inf, "2"):
+            with self.assertRaises(ValueError):
+                discovery.contract({**CORRECT, "maximum_remnant_mm3": value})
+        with self.assertRaises(ValueError):
+            discovery.contract({**QUERY, "maximum_remnant_mm3": 3})
 
     def test_residual_map_contract(self):
         for change in (
@@ -374,7 +447,12 @@ class CavityTests(unittest.TestCase):
                     "shape": ["box", 0, 0, 0, 64, 44, 3],
                 }
             ],
-            "discover_access": {**QUERY, "roughing_radius_mm": 2},
+            "discover_access": {
+                **QUERY,
+                "roughing_radius_mm": 2,
+                "residual_map": True,
+                "maximum_remnant_mm3": 6,
+            },
         }
         actions = iter(
             [compare, {"tool": "promote", "turn": 1, "index": 0}, {"tool": "submit"}]
@@ -396,6 +474,9 @@ class CavityTests(unittest.TestCase):
         candidate = row["candidates"][0]
         self.assertEqual(candidate["floor_order"], [[0, 2, 1, 1]])
         self.assertEqual(candidate["objectives"]["peak_floor_passes"], 4)
+        self.assertAlmostEqual(
+            candidate["objectives"]["peak_remnant_mm3"], 24 * (1 - math.pi / 4)
+        )
         self.assertAlmostEqual(
             candidate["objectives"]["peak_fine_cut_mm3"], 48 * (1 - math.pi / 4)
         )

@@ -138,6 +138,11 @@ def _floor_result(case, row):
                     "floor_order": [s["level"] for s in plan],
                     "floor_changes": last["tool_changes"],
                     **(
+                        {"largest_remnant_mm3": last["largest_remnant_mm3"]}
+                        if "maximum_remnant_mm3" in query
+                        else {}
+                    ),
+                    **(
                         {"fine_cut_mm3": last["fine_cut_mm3"]}
                         if "roughing_radius_mm" in query
                         else {}
@@ -225,6 +230,10 @@ def _summary(rows):
             if "floor_order" in rows[0]:
                 result["floor_order"] = [r["floor_order"] for r in rows]
                 objectives["peak_tool_changes"] = max(r["floor_changes"] for r in rows)
+                if "largest_remnant_mm3" in rows[0]:
+                    objectives["peak_remnant_mm3"] = max(
+                        r["largest_remnant_mm3"] for r in rows
+                    )
                 if "fine_cut_mm3" in rows[0]:
                     objectives["peak_fine_cut_mm3"] = max(
                         r["fine_cut_mm3"] for r in rows

@@ -71,6 +71,7 @@ def check(case):
     if rough:
         query["roughing_radius_mm"] = 2
         query["residual_map"] = True
+        query["maximum_remnant_mm3"] = 6
     report = probe(shapes, bounds, discover_access=query)["discovery"]
     if kind in ("order", "rough"):
         good = (
@@ -98,12 +99,21 @@ def check(case):
         )
         if good and rough:
             parts = report["plan"][-1]["remnants"]
+            corrections = report["plan"][-1]["corrections"]
             z = low[axis] + (10 - t / 2 if sign > 0 else 6 + t / 2)
             corners = {
                 (x, y) for x in (10, 23) for y in ((12, 29) if sign > 0 else (14, 31))
             }
             good = (
                 report["summary"]["remnant_count"] == 9
+                and len(corrections) == 4
+                and all(
+                    c["finish_indices"] == [c["rough_index"]]
+                    and math.isclose(
+                        c["new_mm3"], 3 * t * (1 - math.pi / 4), rel_tol=1e-8
+                    )
+                    for c in corrections
+                )
                 and len(parts) == 4
                 and all(
                     math.isclose(p["centroid_mm"][axis], z, abs_tol=1e-7) for p in parts

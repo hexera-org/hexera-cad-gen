@@ -228,7 +228,9 @@ sessions of `--candidates`. For example, for a 30 × 20 × 6 envelope with
   twice in `floor_order` (rough then finish). Minimize `peak_fine_cut_mm3`
   and `peak_floor_passes` as well. Add `residual_map:true` to inspect
   [remaining stock](milling.md#locating-remaining-stock) by layer in a probe
-  or localize over-limit `floor_defect.layers`. Promotion rechecks the full tree. Compare
+  or localize over-limit `floor_defect.layers`. With `maximum_remnant_mm3`,
+  each final region must meet the cap and `peak_remnant_mm3` records the
+  largest across settings. Promotion rechecks the full tree. Compare
   complete programs using `explore`; automatic `redesign` does not modify
   a cavity tree. The staged rectangular `stepped` mode remains separate.
 * Results in `feedback.candidates` are zero-based and in input order. The

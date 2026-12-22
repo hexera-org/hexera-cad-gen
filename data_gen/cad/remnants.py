@@ -101,7 +101,7 @@ def _properties(group):
     return area, center, np.min(points, axis=0), np.max(points, axis=0)
 
 
-def locate(contours, swept, fragments, frame, stage):
+def locate(contours, swept, fragments, frame, stage, *, collect=None):
     groups = _difference(contours, swept)
     if (
         not isinstance(fragments, list)
@@ -153,4 +153,46 @@ def locate(contours, swept, fragments, frame, stage):
     )
     if bool(result) != bool(stage["layer_residual_mm3"]):
         raise ValueError("missing remnant")
-    return sorted(result, key=lambda r: r["bounds_mm"])
+    order = sorted(range(len(result)), key=lambda i: result[i]["bounds_mm"])
+    if collect is not None:
+        collect.extend(groups[i][0] for i in order)
+    return [result[i] for i in order]
+
+
+def corrections(before, after, removed):
+    """Trace nested residuals, including splits, after joint sweep validation."""
+    rough, parents = before
+    fine, children = after
+    remaining = [[] for _ in parents]
+    for j, group in enumerate(children):
+        # The joint partition proves nesting. Each connected child belongs
+        # to one parent, even when its centroid lies outside the material.
+        edge = max(group[0], key=lambda e: e.length)
+        gap = min(
+            float(e.distance(edge.mid)) for ring in group for e in ring if e is not edge
+        )
+        point = np.array([edge.mid + edge.left * min(gap, edge.chord) / 4])
+        if arcs.signed_distance(point, group)[0] <= reach.EPS:
+            raise ValueError("ambiguous remnant witness")
+        (owner,) = [
+            i
+            for i, parent in enumerate(parents)
+            if arcs.signed_distance(point, parent)[0] > reach.EPS
+        ]
+        remaining[owner].append(j)
+    result = []
+    for i, (part, ids) in enumerate(zip(rough, remaining, strict=True)):
+        left = math.fsum(fine[j]["volume_mm3"] for j in ids)
+        delta = part["volume_mm3"] - left
+        if delta < 0:
+            stages._close(left, part["volume_mm3"])
+        result.append(
+            {
+                "rough_index": i,
+                "finish_indices": ids,
+                "new_mm3": max(0.0, delta),
+                "remaining_mm3": left,
+            }
+        )
+    stages._close(math.fsum(r["new_mm3"] for r in result), removed)
+    return result

@@ -22,6 +22,7 @@ def contract(query):
         "cavity_tree",
         "roughing_radius_mm",
         "residual_map",
+        "maximum_remnant_mm3",
         "maximum_residual_mm3",
     } != {"tools"}:
         raise ValueError("expected a tool list")
@@ -52,6 +53,12 @@ def contract(query):
         type(query["residual_map"]) is not bool or not query.get("cavity_tree")
     ):
         raise ValueError("residual_map requires a cavity tree")
+    if "maximum_remnant_mm3" in query and (
+        not query.get("residual_map")
+        or type(query["maximum_remnant_mm3"]) not in (int, float)
+        or not 0 <= query["maximum_remnant_mm3"] <= 1e12
+    ):
+        raise ValueError("invalid individual remnant limit or missing residual_map")
     if "roughing_radius_mm" in query and (
         not query.get("cavity_tree")
         or type(query["roughing_radius_mm"]) not in (int, float)

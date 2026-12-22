@@ -382,6 +382,33 @@ pass of each layer. Regions are not merged across different depths.
   Ambiguous topology, inconsistent evidence or more than 32 remnants in a
   mapped layer return `unverified`. This is projected stock, not a toolpath.
 
+#### Corrective tooling by remnant size
+
+With `residual_map:true`, set `maximum_remnant_mm3` to cap the volume of
+**each connected remnant in a completed layer**. This is independent of
+`maximum_residual_mm3` (total stock) and the exposed floor requirement.
+Rough passes can temporarily exceed the cap. Without `roughing_radius_mm`
+the planner still selects one cutter per layer. With both options, it first
+minimizes volume cut below the roughing radius among passing assignments,
+then distinct tools, changes, pass count and final residual. Without the
+individual cap, the original ranking is unchanged.
+
+Run `./data-gen cad-probe examples/corrective-tooling.json`. The 2 mm
+rougher leaves 5.150 mm³ per opening corner and 3.434 mm³ per seat corner.
+At a 3 mm³ cap the 1.5 mm cutter brings them to 2.897 and 1.931 mm³.
+At 2 mm³ only the opening needs the 1 mm cutter. At 6 mm³ no finishing
+is necessary. The slot is already clear.
+
+For each paired finish under this cap, `corrections` links `rough_index`
+in the preceding pass's `remnants` to `finish_indices` in the current one.
+An empty list means complete removal. `new_mm3` counts the stock removed
+from that rough remnant, `remaining_mm3` the sum of its surviving pieces.
+Nested sweeps and unique interior witnesses establish ownership; ambiguous
+evidence is unverified. If no clearance-checked assignment meets both caps,
+the diagnostic minimizes excess per-region volume then total residual.
+These are **whole-layer sweeps**, not individual corner toolpaths or a
+dimensional tolerance guarantee.
+
 ### Redesign from a missed boundary
 
 The [session redesign action](session.md#automatic-pocket-redesign) uses

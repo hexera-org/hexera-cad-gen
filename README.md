@@ -71,6 +71,7 @@ from the imported STEP. This is not a machining plan. Try the offline probes:
 ./data-gen cad-probe examples/branching-pocket.json
 ./data-gen cad-probe examples/roughing-pocket.json
 ./data-gen cad-probe examples/residual-map.json
+./data-gen cad-probe examples/corrective-tooling.json
 ```
 
 Use `--from-goal --billet-milling` to request this process in a generated
