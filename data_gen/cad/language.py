@@ -9,6 +9,7 @@ from functools import partial
 import numpy as np
 
 from ..arcs import ArcError
+from ..bezier import BezierError
 from ..loft import LoftError
 from ..program import compile_steps, identifier, number
 from ..sketch import ARC_ITEMS, KINDS, header, loops
@@ -288,7 +289,7 @@ def lower(program, values, *, require_all=False, solutions=None, dependencies=No
         for end in range(1, len(flat) + 1):
             try:
                 compile_steps(flat[:end], {})
-            except (ArcError, LoftError, SweepError) as exc:
+            except (ArcError, BezierError, LoftError, SweepError) as exc:
                 raise FeatureError(
                     sources[end - 1], str(exc), operation_index=end - 1
                 ) from None

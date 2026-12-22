@@ -1,0 +1,18 @@
+{
+  "bounds":[0,0,0,40,26,6],
+  "values":{"handle":10,"shoulder":12},
+  "program":[
+    {"id":"outline","op":"add","shape":["bezier",0,0,0,6,9,
+      0,0,1, 40,0,1, 40,12,3, 40,22,0, 30,26,0,
+      20,26,3, 10,26,0, 0,22,0, 0,12,1],
+     "constraints":[["at",0,0,0],["at",1,40,0],["at",2,40,"$shoulder"],
+       ["smooth",1,2,3],["v",3,22],["at",5,20,26],["horizontal",4,5],
+       ["du",5,4,"$handle"],["midpoint",5,4,6],["v",7,22],["smooth",7,8,0],["at",8,0,"$shoulder"]]}
+  ],
+  "regions":[
+    {"id":"base","expect":"material","shape":["box",0,0,0,40,"$shoulder",6]},
+    {"id":"corners","repeat":2,"expect":"void","shape":["box","=idx*38",24,0,2,2,6]}
+  ],
+  "required_cubics":[{"id":"rim","repeat":2,"minimum_radius_mm":5,"shape":["cubic",40,"$shoulder","=6*idx",40,22,"=6*idx","=20+handle",26,"=6*idx",20,26,"=6*idx"]}],
+  "sections":{"z":3}
+}

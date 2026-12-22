@@ -6,10 +6,11 @@ from pathlib import Path
 
 import gmsh
 
-from . import loft, sweep
+from . import bezier, loft, sweep
 from .cad import (
     bores,
     brep,
+    cubics,
     finishing,
     milling,
     routes,
@@ -79,6 +80,12 @@ def measure(case, directory):
             "shell_error": {"operation_index": len(trace), str(exc): True},
             "trace": trace,
         }
+    except bezier.BezierError as exc:
+        return {
+            "status": "unverified",
+            "bezier_error": {"operation_index": len(trace), str(exc): True},
+            "trace": trace,
+        }
     except loft.LoftError as exc:
         return {
             "status": "unverified",
@@ -133,6 +140,17 @@ def measure(case, directory):
             checks["shell_geometry"] = {"status": "unverified", str(exc): True}
         except Exception:  # noqa: BLE001 - no credit on incomplete shell evidence
             checks["shell_geometry"] = {"status": "unverified"}
+    if cubics.standalone(case["steps"]):
+        shape = case["steps"][0]["shape"]
+        try:
+            check = cubics.inspect(cubics.targets(shape), complete=True)
+            if check["status"] == "pass":
+                cubics.validate_solid(shape, result["facts"], check)
+            checks["bezier_geometry"] = check
+        except Exception:  # noqa: BLE001 - incomplete measurements cannot certify a curve
+            checks["bezier_geometry"] = {"status": "unverified"}
+    if "required_cubics" in case and result["structure"] == "pass":
+        checks["required_cubics"] = cubics.inspect(case["required_cubics"])
     if loft.standalone(case["steps"]):
         shape = case["steps"][0]["shape"]
         try:
@@ -201,7 +219,9 @@ def measure(case, directory):
                 case.get("minimum_web_mm", walls.MIN_WEB_MM),
                 bends=any("sweep" in op for op in trace),
                 ruled=any("loft" in op for op in trace),
-                cones=shell.active(case["steps"]),
+                cubics=any("bezier" in op for op in trace),
+                cones=shell.active(case["steps"])
+                or any(op["shape"][0] == "bezierturn" for op in trace),
             )
         except Exception:  # noqa: BLE001 - do not publish on failed kernel evidence
             wall = {"status": "unverified"}
@@ -248,6 +268,7 @@ def measure(case, directory):
                     "required_bends",
                     "required_sections",
                     "required_walls",
+                    "required_cubics",
                 )
                 if k in case
             }

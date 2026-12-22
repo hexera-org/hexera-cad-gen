@@ -11,7 +11,7 @@ from ..program import build
 from ..recheck import stable_step
 from ..strict import key, loads
 from . import attachment as wire
-from . import finishing, integrity, language, routes, shell, walls
+from . import cubics, finishing, integrity, language, routes, shell, walls
 from .brep import graph
 from .construction import construction, edit_effects, resolve
 from .history import setting
@@ -37,6 +37,11 @@ def _verify_setting(row, facts, before, trace, path, steps, features, setting_in
                 "removed_mm3": data["removed_mm3"],
                 "verification": check,
             }
+        )
+    if cubics.standalone(steps):
+        shape = steps[0]["shape"]
+        cubics.validate_solid(
+            shape, facts, cubics.inspect(cubics.targets(shape), complete=True)
         )
     if loft.standalone(steps):
         shape = steps[0]["shape"]
@@ -75,7 +80,9 @@ def _verify_setting(row, facts, before, trace, path, steps, features, setting_in
         or walls.screen(
             bends=any("sweep" in op for op in trace),
             ruled=any("loft" in op for op in trace),
-            cones=shell.active(steps),
+            cubics=any("bezier" in op for op in trace),
+            cones=shell.active(steps)
+            or any(op["shape"][0] == "bezierturn" for op in trace),
         )["status"]
         != "pass"
     ):

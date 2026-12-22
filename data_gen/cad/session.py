@@ -9,7 +9,7 @@ from math import prod
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from .. import author, loft, privacy
+from .. import author, bezier, loft, privacy
 from ..cases import measurement_key
 from ..crosscheck import validate_comparison
 from ..inspect import geometry_checks, requirements
@@ -20,6 +20,7 @@ from ..strict import key, loads
 from . import (
     bores,
     brep,
+    cubics,
     edits,
     finishing,
     milling,
@@ -53,7 +54,9 @@ TOOLS = (
     'Optional feature constraints on all sketches solve literal seed vertices (zero-based across loops). Example triangle: [["at",0,0,0],["horizontal",0,1],["du",0,1,8],["vertical",0,2],["dv",0,2,4]]. '
     'On arcprofile or arcprofile3d use ["radius",a,b,r] on a directed arc and ["smooth",a,b,c] for forward tangency at b on consecutive edges. Bulges are fixed literals when constrained. Other segment rules use chords. '
     'Inspect circular STEP edges with arcs:{} or arcs:{"near":[0,0,0],"within":5,"offset":0} filtering by circle center. '
+    'On bezier sketches constrain every point including both handles. Use ["smooth",incoming,anchor,outgoing] with the immediately preceding and following point indices at a cubic join for forward tangency. Use midpoint(anchor,incoming,outgoing) for equal handles between cubics. '
     'Test the final part with required_walls:[{"id":"floor","shape":["wall",x,y,z,dx,dy,dz,thickness],"tolerance_mm":0.01}]. Start inside a face, point inward normal to both walls, avoid edges. '
+    'Verify complete cubic STEP trims with required_cubics:[{"id":"rim","shape":["cubic",ax,ay,az,bx,by,bz,cx,cy,cz,dx,dy,dz],"minimum_radius_mm":2}] in world coordinates including handles B,C; either direction. Radius floor optional. '
     'Use required_sections:[{"id":"waist","shape":["station",cx,cy,cz,nx,ny,nz,area,components,holes],"area_tolerance_mm2":0.01,"center_tolerance_mm":0.01}] to check STEP cross sections through desired centroid C normal to N. '
     'For sweep elbows inspect faces:{"kind":"Torus"}. Test complete bends with required_bends:[{"id":"turn","shape":["bend",cx,cy,cz,nx,ny,nz,ux,uy,uz,major,minor,degrees,inward]}]. N is unit bend plane normal, U the perpendicular unit radial at mid-turn, inward is 1 for a bore and 0 outside. '
     "Use exactly two independent scalar equations per vertex. at, midpoint(point,end1,end2), mirror_u or mirror_v(pair,axis position) count twice. Other rules: u/v(vertex,value), du/dv/length(pair,value), horizontal/vertical(pair), equal/parallel/perpendicular(two pairs). Targets allow formulas. "
@@ -102,11 +105,14 @@ _QUERIES = [
     "required_bends",
     "required_sections",
     "required_walls",
+    "required_cubics",
 ]
 
 
 def _inspection(options, values, bounds, *, preview=False):
     extra = {}
+    if "required_cubics" in options:
+        extra["required_cubics"] = cubics.contract(options["required_cubics"], values)
     if "required_walls" in options:
         extra["required_walls"] = thickness.contract(options["required_walls"], values)
     if "required_sections" in options:
@@ -171,6 +177,7 @@ def measure(
             "required_bends",
             "required_sections",
             "required_walls",
+            "required_cubics",
         ],
     )
     case = {
@@ -237,6 +244,7 @@ def measure(
             "Torus",
             "BSpline surface",
             "Surface of Revolution",
+            "Unknown",
         ):
             raise ValueError("unsupported surface type")
         case["faces"] = faces
@@ -254,6 +262,16 @@ def measure(
         {
             "status": row["status"],
             "source_indices": sources,
+            **(
+                {
+                    "bezier_error": {
+                        **row["bezier_error"],
+                        "source_index": sources[row["bezier_error"]["operation_index"]],
+                    }
+                }
+                if "bezier_error" in row
+                else {}
+            ),
             **(
                 {"shell_error": {**row["shell_error"], "source_index": 1}}
                 if "shell_error" in row
@@ -316,6 +334,13 @@ def measure(
     ]
     if lofts:
         result["lofts"] = lofts
+    curves = [
+        {"operation_index": i, "source_index": sources[i], **s["bezier"]}
+        for i, s in enumerate(row.get("trace", []))
+        if "bezier" in s
+    ]
+    if curves:
+        result["beziers"] = curves
     if shell.active(steps):
         check = (result.get("checks") or {}).get("shell_geometry")
         if check and check.get("status") == "pass":
@@ -436,6 +461,7 @@ def validate(task):
             "required_bends",
             "required_sections",
             "required_walls",
+            "required_cubics",
             "minimum_web_mm",
             "edit_scopes",
             "billet_milling",
@@ -465,6 +491,7 @@ def _case_spec(spec, values):
             "required_bends",
             "required_sections",
             "required_walls",
+            "required_cubics",
         )
     }
     basic["regions"] = gauges(spec["regions"], values)
@@ -511,6 +538,18 @@ def _confirmed(case, row, root):
             or checks["shell_minimum"]["measured_mm"] != minimum
         ):
             raise ValueError("invalid shell thickness check")
+    if cubics.standalone(case["steps"]):
+        expected.add("bezier_geometry")
+        if checks["wall_screen"]["other_faces"] or checks["wall_screen"][
+            "spline_faces"
+        ] != len(row["trace"][0]["bezier"]["peak_curvatures_per_mm"]):
+            raise ValueError("incomplete bezier wall screen")
+        cubics.validate_solid(
+            case["steps"][0]["shape"], facts, checks["bezier_geometry"]
+        )
+    if "required_cubics" in case:
+        expected.add("required_cubics")
+        cubics.validate(case["required_cubics"], checks["required_cubics"])
     if loft.standalone(case["steps"]):
         expected.add("loft_geometry")
         if (
@@ -574,6 +613,11 @@ def _confirmed(case, row, root):
         if (step["op"] == "shell") != ("shell" in record):
             raise ValueError("inconsistent shell trace")
         routes.verify_trace(step, record)
+        if step["shape"][0] in bezier.KINDS:
+            if key(record["bezier"]) != key(bezier.properties(step["shape"])):
+                raise ValueError("invalid bezier properties")
+        elif "bezier" in record:
+            raise ValueError("unexpected bezier evidence")
         if step["shape"][0] == "loft":
             if key(record["loft"]) != key(loft.properties(step["shape"])):
                 raise ValueError("invalid loft properties")

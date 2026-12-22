@@ -4,7 +4,7 @@ import math
 
 import numpy as np
 
-from .. import arcs, sketch
+from .. import arcs, bezier, sketch
 
 TOL = 1e-9
 MAX_ITERATIONS = 32
@@ -73,6 +73,18 @@ def _arc_rules(shape, contours, rules):
     # chord length scaled back to radius units for residuals. Smoothness
     # compares the outgoing and incoming tangents at the shared vertex.
     outgoing = {}
+    if shape[0] in bezier.KINDS:
+        edges = bezier.layout(shape)
+        for j, edge in enumerate(edges):
+            previous = edges[j - 1]
+            if len(edge) == 4 or len(previous) == 4:
+                outgoing[previous[-2], edge[0], edge[1]] = True
+        for i, (name, ids, args) in enumerate(rules):
+            if name == "smooth" and tuple(ids) in outgoing:
+                args.append(np.eye(2))
+            elif name in ("smooth", "radius"):
+                raise ConstraintError("invalid_bezier_reference", constraint_index=i)
+        return
     if shape[0] in sketch.CURVED:
         offset = 0
         for values in arcs.bulges(shape, contours):
@@ -262,6 +274,15 @@ def solve(shape, contours, rules, dimension):
         solved = points[offset : offset + len(loop)]
         if shape[0] in sketch.CURVED:
             solved = np.column_stack((solved, next(values)))
-        result.extend([len(loop), *solved.ravel().tolist()])
+        if shape[0] in bezier.KINDS:
+            # Handles are solved like anchors. Preserve the integer grammar
+            # separately rather than coercing edge codes to floating point.
+            result.append(len(loop))
+            for point, code in zip(
+                solved.tolist(), shape[sketch.header(shape) + 3 :: 3], strict=True
+            ):
+                result.extend([*point, code])
+        else:
+            result.extend([len(loop), *solved.ravel().tolist()])
         offset += len(loop)
     return result, stats

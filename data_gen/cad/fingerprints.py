@@ -65,6 +65,11 @@ def architecture(record):
                 sorted({ops[j]["shape"][0] for j in node["operations"]}),
             ]
         )
+        if feature["shape"][0] in ("bezier", "bezier3d", "bezierturn"):
+            start = 14 if feature["shape"][0] == "bezier3d" else 8
+            codes = ops[node["operations"][0]]["shape"][start::3]
+            chain = [c for c in codes if c]
+            sequence[-1].append(min(chain[i:] + chain[:i] for i in range(len(chain))))
         if feature["op"] == "shell":
             data = ops[node["operations"][0]]["shell"]
             sequence[-1].append([len(data["outer"]), data["open_roles"]])

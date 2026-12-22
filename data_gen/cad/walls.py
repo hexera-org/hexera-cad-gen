@@ -11,9 +11,13 @@ EPS = 1e-6
 MAX_PAIRS = 8192
 
 
-def _face(face, *, bends=False, ruled=False, cones=False):
+def _face(face, *, bends=False, ruled=False, cones=False, cubics=False):
     m = gmsh.model
     kind = m.getType(*face)
+    # In the pinned kernel SURFACE_OF_LINEAR_EXTRUSION is reported as
+    # Unknown. Use only generic trimmed-face queries, not analytic properties.
+    if cubics and kind in ("Unknown", "Surface of Revolution", "BSpline surface"):
+        return ("BSpline surface", None, None, np.array(m.getBoundingBox(*face)))
     if ruled and kind == "BSpline surface":
         return (kind, None, None, np.array(m.getBoundingBox(*face)))
     if (
@@ -56,8 +60,8 @@ def _points(a, b, first, second, p, q):
     if "BSpline surface" in (ka, kb) or "Cone" in (ka, kb):
         yield p, q
         m = gmsh.model
-        for face, other in ((a, b), (b, a)):
-            if m.getType(*face) not in ("BSpline surface", "Cone"):
+        for face, other, kind in ((a, b, ka), (b, a, kb)):
+            if kind not in ("BSpline surface", "Cone"):
                 continue
             lo, hi = m.getParametrizationBounds(*face)
             for uv in product((0.5, 0.25, 0.75), repeat=2):
@@ -181,21 +185,22 @@ def _solid_segment(body, p, q, length):
             occ.remove(parts, recursive=True)
 
 
-def screen(minimum=MIN_WEB_MM, *, bends=False, ruled=False, cones=False):
+def screen(minimum=MIN_WEB_MM, *, bends=False, ruled=False, cones=False, cubics=False):
     m = gmsh.model
     (body,) = m.getEntities(3)
     faces = m.getEntities(2)
     info = {
         f: props
         for f in faces
-        if (props := _face(f, bends=bends, ruled=ruled, cones=cones)) is not None
+        if (props := _face(f, bends=bends, ruled=ruled, cones=cones, cubics=cubics))
+        is not None
     }
     spline_count = sum(row[0] == "BSpline surface" for row in info.values())
     report = {
         "status": "pass",
         "minimum_mm": minimum,
         "analytic_faces": len(info) - spline_count,
-        **({"spline_faces": spline_count} if ruled else {}),
+        **({"spline_faces": spline_count} if ruled or cubics else {}),
         "other_faces": len(faces) - len(info),
         "distance_queries": 0,
         "candidate_intervals": 0,
@@ -255,7 +260,7 @@ def screen(minimum=MIN_WEB_MM, *, bends=False, ruled=False, cones=False):
                             "spline_pair_faces": int(ka == "BSpline surface")
                             + int(kb == "BSpline surface")
                         }
-                        if ruled
+                        if ruled or cubics
                         else {}
                     ),
                     **(

@@ -132,6 +132,12 @@ For a constrained round-ended slot, run
 The [curved sketch](docs/session.md#circular-arc-sketches) uses a driving
 radius and tangent joins; separate box and cylinder gauges check the cut.
 
+For [editable cubic Bézier profiles](docs/bezier.md), run
+`./data-gen cad-probe examples/bezier.json --sheet /tmp/bezier.png`
+or `./data-gen cad-probe examples/bezierturn.json --sheet /tmp/turned.png`.
+The first solves tangent handles, the second revolves a curved section.
+`required_cubics` checks complete STEP edges and optionally limits curvature.
+
 For an editable 3D route with two tangent bends, run
 `./data-gen cad-probe examples/sweep.json --sheet /tmp/sweep.png`.
 The [round sweep](docs/sweeps.md) can add a bar or tube, cut a passage,

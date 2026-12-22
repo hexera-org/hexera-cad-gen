@@ -5,7 +5,7 @@ import re
 
 import gmsh
 
-from . import loft, sketch, sweep
+from . import bezier, loft, sketch, sweep
 
 
 def identifier(name):
@@ -36,7 +36,7 @@ def resolve(shape, parameters):
     if kind == "profile3d" and 18 <= len(shape) <= sketch.PLANE_ITEMS:
         arity[kind] = len(shape) - 1
     if (
-        kind in sketch.CURVED
+        kind in (*sketch.CURVED, *bezier.KINDS)
         and len(shape) <= sketch.ARC_ITEMS
         and len(shape) >= sketch.header(shape) + 10
     ):
@@ -92,6 +92,8 @@ def primitive(shape):
         return sweep.build(shape)
     if kind == "loft":
         return loft.build(shape)
+    if kind in bezier.KINDS:
+        return bezier.build(shape)
     if kind in ("profile", "profile3d", *sketch.CURVED):
         return sketch.extrude(shape)
     if kind == "revolve":
@@ -203,6 +205,8 @@ def build(steps, history, *, export_prefixes=None):
                 selected["sweep"] = sweep.properties(step["shape"])
             if step["shape"][0] == "loft":
                 selected["loft"] = loft.properties(step["shape"])
+            if step["shape"][0] in bezier.KINDS:
+                selected["bezier"] = bezier.properties(step["shape"])
             if not bodies:
                 bodies = tool
             else:

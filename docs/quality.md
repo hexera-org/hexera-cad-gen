@@ -38,6 +38,11 @@ identical material. See [competing starts](session.md#competing-starts).
   spline onto the other face. The same trim, distance, normal, material and
   segment tests apply. A narrow wedge need not have opposing normals; this
   is not a minimum-thickness guarantee.
+* [Cubic profiles](bezier.md) include extruded and revolved sides in the
+  wall screen using trimmed distance, normal and material queries. The
+  `spline_faces` bucket includes generic extrusion supports reported as
+  `Unknown` by the pinned importer. This is not a surface type certificate.
+  A requested curve radius is not a global tool-access or wall guarantee.
 * [Shell](shells.md) programs include conical faces in the final wall
   screen and separately enforce the minimum on all measured pairs at the
   shell stage. Further cuts and additions can change the final thickness.

@@ -8,6 +8,7 @@ from pathlib import Path
 import gmsh
 import numpy as np
 
+from .. import bezier
 from ..crosscheck import constructive_margin, interfaces
 from ..inspect import requirements
 from ..local import depth
@@ -53,6 +54,16 @@ def variables_for(program, variables):
             first = 1 + SIGNATURES[slots[0]][0]
         elif "constraints" in target:
             slots = slots[: header(slots)]
+        elif (
+            slots
+            and slots[0] in bezier.KINDS
+            and type(slot) is int
+            and slot >= header(slots)
+            and (slot - header(slots)) % 3 == 0
+        ):
+            raise ValueError(
+                "fit only bezier dimensions, never point count or edge codes"
+            )
         if (
             name not in features
             or type(slot) is not int

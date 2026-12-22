@@ -2,8 +2,9 @@
 
 import math
 
-import gmsh
 import numpy as np
+
+from . import bezier
 
 MINIMUM = 0.001
 MAX_VERTICES = 24
@@ -12,11 +13,11 @@ MAX_ITEMS = 5 + 2 * MAX_VERTICES + MAX_LOOPS
 PLANE_ITEMS = MAX_ITEMS + 6
 ARC_ITEMS = PLANE_ITEMS + MAX_VERTICES
 CURVED = ("arcprofile", "arcprofile3d")
-KINDS = ("profile", "profile3d", "revolve", *CURVED)
+KINDS = ("profile", "profile3d", "revolve", *CURVED, *bezier.KINDS)
 
 
 def header(shape):
-    return 11 if shape[0] in ("profile3d", "arcprofile3d") else 5
+    return 11 if shape[0] in ("profile3d", "arcprofile3d", "bezier3d") else 5
 
 
 def frame(shape):
@@ -43,7 +44,9 @@ def frame(shape):
 def loops(shape):
     """Flat encoding preserves scalar parameter references and recipe identity."""
     i = header(shape)
-    stride = 3 if shape[0] in CURVED else 2
+    if shape[0] in bezier.KINDS:
+        bezier.layout(shape)
+    stride = 3 if shape[0] in (*CURVED, *bezier.KINDS) else 2
     result = []
     while i < len(shape):
         count = shape[i]
@@ -89,6 +92,9 @@ def distance(p, a, b):
 def validate(shape):
     if header(shape) == 11:
         frame(shape)
+    if shape[0] in bezier.KINDS:
+        bezier.parse(shape)
+        return
     if shape[0] in CURVED:
         from . import arcs
 
@@ -136,6 +142,8 @@ def validate(shape):
 
 
 def extrude(shape):
+    import gmsh
+
     if shape[0] in CURVED:
         from . import arcs
 
@@ -178,6 +186,8 @@ def turn_volume(loop):
 
 
 def revolve(shape):
+    import gmsh
+
     x, y, z = shape[1:4]
     (loop,) = loops(shape)
     occ = gmsh.model.occ
@@ -199,6 +209,8 @@ def revolve(shape):
 def margin(local, shape):
     if header(shape) == 11:
         local = local @ frame(shape)
+    if shape[0] in bezier.KINDS:
+        return bezier.margin(local, shape)
     if shape[0] in CURVED:
         from . import arcs
 
@@ -221,6 +233,9 @@ def margin(local, shape):
 
 
 def interfaces(shape):
+    if shape[0] in bezier.KINDS:
+        yield from bezier.interfaces(shape)
+        return
     if shape[0] in CURVED:
         from . import arcs
 

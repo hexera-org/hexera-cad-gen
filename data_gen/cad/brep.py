@@ -7,6 +7,7 @@ from math import degrees, dist, fsum, isclose, tau
 import gmsh
 import numpy as np
 
+from .. import bezier
 from ..local import margin
 from ..sketch import CURVED
 from .bores import cylinder
@@ -207,6 +208,7 @@ def graph(facts, steps):
     points = [m.getValue(*vertex, []).tolist() for vertex in vertices]
     curves = []
     routed = any(step["shape"][0] == "sweep" for step in steps)
+    cubic = any(step["shape"][0] in bezier.KINDS for step in steps)
     curved = routed or any(step["shape"][0] in CURVED for step in steps)
     for edge in edges:
         ends = m.getBoundary([edge], combined=False, oriented=False)
@@ -220,6 +222,10 @@ def graph(facts, steps):
         )
         if curved and curves[-1]["curve"] == "Circle":
             curves[-1]["circle"] = _circle(edge, curves[-1]["length_mm"])
+        if cubic and curves[-1]["curve"] == "BSpline":
+            from .cubics import read
+
+            curves[-1]["cubic_controls_mm"] = read(edge)
     surfaces = []
     for i, face in enumerate(faces):
         kind = m.getType(*face)

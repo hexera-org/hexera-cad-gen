@@ -57,6 +57,8 @@ def topology(record):
         _vector(point, 3)
     referenced = set()
     routed = any(op["shape"][0] == "sweep" for op in record["operations"])
+    cubic = any("bezier" in op for op in record["operations"])
+    controls = []
     curved = routed or any(
         op["shape"][0] in ("arcprofile", "arcprofile3d") for op in record["operations"]
     )
@@ -69,6 +71,28 @@ def topology(record):
             "invalid edge",
         )
         referenced.update(_index(v, len(vertices)) for v in edge["vertices"])
+        _check(
+            ("cubic_controls_mm" in edge) == (cubic and edge["curve"] == "BSpline"),
+            "missing or unexpected spline support",
+        )
+        if "cubic_controls_mm" in edge:
+            points = edge["cubic_controls_mm"]
+            controls.append(points)
+            if points is not None:
+                _check(
+                    isinstance(points, list) and len(points) == 4,
+                    "invalid cubic support",
+                )
+                for point in points:
+                    _vector(point, 3)
+                a, b = [vertices[j] for j in edge["vertices"]]
+                _check(
+                    any(
+                        max(dist(a, row[0]), dist(b, row[-1])) <= 1e-6
+                        for row in (points, points[::-1])
+                    ),
+                    "invalid cubic endpoints",
+                )
         _check(
             ("circle" in edge) == (curved and edge["curve"] == "Circle"),
             "missing or unexpected circular support",
@@ -116,6 +140,19 @@ def topology(record):
         for face in edge["face_uses"]:
             _index(face, len(faces))
     _check(len(referenced) == len(vertices), "orphan vertex")
+    if cubic and len(record["operations"]) == 1:
+        from . import cubics
+
+        shape = record["operations"][0]["shape"]
+        targets = cubics.targets(shape)
+        _check(
+            len(controls) == len(targets)
+            and all(
+                sum(cubics.matches(target, row) for row in controls) == 1
+                for target in targets
+            ),
+            "invalid cubic correspondence",
+        )
     uses = [[] for _ in edges]
     supported = 0
     for i, face in enumerate(faces):
@@ -233,6 +270,19 @@ def tool_properties(record):
             _shells(record, node["shells"], feature)
         for idx in node["operations"]:
             op = ops[_index(idx, len(ops))]
+            if (
+                feature["shape"][0] in ("bezier", "bezier3d", "bezierturn")
+                or "bezier" in op
+                or op["shape"][0] in ("bezier", "bezier3d", "bezierturn")
+            ):
+                from .. import bezier
+
+                _check(
+                    feature["shape"][0] == op["shape"][0]
+                    and op["shape"][0] in bezier.KINDS
+                    and key(op["bezier"]) == key(bezier.properties(op["shape"])),
+                    "invalid bezier properties",
+                )
             _check(
                 shelled == (op["op"] == "shell") == ("shell" in op),
                 "invalid shell operation",
@@ -505,11 +555,25 @@ def sketch_solutions(record):
                 isinstance(shape, list)
                 and shape
                 and shape[0]
-                in ("profile", "profile3d", "revolve", "arcprofile", "arcprofile3d"),
+                in (
+                    "profile",
+                    "profile3d",
+                    "revolve",
+                    "arcprofile",
+                    "arcprofile3d",
+                    "bezier",
+                    "bezier3d",
+                    "bezierturn",
+                ),
                 "invalid constrained source",
             )
-            pos = 11 if shape[0] in ("profile3d", "arcprofile3d") else 5
-            stride = 3 if shape[0] in ("arcprofile", "arcprofile3d") else 2
+            pos = 11 if shape[0] in ("profile3d", "arcprofile3d", "bezier3d") else 5
+            stride = (
+                3
+                if shape[0]
+                in ("arcprofile", "arcprofile3d", "bezier", "bezier3d", "bezierturn")
+                else 2
+            )
             vertices = 0
             while pos < len(shape):
                 n = shape[pos]

@@ -1,0 +1,14 @@
+{
+  "bounds":[-35,-35,0,35,35,21.25],
+  "values":{"inset":5},
+  "program":[
+    {"id":"turned","op":"add","shape":["bezierturn",0,0,0,360,6,
+      5,0,1, 35,0,1, 35,10,3, "=35-inset",25,0, "=5+inset",25,0, 5,10,1]}
+  ],
+  "regions":[
+    {"id":"annulus","expect":"material","shape":["ring_z",0,0,0,10,5,35]},
+    {"id":"bore","expect":"void","shape":["z",0,0,0,21.25,5]}
+  ],
+  "required_cubics":[{"id":"seam","shape":["cubic",35,0,10,"=35-inset",0,25,"=5+inset",0,25,5,0,10]}],
+  "sections":{"y":0}
+}

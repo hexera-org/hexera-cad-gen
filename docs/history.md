@@ -130,6 +130,15 @@ are not stored in the STEP history.
 
 ## Inward shells
 
+For [Bézier tools](bezier.md), `operations[i].bezier` stores section area,
+perimeter, volume, surface area, centroid, bounds and numerical peak curvature
+per cubic. The solved shape retains the handles. In programs with such tools,
+`BSpline` edges carry `cubic_controls_mm` reconstructed from the imported trim,
+or null when the sampled trim is inconsistent with a single cubic. This does
+not identify an original feature after a Boolean. Standalone profiles require
+every expected rim or seam to match. Replay rechecks each setting; private
+curve requirements stay outside the portable record.
+
 For a [shell](shells.md), `operations[1].shell` records the nominal cavity,
 outer and inner support targets, thickness, opened roles, removed volume
 and expected remaining volume. `construction_graph[1].shells` records one
