@@ -36,6 +36,8 @@ def variables_for(program, variables):
             raise ValueError("invalid variable")
         name, slot, choices = identifier(var["id"]), var["slot"], var["choices"]
         target = features.get(name, {})
+        if target.get("op") == "shell" and slot != 1:
+            raise ValueError("fit only shell thickness, never opening roles")
         if finished and (
             target.get("op") not in FINISHES or slot != 1 or "constraint" in var
         ):
@@ -204,7 +206,7 @@ def rank(program, variables, bounds, regions, grid):
                     # check all of these rails on the rebuilt candidate.
                     for index, rails in frames[i].items():
                         steps[index]["selected_edges"] = rails
-                    steps = tools(steps)
+                steps = tools(steps)
                 deficit = np.maximum(
                     0, 1e-8 - sign * constructive_margin(points, steps)
                 )

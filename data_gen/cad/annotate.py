@@ -11,7 +11,7 @@ from ..program import build
 from ..recheck import stable_step
 from ..strict import key, loads
 from . import attachment as wire
-from . import finishing, integrity, language, routes, walls
+from . import finishing, integrity, language, routes, shell, walls
 from .brep import graph
 from .construction import construction, edit_effects, resolve
 from .history import setting
@@ -22,6 +22,22 @@ def _verify_setting(row, facts, before, trace, path, steps, features, setting_in
     if key(actual) != key(row):
         raise ValueError("inconsistent setting measurements")
     _, checks = geometry_checks(facts, row["bounds"], {}, before)
+    if shell.active(steps):
+        check = shell.verify(path, steps, trace)
+        shell.validate(path, steps, trace, check, facts)
+        if min(check["thicknesses_mm"]) < walls.MIN_WEB_MM - walls.EPS:
+            raise ValueError("thin shell")
+        data = trace[1]["shell"]
+        features[1].setdefault("shells", []).append(
+            {
+                "setting_index": setting_index,
+                "stock": steps[0]["shape"],
+                "thickness_mm": data["thickness_mm"],
+                "open_roles": data["open_roles"],
+                "removed_mm3": data["removed_mm3"],
+                "verification": check,
+            }
+        )
     if loft.standalone(steps):
         shape = steps[0]["shape"]
         loft.validate(shape, facts, loft.inspect(shape))
@@ -59,6 +75,7 @@ def _verify_setting(row, facts, before, trace, path, steps, features, setting_in
         or walls.screen(
             bends=any("sweep" in op for op in trace),
             ruled=any("loft" in op for op in trace),
+            cones=shell.active(steps),
         )["status"]
         != "pass"
     ):
@@ -82,12 +99,15 @@ def _rebuild_edits(record, work, features):
         before = shape_facts()
         gmsh.write(str(path))
         stages = [i for i, step in enumerate(steps) if step["op"] in finishing.OPS]
+        has_prefix = shell.active(steps) and len(steps) > 2
+        if shell.active(steps):
+            _renumber_product(shell.prefix_path(path) if has_prefix else path, 1)
         if len(stages) > 1:
             # OCC's generated PRODUCT label includes a process-local counter.
             # The original setting workers each started with product 1. Match
             # their numbering on these fresh local exports alone. Do not
             # relax stable_step or comparisons of any supplied artifacts.
-            for ordinal, index in enumerate(stages, 1):
+            for ordinal, index in enumerate(stages, 1 + int(has_prefix)):
                 artifact = (
                     path if index == stages[-1] else finishing.prefix_path(path, index)
                 )

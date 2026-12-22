@@ -250,6 +250,9 @@ an add, cut or gauge, inspect toroidal faces with `faces:{"kind":"Torus"}`,
 and require intact inner or outer bend surfaces with `required_bends`.
 For changing polygon sections see [ruled lofts and section measurements](lofts.md).
 `required_sections` is available for any program, independently of lofts.
+Use [inward shelling](shells.md) directly after a supported single `add`.
+For instance `{"id":"skin","op":"shell","shape":["walls","$wall",1]}`
+opens the end cap. Other adds, cuts and terminal finishes can follow.
 
 Use a literal, `$name`, or an `=` formula for shape coordinates and dimensions.
 Inside a formula use plain names, parentheses, unary minus, `+ - * /`, and
@@ -474,6 +477,10 @@ accepts the same policy; competition and corpus comparisons still use the
 default volume proof.
 
 ## Wall and bore inspection
+
+Use [`required_walls`](shells.md#local-wall-requirements) for numerical
+thickness checks on the finished STEP. This is independent of `shell` and
+does not replace `minimum_web_mm` or general region checks.
 
 `build`, `edit`, `inspect`, `restore`, `cad-probe` and the task's `private`
 object accept `minimum_web_mm` and `through_bores`. An agent's preview cannot

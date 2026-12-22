@@ -223,8 +223,20 @@ def tool_properties(record):
         record["source"]["program"], record["construction_graph"], strict=True
     ):
         routed = feature["shape"][0] == "sweep"
+        shelled = feature["op"] == "shell"
+        _check(shelled == ("shells" in node), "unexpected or missing shell evidence")
+        if shelled:
+            _check(
+                node["operations"] == [1] and node is record["construction_graph"][1],
+                "misplaced shell",
+            )
+            _shells(record, node["shells"], feature)
         for idx in node["operations"]:
             op = ops[_index(idx, len(ops))]
+            _check(
+                shelled == (op["op"] == "shell") == ("shell" in op),
+                "invalid shell operation",
+            )
             lofted = feature["shape"][0] == "loft"
             _check(
                 lofted == (op["shape"][0] == "loft") == ("loft" in op),
@@ -248,6 +260,57 @@ def tool_properties(record):
                     key(op["sweep"]) == key(properties(op["shape"])),
                     "invalid sweep dimensions",
                 )
+
+
+def _shells(record, rows, feature):
+    from . import shell
+
+    ops = record["operations"]
+    _check(
+        isinstance(rows, list) and len(rows) == len(record["tested_settings"]),
+        "incomplete shell settings",
+    )
+    roles = feature["shape"][2:]
+    _check(
+        feature["shape"][0] == "walls"
+        and record["source"]["program"][0]["op"] == "add"
+        and ops[0]["op"] == "add",
+        "invalid shell source",
+    )
+    kinds = [f["kind"] for f in ops[1]["shell"]["outer"]]
+    for i, row in enumerate(rows):
+        stock = row["stock"]
+        _check(
+            type(row["setting_index"]) is int
+            and row["setting_index"] == i
+            and isinstance(stock, list)
+            and 5 <= len(stock) <= 86
+            and stock[0] == ops[0]["shape"][0]
+            and all(_numeric(v) and abs(v) <= 10000 for v in stock[1:])
+            and key(row["open_roles"]) == key(roles),
+            "invalid shell setting",
+        )
+        selector = ["walls", row["thickness_mm"], *roles]
+        data = shell.plan(stock, selector)
+        _check([f["kind"] for f in data["outer"]] == kinds, "unstable shell role count")
+        check = row["verification"]
+        digest = check["step_sha256"]
+        _check(
+            isinstance(digest, str)
+            and len(digest) == 64
+            and all(c in "0123456789abcdef" for c in digest)
+            and key(row["removed_mm3"]) == key(data["removed_mm3"]),
+            "invalid shell measurements",
+        )
+        if not i:
+            _check(
+                key(stock) == key(ops[0]["shape"])
+                and key(selector) == key(ops[1]["shape"])
+                and key(data) == key(ops[1]["shell"])
+                and (len(ops) != 2 or digest == record["geometry_step_sha256"]),
+                "invalid nominal shell",
+            )
+        shell.validate_report(data, check)
 
 
 def finishes(record):

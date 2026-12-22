@@ -65,6 +65,9 @@ def architecture(record):
                 sorted({ops[j]["shape"][0] for j in node["operations"]}),
             ]
         )
+        if feature["op"] == "shell":
+            data = ops[node["operations"][0]]["shell"]
+            sequence[-1].append([len(data["outer"]), data["open_roles"]])
         if feature["shape"][0] == "loft":
             sequence[-1].append(
                 [

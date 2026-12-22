@@ -2,17 +2,16 @@
 
 import math
 
-import gmsh
 import numpy as np
 
 from .. import sweep
 from ..strict import key
-from .bores import cylinder
-from .language import gauges
 
 
 def torus(face):
     """Measure orientation from a surface normal, not the named feature."""
+    import gmsh
+
     m = gmsh.model
     props = m.getEntityProperties(*face)[1]
     if len(props) != 8 or not np.isfinite(props).all() or not props[6] > props[7] > 0:
@@ -40,6 +39,8 @@ def torus(face):
 
 def contract(items, values):
     """Bend, center XYZ, plane normal, unit radial at mid-bend, radii, angle, inward flag."""
+    from .language import gauges
+
     targets = []
     resolved = gauges(items, values)
     for item in resolved:
@@ -131,6 +132,10 @@ def targets(shape):
 
 
 def _read(face):
+    import gmsh
+
+    from .bores import cylinder
+
     m = gmsh.model
     kind = m.getType(*face)
     lo, hi = m.getParametrizationBounds(*face)
@@ -182,6 +187,8 @@ def _matches(want, actual):
 
 
 def inspect(required, *, complete=False):
+    import gmsh
+
     faces = gmsh.model.getEntities(2)
     if len(faces) > 512:
         return {"status": "unverified"}

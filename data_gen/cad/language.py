@@ -13,6 +13,7 @@ from ..loft import LoftError
 from ..program import compile_steps, identifier, number
 from ..sketch import ARC_ITEMS, KINDS, header, loops
 from ..sweep import SweepError
+from . import shell
 from .constraints import ConstraintError, solve
 from .finishing import OPS as FINISHES
 from .finishing import selector
@@ -154,6 +155,34 @@ def lower(program, values, *, require_all=False, solutions=None, dependencies=No
             name = identifier(step["id"])
         except ValueError:
             raise FeatureError(index, "invalid_identifier") from None
+        if step["op"] == "shell":
+            raw = step["shape"]
+            if (
+                index != 1
+                or len(flat) != 1
+                or "repeat" in program[0]
+                or set(step) != {"id", "op", "shape"}
+                or not isinstance(raw, list)
+                or not 2 <= len(raw) <= 8
+                or raw[0] != "walls"
+                or name in names
+            ):
+                raise FeatureError(index, "shell_requires_one_initial_solid")
+            try:
+                selector_shape = ["walls", scalar(raw[1], values, used), *raw[2:]]
+                stock = compile_steps(flat, {})[0]["shape"]
+                shell.plan(stock, selector_shape)
+            except shell.ShellError as exc:
+                raise FeatureError(index, str(exc)) from None
+            except (ValueError, TypeError, ArithmeticError, SyntaxError):
+                raise FeatureError(index, "invalid_shell_or_stock") from None
+            names.add(name)
+            all_used.update(used)
+            if dependencies is not None:
+                dependencies.append(sorted(used))
+            flat.append({**step, "shape": selector_shape})
+            sources.append(index)
+            continue
         if step["op"] in FINISHES:
             if (
                 not index

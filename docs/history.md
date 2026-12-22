@@ -128,6 +128,18 @@ replay additionally verifies the imported caps and ruled panels against
 the [station geometry](lofts.md). Private section targets and edit policies
 are not stored in the STEP history.
 
+## Inward shells
+
+For a [shell](shells.md), `operations[1].shell` records the nominal cavity,
+outer and inner support targets, thickness, opened roles, removed volume
+and expected remaining volume. `construction_graph[1].shells` records one
+resolved stock and verification per tested assignment. Each verification
+includes the shell-stage STEP digest, paired face measurements, measured
+normal thicknesses, shape facts and both Boolean residuals. With subsequent
+operations this is an intermediate digest, not the released model digest.
+Replay rebuilds these stages and compares the evidence. A private wall
+requirement on the final part is not part of the exported history.
+
 ## Storage and confidentiality
 
 The companion holds `step_sha256`, `history_sha256` and `history`. The latter

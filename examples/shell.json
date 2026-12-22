@@ -1,0 +1,22 @@
+{
+  "bounds":[0,0,0,60,40,25],
+  "values":{"wall":2,"port":4},
+  "program":[
+    {"id":"stock","op":"add","shape":["box",0,0,0,60,40,25]},
+    {"id":"hollow","op":"shell","shape":["walls","$wall",1]},
+    {"id":"inlet","op":"cut","shape":["x",-1,20,12,"=wall+2","$port"]}
+  ],
+  "regions":[
+    {"id":"floor","expect":"material","shape":["box",0,0,0,60,40,"$wall"]},
+    {"id":"clear","expect":"void","shape":["box","$wall","$wall","$wall","=60-2*wall","=40-2*wall","=25-wall"]},
+    {"id":"passage","expect":"void","shape":["x",0,20,12,"$wall","$port"]}
+  ],
+  "required_sections":[
+    {"id":"rim","shape":["station",30,20,21,0,0,1,"=2400-(60-2*wall)*(40-2*wall)",1,1],"area_tolerance_mm2":0.001,"center_tolerance_mm":0.001}
+  ],
+  "required_walls":[
+    {"id":"base","shape":["wall",30,20,0,0,0,1,"$wall"],"tolerance_mm":0.001},
+    {"id":"side","shape":["wall",0,8,14,1,0,0,"$wall"],"tolerance_mm":0.001}
+  ],
+  "sections":{"y":20,"z":21}
+}

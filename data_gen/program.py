@@ -145,6 +145,21 @@ def compile_steps(program, parameters):
         name = identifier(step["id"])
         if name in seen:
             raise ValueError(f"duplicate step {name}")
+        if step["op"] == "shell" and len(steps) == 1:
+            from .cad import shell
+
+            shape = step["shape"]
+            if (
+                isinstance(shape, list)
+                and len(shape) > 1
+                and isinstance(shape[1], str)
+                and shape[1].startswith("$")
+            ):
+                shape = [shape[0], parameters.get(shape[1][1:]), *shape[2:]]
+            shell.plan(steps[0]["shape"], shape)
+            steps.append({**step, "shape": shape})
+            seen.add(name)
+            continue
         if step["op"] not in (("add", "cut") if seen else ("add",)):
             raise ValueError("start with add; later operations must add or cut")
         seen.add(name)
@@ -158,7 +173,7 @@ def volume(entities):
 
 def build(steps, history, *, export_prefixes=None):
     """Record every prefix, including redundant or destructive booleans."""
-    from .cad import finishing
+    from .cad import finishing, shell
 
     occ = gmsh.model.occ
     bodies = []
@@ -166,14 +181,24 @@ def build(steps, history, *, export_prefixes=None):
     sequence = sum(step["op"] in finishing.OPS for step in steps) > 1
     for step in steps:
         selected = {}
-        if step["op"] in finishing.OPS:
+        if step["op"] == "shell":
+            bodies, selected["shell"] = shell.apply(
+                bodies, steps[0]["shape"], step["shape"]
+            )
+            if export_prefixes is not None and len(steps) > 2:
+                occ.synchronize()
+                gmsh.write(str(shell.prefix_path(export_prefixes)))
+        elif step["op"] in finishing.OPS:
             bodies, rails = finishing.apply(bodies, step, track_peers=sequence)
             selected["selected_edges"] = rails
             if export_prefixes is not None and len(history) + 1 < len(steps):
                 occ.synchronize()
                 gmsh.write(str(finishing.prefix_path(export_prefixes, len(history))))
         else:
-            tool = primitive(step["shape"])
+            if not history and shell.active(steps) and step["shape"][0] == "loft":
+                tool = shell.planar_stock(step["shape"])
+            else:
+                tool = primitive(step["shape"])
             if step["shape"][0] == "sweep":
                 selected["sweep"] = sweep.properties(step["shape"])
             if step["shape"][0] == "loft":

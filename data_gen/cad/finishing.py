@@ -258,6 +258,14 @@ def tools(trace):
     """Expand every finish into signed analytical patches, retaining source indices."""
     result = []
     for index, step in enumerate(trace):
+        if step["op"] == "shell":
+            from .shell import plan
+
+            data = plan(trace[0]["shape"], step["shape"])
+            result.append(
+                {"op": "cut", "shape": data["cavity"], "operation_index": index}
+            )
+            continue
         if step["op"] not in OPS:
             result.append(step)
             continue

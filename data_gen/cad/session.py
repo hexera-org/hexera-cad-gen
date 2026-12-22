@@ -17,7 +17,18 @@ from ..program import identifier, number
 from ..recheck import stable_step
 from ..run import attempt, write
 from ..strict import key, loads
-from . import bores, brep, edits, finishing, milling, routes, stations, walls
+from . import (
+    bores,
+    brep,
+    edits,
+    finishing,
+    milling,
+    routes,
+    shell,
+    stations,
+    thickness,
+    walls,
+)
 from .history import session_history, setting
 from .language import VERSION, FeatureError, gauges, lower
 from .repair import fit, patch, search
@@ -35,12 +46,14 @@ TOOLS = (
     "Optional step field repeat is a positive integer or $count. idx is zero-based within that step. "
     'Example: {"id":"row","op":"cut","repeat":4,"shape":["z","=5+idx*10",6,-1,12,2]}. '
     "Maximum 64 expanded steps. source_indices maps expanded steps to zero-based source features. "
+    'Immediately after one unrepeated solid add you may use {"id":"hollow","op":"shell","shape":["walls",thickness,1]}. Inward normal thickness; append 0..6 distinct sorted literal face roles to open, omit for sealed. 0=start cap, 1=end cap. For box, rotbox, prism, convex hole-free profile/profile3d or planar-sided two-station loft (max 12 corners), side 2+i follows edge i to i+1; box order -Y,+X,+Y,-X. Open faces must not touch. Round cylinders, frustums and solid sweeps allow caps only. Further adds, cuts or finishes may follow. '
     'Preview candidate convex 90-degree straight edges with edges:{"direction":[0,0,1]} plus optional near, within (midpoint distance in mm) and offset. '
     'End with up to 8 sequential fillet, chamfer or inner_fillet steps (16 edges total). Example: {"id":"round","op":"fillet","shape":["edges",2,0,0,1,4]} uses radius or equal-leg chamfer size, direction XYZ and exact expected count on the current solid. Append cx,cy,cz,within for midpoint filtering. For concave right-angle corners use inner_fillet (adds material); query edges with concave:true. Use isolated full-length edges with square ends; earlier finishes must survive intact. On finished parts fit only finish size (slot 1); use repair for other changes. '
     "For any sketch plane use [profile3d,x,y,z,height,nx,ny,nz,ux,uy,uz,n,u1,v1,...]. Project the U hint onto the plane; V = normal cross U. "
     'Optional feature constraints on all sketches solve literal seed vertices (zero-based across loops). Example triangle: [["at",0,0,0],["horizontal",0,1],["du",0,1,8],["vertical",0,2],["dv",0,2,4]]. '
     'On arcprofile or arcprofile3d use ["radius",a,b,r] on a directed arc and ["smooth",a,b,c] for forward tangency at b on consecutive edges. Bulges are fixed literals when constrained. Other segment rules use chords. '
     'Inspect circular STEP edges with arcs:{} or arcs:{"near":[0,0,0],"within":5,"offset":0} filtering by circle center. '
+    'Test the final part with required_walls:[{"id":"floor","shape":["wall",x,y,z,dx,dy,dz,thickness],"tolerance_mm":0.01}]. Start inside a face, point inward normal to both walls, avoid edges. '
     'Use required_sections:[{"id":"waist","shape":["station",cx,cy,cz,nx,ny,nz,area,components,holes],"area_tolerance_mm2":0.01,"center_tolerance_mm":0.01}] to check STEP cross sections through desired centroid C normal to N. '
     'For sweep elbows inspect faces:{"kind":"Torus"}. Test complete bends with required_bends:[{"id":"turn","shape":["bend",cx,cy,cz,nx,ny,nz,ux,uy,uz,major,minor,degrees,inward]}]. N is unit bend plane normal, U the perpendicular unit radial at mid-turn, inward is 1 for a bore and 0 outside. '
     "Use exactly two independent scalar equations per vertex. at, midpoint(point,end1,end2), mirror_u or mirror_v(pair,axis position) count twice. Other rules: u/v(vertex,value), du/dv/length(pair,value), horizontal/vertical(pair), equal/parallel/perpendicular(two pairs). Targets allow formulas. "
@@ -88,11 +101,14 @@ _QUERIES = [
     "billet_milling",
     "required_bends",
     "required_sections",
+    "required_walls",
 ]
 
 
 def _inspection(options, values, bounds, *, preview=False):
     extra = {}
+    if "required_walls" in options:
+        extra["required_walls"] = thickness.contract(options["required_walls"], values)
     if "required_sections" in options:
         extra["required_sections"] = stations.contract(
             options["required_sections"], values
@@ -154,6 +170,7 @@ def measure(
             "billet_milling",
             "required_bends",
             "required_sections",
+            "required_walls",
         ],
     )
     case = {
@@ -238,6 +255,11 @@ def measure(
             "status": row["status"],
             "source_indices": sources,
             **(
+                {"shell_error": {**row["shell_error"], "source_index": 1}}
+                if "shell_error" in row
+                else {}
+            ),
+            **(
                 {
                     "loft_error": {
                         **row["loft_error"],
@@ -294,6 +316,20 @@ def measure(
     ]
     if lofts:
         result["lofts"] = lofts
+    if shell.active(steps):
+        check = (result.get("checks") or {}).get("shell_geometry")
+        if check and check.get("status") == "pass":
+            data = row["trace"][1]["shell"]
+            result["checks"]["shell_geometry"] = {
+                "status": "pass",
+                "matched_faces": len(check["faces"]),
+                "thickness_mm": data["thickness_mm"],
+                "thicknesses_mm": check["thicknesses_mm"],
+                "open_roles": data["open_roles"],
+                "removed_mm3": data["removed_mm3"],
+                "excess_mm3": check["excess_mm3"],
+                "missing_mm3": check["missing_mm3"],
+            }
     for name in ("sweep_geometry", "required_bends", "loft_geometry"):
         check = (result.get("checks") or {}).get(name)
         if check and "faces" in check:
@@ -399,6 +435,7 @@ def validate(task):
             "required_arcs",
             "required_bends",
             "required_sections",
+            "required_walls",
             "minimum_web_mm",
             "edit_scopes",
             "billet_milling",
@@ -427,6 +464,7 @@ def _case_spec(spec, values):
             "required_arcs",
             "required_bends",
             "required_sections",
+            "required_walls",
         )
     }
     basic["regions"] = gauges(spec["regions"], values)
@@ -458,6 +496,21 @@ def _confirmed(case, row, root):
         *("bore_count:" + b["shape"][0] for b in case.get("through_bores", [])),
         *(k for k in ("rectangular_pocket", "coaxial_taper") if k in spec),
     }
+    if shell.active(case["steps"]):
+        expected.update(("shell_geometry", "shell_minimum"))
+        shell.validate(
+            root / case["id"] / "part.step",
+            case["steps"],
+            row["trace"],
+            checks["shell_geometry"],
+            facts,
+        )
+        minimum = min(checks["shell_geometry"]["thicknesses_mm"])
+        if (
+            minimum < case.get("minimum_web_mm", walls.MIN_WEB_MM) - walls.EPS
+            or checks["shell_minimum"]["measured_mm"] != minimum
+        ):
+            raise ValueError("invalid shell thickness check")
     if loft.standalone(case["steps"]):
         expected.add("loft_geometry")
         if (
@@ -476,6 +529,9 @@ def _confirmed(case, row, root):
         routes.validate_sweep(
             case["steps"][0]["shape"], facts, checks["sweep_geometry"]
         )
+    if "required_walls" in case:
+        expected.add("required_walls")
+        thickness.validate(case["required_walls"], checks["required_walls"])
     if "required_sections" in case:
         expected.add("required_sections")
         stations.validate(case["required_sections"], checks["required_sections"])
@@ -515,6 +571,8 @@ def _confirmed(case, row, root):
     ):
         raise ValueError("inconsistent release checks")
     for step, record in zip(case["steps"], row["trace"], strict=True):
+        if (step["op"] == "shell") != ("shell" in record):
+            raise ValueError("inconsistent shell trace")
         routes.verify_trace(step, record)
         if step["shape"][0] == "loft":
             if key(record["loft"]) != key(loft.properties(step["shape"])):
@@ -562,6 +620,8 @@ def evaluate(
     settings = []
     selection = None
     stage_ids = []
+    shell_ids = []
+    shell_faces = None
     for i, values in enumerate(grid):
         case = {
             "id": f"check-{i}",
@@ -579,6 +639,16 @@ def evaluate(
             }
         try:
             step = _confirmed(case, row, root)
+            if shell.active(case["steps"]):
+                kinds = [face["kind"] for face in row["trace"][1]["shell"]["outer"]]
+                if shell_faces is not None and shell_faces != kinds:
+                    return {
+                        "status": "unverified",
+                        "checked": i + 1,
+                        "selection_changed": True,
+                    }
+                shell_faces = kinds
+                shell_ids.append(key(row["checks"]["shell_geometry"]))
             if "stages" in row["checks"].get("edge_finish", {}):
                 stage_ids.append(key(row["checks"]["edge_finish"]["stages"]))
             if case["steps"][-1]["op"] in finishing.OPS:
@@ -680,6 +750,11 @@ def evaluate(
     try:
         released, companion = session_history(nominal, program, settings, row, public)
         released_history = loads(companion)["history"]
+        if shell_ids and shell_ids != [
+            key(item["verification"])
+            for item in released_history["construction_graph"][1]["shells"]
+        ]:
+            raise ValueError("shell replay differs from original setting")
         if stage_ids:
             nodes = [
                 node

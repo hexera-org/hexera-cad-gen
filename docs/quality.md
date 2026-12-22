@@ -38,6 +38,10 @@ identical material. See [competing starts](session.md#competing-starts).
   spline onto the other face. The same trim, distance, normal, material and
   segment tests apply. A narrow wedge need not have opposing normals; this
   is not a minimum-thickness guarantee.
+* [Shell](shells.md) programs include conical faces in the final wall
+  screen and separately enforce the minimum on all measured pairs at the
+  shell stage. Further cuts and additions can change the final thickness.
+  `required_walls` checks selected local normal intervals on any final part.
 * The default 0.5 mm limit is a project screen, not a universal shop rule.
   Distances within 1e-6 mm of zero or the limit are not classified as thin.
   Counts of supported/other faces, distance queries and candidate intervals

@@ -7,7 +7,17 @@ from pathlib import Path
 import gmsh
 
 from . import loft, sweep
-from .cad import bores, brep, finishing, milling, routes, stations, walls
+from .cad import (
+    bores,
+    brep,
+    finishing,
+    milling,
+    routes,
+    shell,
+    stations,
+    thickness,
+    walls,
+)
 from .cad.slices import sections
 from .crosscheck import compare, gauge_conflicts
 from .inspect import geometry_checks, import_step, inspect_step, shape_facts, verdict
@@ -63,6 +73,12 @@ def measure(case, directory):
     gmsh.model.add("candidate")
     try:
         build(case["steps"], trace, export_prefixes=path)
+    except shell.ShellError as exc:
+        return {
+            "status": "unverified",
+            "shell_error": {"operation_index": len(trace), str(exc): True},
+            "trace": trace,
+        }
     except loft.LoftError as exc:
         return {
             "status": "unverified",
@@ -101,6 +117,22 @@ def measure(case, directory):
     if result["structure"] == "pass" and case["spec"]["regions"]:
         checks.update(gauge_conflicts({**case, "steps": tools}, checks))
     import_step(path)
+    if shell.active(case["steps"]):
+        try:
+            check = shell.verify(path, case["steps"], trace)
+            shell.validate(path, case["steps"], trace, check, result["facts"])
+            checks["shell_geometry"] = check
+            checks["shell_minimum"] = {
+                "status": "pass"
+                if min(check["thicknesses_mm"])
+                >= case.get("minimum_web_mm", walls.MIN_WEB_MM) - walls.EPS
+                else "fail",
+                "measured_mm": min(check["thicknesses_mm"]),
+            }
+        except shell.ShellError as exc:
+            checks["shell_geometry"] = {"status": "unverified", str(exc): True}
+        except Exception:  # noqa: BLE001 - no credit on incomplete shell evidence
+            checks["shell_geometry"] = {"status": "unverified"}
     if loft.standalone(case["steps"]):
         shape = case["steps"][0]["shape"]
         try:
@@ -144,6 +176,11 @@ def measure(case, directory):
     if case.get("preview") and "edges" in case and result["structure"] == "pass":
         result["edge_page"] = finishing.page(case["edges"])
     comparison = compare(result["facts"]["bounds"], tools)
+    if "required_walls" in case and result["structure"] == "pass":
+        try:
+            checks["required_walls"] = thickness.inspect(case["required_walls"])
+        except Exception:  # noqa: BLE001 - never accept incomplete measurements
+            checks["required_walls"] = {"status": "unverified"}
     if "required_sections" in case and result["structure"] == "pass":
         try:
             checks["required_sections"] = stations.inspect(
@@ -164,6 +201,7 @@ def measure(case, directory):
                 case.get("minimum_web_mm", walls.MIN_WEB_MM),
                 bends=any("sweep" in op for op in trace),
                 ruled=any("loft" in op for op in trace),
+                cones=shell.active(case["steps"]),
             )
         except Exception:  # noqa: BLE001 - do not publish on failed kernel evidence
             wall = {"status": "unverified"}
@@ -172,6 +210,7 @@ def measure(case, directory):
             and wall["cylindrical_faces"] == 0
             and not wall.get("toroidal_faces")
             and not wall.get("spline_pair_faces")
+            and not wall.get("conical_faces")
         )
         checks["thin_planar_web" if planar else "wall_screen"] = wall
     if "billet_milling" in case and result["structure"] == "pass":
@@ -208,6 +247,7 @@ def measure(case, directory):
                     "required_arcs",
                     "required_bends",
                     "required_sections",
+                    "required_walls",
                 )
                 if k in case
             }
