@@ -6,8 +6,11 @@ import math
 import random
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+from tempfile import TemporaryDirectory
 
-from tests.test_integrity import probe
+from data_gen.cad import session
+from tests.test_integrity import features, probe
 
 
 def cases(seed):
@@ -82,7 +85,7 @@ def check(case):
     return "unexpected", {"case": case, "report": report}
 
 
-def relief(case):
+def relief(case, *, scoped=False):
     """Rebuild from a proposed edit and rediscover both cylindrical segments."""
     kind, bounds, shape, _, radius, depth, _ = case
     stock = ["box", *bounds[:3], 32, 32, 32]
@@ -98,6 +101,35 @@ def relief(case):
         return "unexpected", {"case": case, "report": first}
     trial = first["repair_trial"]
     cut = trial["patches"][0][0]
+    if scoped:
+        public = {"bounds": bounds, "parameters": {}}
+        # Keep the original passage clear. Compare the proposed sweep to a
+        # deliberately larger but still admissible alternative, submitted first.
+        larger = {**cut, "shape": [*cut["shape"][:-1], 8]}
+        action = {
+            **trial,
+            "tool": "repair",
+            "regions": [{"id": "passage", "expect": "void", "shape": shape}],
+            "patches": [[larger], [cut]],
+            "removal_windows": [larger["shape"]],
+        }
+        with TemporaryDirectory() as tmp:
+            program, feedback = session.act(
+                action, features(stock, shape), public, Path(tmp)
+            )
+        expected = 2 * math.pi * (7.25**2 - radius**2)
+        if (
+            feedback.get("selected") != 2
+            or program[-1] != cut
+            or not feedback["trials"][1]["eligible"]
+            or not math.isclose(
+                feedback["trials"][2]["removed_mm3"][0],
+                expected,
+                rel_tol=1e-8,
+                abs_tol=1e-7,
+            )
+        ):
+            return "unexpected", {"case": case, "feedback": feedback}
     row = probe(
         [stock, shape, cut["shape"]],
         bounds,
@@ -117,17 +149,26 @@ def relief(case):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--seed", type=int, default=87119)
-    parser.add_argument(
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument(
         "--relief",
         action="store_true",
         help="Check suggested holder cuts and rediscover stepped bores",
     )
+    mode.add_argument(
+        "--scoped",
+        action="store_true",
+        help="Compare two cuts inside a fixed removal window, then rediscover",
+    )
     args = parser.parse_args()
     with ThreadPoolExecutor(max_workers=4) as pool:
         inputs = cases(args.seed)
-        if args.relief:
+        if args.relief or args.scoped:
             rows = list(
-                pool.map(relief, (case for case in inputs if case[0] != "rectangle"))
+                pool.map(
+                    lambda case: relief(case, scoped=args.scoped),
+                    (case for case in inputs if case[0] != "rectangle"),
+                )
             )
         else:
             rows = list(pool.map(check, inputs))
@@ -137,6 +178,7 @@ if __name__ == "__main__":
             {
                 "seed": args.seed,
                 "relief": args.relief,
+                "scoped": args.scoped,
                 "counts": Counter(k for k, _ in rows),
                 "unexpected": errors,
             },

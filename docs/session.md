@@ -734,6 +734,21 @@ For the offset-bore example, on the radius grid `[2,3]`, try:
 * `repair` skips screening. Supply `patches` instead of `variables`: 1–3 lists
   of full named steps, each list applied independently to the same incumbent.
   For instance, `"patches":[[{"id":"bore","op":"cut","shape":["z",15,10,-1,8,"$radius"]}]]`.
+* For subtractive machining repairs only, add `removal_windows` (1–16
+  fixed, literal volumes, in the same frame as `bounds`) and a nonempty
+  `billet_milling.access`. This opts into stricter selection. Each challenger
+  must pass **all** gauges and machining checks at **every sampled setting**.
+  A fresh sandbox compares the original and candidate STEP solids, requiring
+  at least 1e-8 mm³ removed, no material added, and no changes outside the
+  union of windows. No approximate overlap fallback is allowed. Up to nine
+  additional comparisons, each limited to 30 s, may be needed. Local
+  `difference.json` files retain full evidence. `trials` reports per-setting
+  `removed_mm3` for successful cuts; failed comparisons report `removal_status`
+  and, when measured, `added_mm3` and `outside_mm3`. Prefer the smallest
+  **peak** removal, then smallest sum, then input order. A passing incumbent
+  wins. Failure to verify a challenger cannot displace it. `fit` does not
+  accept this option. Fixed windows apply only to this repair, not to later
+  edits; use independent private requirements for final acceptance.
 * Both actions require `regions`. Compare the incumbent and at most three
   challengers with fresh CAD workers at nominal and up to two farthest-first
   settings (normalized parameter ranges). First establish the full baseline;

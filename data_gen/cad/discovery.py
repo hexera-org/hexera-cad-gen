@@ -190,6 +190,9 @@ def _relief(features, tools, bounds, program):
     if len(features) != 1 or len(program) >= 64 or program[-1]["op"] in finishing.OPS:
         return {}
     feature = features[0]
+    used = {s["id"] for s in program}
+    name = next(f"relief_{j}" for j in range(65) if f"relief_{j}" not in used)
+    options = []
     for i, trial in enumerate(feature["trials"]):
         for side, result in sorted(trial.items()):
             if (
@@ -206,15 +209,24 @@ def _relief(features, tools, bounds, program):
                 "tip_mm": feature["tips"][side],
             }
             shape = milling.sweeps(witness, side, bounds)["holder"]
-            used = {s["id"] for s in program}
-            name = next(f"relief_{j}" for j in range(65) if f"relief_{j}" not in used)
-            return {
-                "repair_trial": {
-                    "billet_milling": {"access": [witness]},
-                    "patches": [[{"id": name, "op": "cut", "shape": shape}]],
+            options.append(
+                {
+                    "tool_index": i,
+                    "side": side,
+                    "estimated_removal_mm3": result["holder_collision_mm3"],
+                    "trial": {
+                        "billet_milling": {"access": [witness]},
+                        "removal_windows": [shape],
+                        "patches": [[{"id": name, "op": "cut", "shape": shape}]],
+                    },
                 }
-            }
-    return {}
+            )
+    if not options:
+        return {}
+    # The tips and tools differ between options. Do not silently substitute
+    # one contract for another within the same measured repair search.
+    options.sort(key=lambda o: (o["estimated_removal_mm3"], o["tool_index"], o["side"]))
+    return {"repair_trial": options[0]["trial"], "relief_options": options}
 
 
 def feedback(report, tools, bounds, program):

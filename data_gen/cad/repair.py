@@ -3,14 +3,15 @@
 import subprocess
 from concurrent.futures import ThreadPoolExecutor
 from itertools import product
-from math import fsum, isfinite
+from math import fsum, isclose, isfinite
 
 from .. import privacy
 from ..cases import measurement_key
 from ..isolation import ENV, kernel
+from ..recheck import stable_step
 from ..run import write
 from ..strict import key, loads
-from . import finishing, milling
+from . import attachment, edits, finishing, milling
 from .language import FeatureError, gauges, lower
 from .shortlist import changes, variables_for
 
@@ -156,7 +157,47 @@ def fit(previous, action, public, root, measure):
     return chosen, feedback
 
 
-def search(previous, action, public, root, measure, *, fixed_rails=False):
+def _preview_solid(folder, row, program, values, bounds, regions, access, confirm):
+    preview = folder / "preview"
+    report = loads((preview / "report.json").read_bytes())
+    expected = {
+        "steps": lower(program, values)[0],
+        "values": values,
+        "spec": {"bounds": bounds, "regions": gauges(regions, values, preview=True)},
+        "billet_milling": access,
+    }
+    if (
+        report["case_id"] != key(expected)
+        or key(row["facts"]) != key(report["facts"])
+        or report["status"] != row["status"]
+        or report["crosscheck"]["status"] != "consistent"
+    ):
+        raise ValueError("changed repair preview")
+    if row["status"] == "pass":
+        return confirm({"id": "preview", **expected}, report, folder)
+    data = stable_step(edits._step(preview / "part.step"))
+    if attachment.digest(data) != report["step_sha256"]:
+        raise ValueError("changed incumbent STEP")
+    return data
+
+
+def _difference(before, after, original, candidate, policy, folder):
+    """Measure removal directly. A mass delta alone cannot exclude gains elsewhere."""
+    report = edits.compare(before, after, policy)
+    edits._validate(report, policy)
+    write(folder / "difference.json", report)
+    for data, row, side in ((before, original, "before"), (after, candidate, "after")):
+        if attachment.digest(data) != report[side + "_sha256"] or not isclose(
+            report[side + "_mm3"],
+            row["facts"]["volume_mm3"],
+            rel_tol=1e-8,
+            abs_tol=1e-7,
+        ):
+            raise ValueError("unbound repair difference")
+    return report
+
+
+def search(previous, action, public, root, measure, *, fixed_rails=False, confirm=None):
     patches = action["patches"]
     regions = action["regions"]
     if (
@@ -167,6 +208,22 @@ def search(previous, action, public, root, measure, *, fixed_rails=False):
     ):
         raise ValueError("need an incumbent, patches and gauges")
     privacy.check_payload(action)
+    policy = None
+    if "removal_windows" in action:
+        policy = edits.policy(
+            {
+                "windows": action["removal_windows"],
+                "mode": "remove",
+                "minimum_change_mm3": 1e-8,
+            }
+        )
+        tooling = action.get("billet_milling")
+        if (
+            confirm is None
+            or not isinstance(tooling, dict)
+            or not tooling.get("access")
+        ):
+            raise ValueError("local removal needs machining targets")
     grid = settings(public["parameters"])
     inspection = {k: action[k] for k in ("billet_milling",) if k in action}
     access = [
@@ -180,17 +237,19 @@ def search(previous, action, public, root, measure, *, fixed_rails=False):
         for values in grid
     ]
     incumbents = []
+    originals = []
 
     def evaluate_branch(item):
-        index, edits = item
+        index, changeset = item
         folder = root / f"branch-{index}"
         folder.mkdir()
         trial = {"index": index, "eligible": False}
         rows = []
         errors = []
+        removed = []
         signatures = set()
         try:
-            program = patch(previous, edits) if index else previous
+            program = patch(previous, changeset) if index else previous
             trial["program_id"] = key(program)
             write(folder / "source.json", program)
             for i, (values, ids) in enumerate(zip(grid, targets, strict=True)):
@@ -204,6 +263,35 @@ def search(previous, action, public, root, measure, *, fixed_rails=False):
                 )
                 rows.append(row)
                 errors.append(_errors(row, ids, access[i]))
+                if policy is not None:
+                    if index and row["status"] != "pass":
+                        trial["failed"] = [
+                            name
+                            for name, c in row["checks"].items()
+                            if c["status"] != "pass"
+                        ][:6]
+                        return trial, None, [], []
+                    solid = _preview_solid(
+                        case,
+                        row,
+                        program,
+                        values,
+                        public["bounds"],
+                        regions,
+                        access[i],
+                        confirm,
+                    )
+                    if index:
+                        before, original = originals[i]
+                        diff = _difference(before, solid, original, row, policy, case)
+                        if diff["status"] != "pass":
+                            trial["removal_status"] = diff["status"]
+                            trial["added_mm3"] = diff["added"]["volume_mm3"]
+                            trial["outside_mm3"] = diff["outside_mm3"]
+                            return trial, None, [], []
+                        removed.append(diff["removed"]["volume_mm3"])
+                    else:
+                        originals.append((solid, row))
                 if fixed_rails:
                     report = loads((case / "preview/report.json").read_bytes())
                     trace = report["trace"]
@@ -228,12 +316,18 @@ def search(previous, action, public, root, measure, *, fixed_rails=False):
                         raise ValueError("finish fit changed edge selection")
                 signatures.add(measurement_key(row["facts"]))
             del trial["case"]
+            if removed:
+                trial["removed_mm3"] = removed
             if index and len(signatures) != len(grid):
                 trial["indistinguishable_edits"] = True
             else:
                 return trial, program, rows, errors
         except FeatureError as exc:
             trial.update(source_index=exc.index, code=exc.code, **exc.details)
+        except (OSError, subprocess.SubprocessError):
+            if policy is None:
+                raise
+            trial["removal_status"] = "unverified"
         except (
             ValueError,
             KeyError,
@@ -243,6 +337,8 @@ def search(previous, action, public, root, measure, *, fixed_rails=False):
             RecursionError,
         ):
             trial["invalid_or_unverified"] = True
+            if policy is not None:
+                trial["removal_status"] = "unverified"
             if rows and len(rows) > trial.get("case", 0):
                 trial["failed"] = [
                     k
@@ -290,8 +386,12 @@ def search(previous, action, public, root, measure, *, fixed_rails=False):
             score=list(score),
             fractions=errors,
         )
-        if not regressions and (best is None or score < best):
-            best, chosen, selected, observations = score, program, trial["index"], rows
+        rank = score
+        if policy is not None:
+            amounts = trial.get("removed_mm3", [0])
+            rank = (*score, max(amounts), fsum(amounts))
+        if not regressions and (best is None or rank < best):
+            best, chosen, selected, observations = rank, program, trial["index"], rows
     # Report the selected branch's worst setting, not just a passing nominal.
     worst = max(
         range(len(grid)), key=lambda i: max(trials[selected]["fractions"][i].values())

@@ -80,6 +80,7 @@ TOOLS = (
     'For straight full-span holes, use through_bores:[{"id":"port","shape":["z",10,15,0,6,2],"center_tolerance_mm":0.02,"diameter_tolerance_mm":0.01}]. Include all openings on the two end planes. '
     'With >=3 calls left, compare 2..4 different complete architectures in parallel: {"tool":"explore","programs":[[step,...],[step,...]],"regions":[...]}. May include "previous" as a program. Use shared functional regions (required), optionally billet_milling or other engineering checks. Samples up to 3 public settings. No values, pages or sections. Does not change previous. Check candidates by zero-based index; frontier minimizes measured volume, faces, expanded operations and shared access directions among passes. Use {"tool":"promote","turn":N,"index":I} on a saved pass to recheck and replace previous. Submit separately. '
     'For a measured defect, use {"tool":"repair","patches":[[step],[step,step]],"regions":[...]} with 1..3 alternative named edits, each relative to previous. '
+    "For machining repairs, optional removal_windows:[shape,...] requires a full pass, only removal inside those fixed volumes and no added material; minimize peak then total STEP removal. Requires billet_milling access. "
     "Optional max_directions (1..6) beside access limits the joint entry sides. Include your own billet_milling screen in repair or fit to prevent losing accessible targets. "
     "Use dimensional gauges covering both required material and void. The incumbent and edits compete across up to 3 public settings; no tested gauge may worsen. selected=0 keeps previous, 1 is the first patch. "
     'For dimension search use {"tool":"fit","variables":[{"id":"row","slot":2,"choices":[4,5,6]}],"regions":[...]}. '
@@ -439,8 +440,12 @@ def act(action, previous, public, root):
         fields(action, ["tool", "variables", "regions"], ["billet_milling"])
         return fit(previous, action, public, root, measure)
     if tool == "repair":
-        fields(action, ["tool", "patches", "regions"], ["billet_milling"])
-        return search(previous, action, public, root, measure)
+        fields(
+            action,
+            ["tool", "patches", "regions"],
+            ["billet_milling", "removal_windows"],
+        )
+        return search(previous, action, public, root, measure, confirm=_confirmed)
     return _preview(action, previous, public, root)
 
 

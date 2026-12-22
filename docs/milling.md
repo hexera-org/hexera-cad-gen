@@ -73,13 +73,17 @@ To request discovery on the current design:
   indices, then prefers earlier tools and lexicographic sides. Review before
   reuse; replace literal coordinates with formulas for moving targets.
 * For a single blocked feature with a measured holder collision and clear
-  cutter, `repair_trial` can supply `patches` and `billet_milling` for a
-  `repair` action. It proposes subtracting the padded holder sweep, **not**
-  a verified or necessarily manufacturable fix. Add mandatory `regions`
-  protecting material, interfaces and clearances; run the repair on the
-  original revision and inspect the outcome. Never transfer a batch trial's
-  repair blindly to a different program. Changes to uncovered material are
-  not constrained. Final evaluation uses independently specified checks.
+  cutter, `relief_options` ranks tool/side alternatives by the measured
+  interference volume at this setting, breaking ties by tool index and side.
+  `repair_trial` is the first option's `trial`. Each option has its own
+  `billet_milling` policy, proposed `patches` and `removal_windows` limited
+  to its padded holder sweep. Do not mix contracts or silently switch tools.
+  The proposal is not a verified or necessarily manufacturable fix. Add
+  `tool: repair` and mandatory `regions` protecting material, interfaces and
+  clearances; use the original revision and inspect the result. The
+  [scoped repair](session.md#measured-repair) compares the actual STEPs
+  across sampled settings. It cannot protect requirements omitted inside
+  the windows. Final evaluation uses independently specified checks.
 
 ### Pocket floors and overhangs
 
@@ -107,10 +111,15 @@ is an axial visibility check, not proof a finite-radius tool can machine the
 whole floor. An explicit `billet_milling` recheck of the suggested centers
 does not repeat the projection test. Rediscover after geometry changes.
 
+`"$PYTHON" -B -m ops.pocket_sweep --seed 95231` checks analytical disk
+limits, projected volumes and remeasured tool access from all six sides.
+
 `"$PYTHON" -B -m ops.discovery_sweep --seed 87119` generates 108 controls
 across all six entry directions and rechecks the suggested contracts.
 Add `--relief` to rebuild 72 cylindrical cases with the proposed holder
 clearance cuts, check the original targets and rediscover the new shoulders.
+Use `--scoped` instead to first compare both a larger and a minimal relief
+against the same access contract and check measured removal analytically.
 
 ## Explicit targets
 
