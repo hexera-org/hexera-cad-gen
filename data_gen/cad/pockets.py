@@ -69,7 +69,8 @@ def _wire(parts):
     return ordered
 
 
-def _profile(face, axis, basis, origin, depth):
+def floor_wires(face, basis):
+    """Return ordered trims, wall normals and adjacent wall IDs per wire."""
     model = gmsh.model
     wires = model.occ.getCurveLoops(face[1])[1]
     if (
@@ -77,10 +78,10 @@ def _profile(face, axis, basis, origin, depth):
         or sum(map(len, wires)) > sketch.MAX_VERTICES
     ):
         return None
-    walls = set()
     loops = []
     for wire in wires:
         parts = []
+        walls = set()
         for tag in wire:
             edge = (1, abs(int(tag)))
             neighbors = set(model.getAdjacencies(*edge)[0]) - {face[1]}
@@ -90,13 +91,22 @@ def _profile(face, axis, basis, origin, depth):
             wall = int(next(iter(neighbors)))
             if model.getType(2, wall) != ("Plane" if kind == "Line" else "Cylinder"):
                 return None
-            if kind == "Circle":
-                walls.add(wall)
+            walls.add(wall)
             parts.extend(_spans(edge, wall, basis))
-        loops.append(_wire(parts))
-    loops.sort(key=lambda loop: -abs(arcs.area([e for e, _ in loop])))
+        loops.append((_wire(parts), walls))
+    loops.sort(key=lambda row: -abs(arcs.area([e for e, _ in row[0]])))
+    return loops
+
+
+def _profile(face, axis, basis, origin, depth):
+    loops = floor_wires(face, basis)
+    if not loops:
+        return None
+    walls = {
+        w for _, ids in loops for w in ids if gmsh.model.getType(2, w) == "Cylinder"
+    }
     contours = []
-    for j, loop in enumerate(loops):
+    for j, (loop, _) in enumerate(loops):
         if (arcs.area([e for e, _ in loop]) > 0) != (j == 0):
             loop = [(arcs.Edge(e.b, e.a, -e.bulge), n) for e, n in reversed(loop)]
         # Once oriented, pocket air is to the left even along an island or
@@ -104,13 +114,23 @@ def _profile(face, axis, basis, origin, depth):
         if any(math.dist(e.left, n) > 1e-7 for e, n in loop):
             return None
         contours.append([e for e, _ in loop])
+    shape = profile_shape(contours, origin, axis, basis[:, 0], depth)
+    area = math.fsum(map(arcs.area, contours))
+    if not math.isclose(
+        area, gmsh.model.occ.getMass(*face), rel_tol=1e-8, abs_tol=1e-8
+    ):
+        raise ValueError("floor area mismatch")
+    return contours, shape, area, walls
+
+
+def profile_shape(contours, origin, axis, u, depth):
     curved = any(e.bulge for loop in contours for e in loop)
     shape = [
         "arcprofile3d" if curved else "profile3d",
         *origin.tolist(),
         float(depth),
         *axis.tolist(),
-        *basis[:, 0].tolist(),
+        *u.tolist(),
     ]
     for loop in contours:
         shape.append(len(loop))
@@ -119,10 +139,7 @@ def _profile(face, axis, basis, origin, depth):
             if curved:
                 shape.append(edge.bulge)
     sketch.validate(shape)
-    area = math.fsum(map(arcs.area, contours))
-    if not math.isclose(area, model.occ.getMass(*face), rel_tol=1e-8, abs_tol=1e-8):
-        raise ValueError("floor area mismatch")
-    return contours, shape, area, walls
+    return shape
 
 
 def _seeds(contours, center, centroid):

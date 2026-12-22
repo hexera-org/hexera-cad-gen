@@ -7,7 +7,7 @@ import gmsh
 
 from .. import privacy
 from ..program import number
-from . import bores, finishing, milling, pockets, reach, stages, stepped
+from . import bores, cavities, finishing, milling, pockets, reach, stages, stepped
 
 EPS = bores.EPS
 TOOL = milling.FIELDS - {"id", "from", "tip_mm"}
@@ -19,6 +19,7 @@ def contract(query):
         "single_entry",
         "staged",
         "stepped",
+        "cavity_tree",
         "maximum_residual_mm3",
     } != {"tools"}:
         raise ValueError("expected a tool list")
@@ -39,6 +40,12 @@ def contract(query):
         type(query["stepped"]) is not bool or not query.get("staged")
     ):
         raise ValueError("stepped requires staged coverage")
+    if "cavity_tree" in query and (
+        type(query["cavity_tree"]) is not bool
+        or not query.get("staged")
+        or query.get("stepped")
+    ):
+        raise ValueError("cavity_tree needs staged coverage without stepped")
     if "maximum_residual_mm3" in query:
         limit = query["maximum_residual_mm3"]
         if (
@@ -267,6 +274,8 @@ def inspect(query, facts, bounds, steps):
         return {"status": "fail", "sealed_cavities": facts["shells"] - 1}
     if query.get("stepped"):
         return stepped.inspect(query, facts, bounds, steps)
+    if query.get("cavity_tree"):
+        return cavities.inspect(query, facts, bounds, steps)
     found, skipped = features(bounds, steps)
     result = {"total": len(found), "unsupported_cylinders": skipped}
     staged = query.get("staged", False)
@@ -414,8 +423,10 @@ def _checked_coverage(result, feature, query, tool, side, bounds):
 def feedback(report, tools, bounds, program, *, query=None, facts=None):
     """Minimize distinct sides, then tool count, then prefer supplied tool order."""
     row = privacy.observations(report) if report else {"status": "unverified"}
-    if query and query.get("stepped"):
+    if query and (query.get("stepped") or query.get("cavity_tree")):
         try:
+            if query.get("cavity_tree"):
+                return cavities.plan(row, query, bounds, facts)
             return stepped.plan(row, query, bounds, facts)
         except (ValueError, KeyError, TypeError, IndexError, ArithmeticError):
             return {"status": "unverified"}

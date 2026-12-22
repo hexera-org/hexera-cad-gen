@@ -221,6 +221,12 @@ sessions of `--candidates`. For example, for a 30 × 20 × 6 envelope with
   This is an author-side filter; the final evaluator does not inherit it.
   Supply functional gauges to prevent a candidate from replacing a needed
   feature with an easier one. A result covers recognized pockets only.
+* For [branching cavities](milling.md#branching-cavities), add `staged:true`
+  and `cavity_tree:true` inside `discover_access`. Results include
+  `floor_order` and `floor_tools` per sampled setting, with `peak_tool_changes`
+  as an additional objective. Promotion rechecks the full tree. Compare
+  complete programs using `explore`; automatic `redesign` does not modify
+  a cavity tree. The staged rectangular `stepped` mode remains separate.
 * Results in `feedback.candidates` are zero-based and in input order. The
   overall `pass` means **at least one** passed. Only programs with confirmed
   STEP reports, all checks passing across the sample, consistent finish and

@@ -358,6 +358,8 @@ def run(previous, action, public, root, contract, confirm):
     ):
         raise ValueError("cannot freeze parametric outline")
     query = discovery.contract(action["discover_access"])
+    if query.get("cavity_tree"):
+        raise ValueError("compare complete cavity trees with explore")
     stack = query.get("stepped", False)
     if stack and shape[0] != "box":
         raise ValueError("stepped relief requires a box mouth")

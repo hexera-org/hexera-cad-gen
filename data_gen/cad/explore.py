@@ -88,7 +88,7 @@ def _floor_result(case, row):
     )
     if report["status"] != "pass":
         result = {"status": report["status"], "failed": ["floor_access"]}
-        if query.get("stepped"):
+        if query.get("stepped") or query.get("cavity_tree"):
             if "defect" in report:
                 result["floor_defect"] = report["defect"]
             return result
@@ -121,7 +121,11 @@ def _floor_result(case, row):
         return result
     if query.get("staged"):
         plan = report["plan"]
-        last = report["summary"] if query.get("stepped") else plan[-1]
+        last = (
+            report["summary"]
+            if query.get("stepped") or query.get("cavity_tree")
+            else plan[-1]
+        )
         return {
             "status": "pass",
             "floor_residual_mm2": last["residual_mm2"],
@@ -129,6 +133,14 @@ def _floor_result(case, row):
             "floor_fraction": last["fraction"],
             "floor_entries": len(report["suggested"]["access"]),
             "floor_tools": [s["tool_index"] for s in plan],
+            **(
+                {
+                    "floor_order": [s["level"] for s in plan],
+                    "floor_changes": last["tool_changes"],
+                }
+                if query.get("cavity_tree")
+                else {}
+            ),
         }
     selected = [
         f["trials"][f["tool_index"]][f["side"]]["coverage"]
@@ -205,6 +217,9 @@ def _summary(rows):
                 {i for r in rows for i in r["floor_tools"]}
             )
             result["floor_tools"] = [r["floor_tools"] for r in rows]
+            if "floor_order" in rows[0]:
+                result["floor_order"] = [r["floor_order"] for r in rows]
+                objectives["peak_tool_changes"] = max(r["floor_changes"] for r in rows)
     if "targets" in rows[0]:
         # A single set of orientations covering every sampled setting. The
         # contract's hard direction limit is still applied per individual part.

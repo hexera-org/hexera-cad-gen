@@ -285,7 +285,7 @@ def footprint(contours, radius, clearance):
     return contours, centers, swept
 
 
-def measure(contours, radius, clearance, *, collect=None):
+def measure(contours, radius, clearance, *, collect=None, collect_centers=None):
     contours, centers, swept = footprint(contours, radius, clearance)
     area, available, covered = map(_area, (contours, centers, swept))
     entries = _entries(centers, contours, clearance)
@@ -302,6 +302,8 @@ def measure(contours, radius, clearance, *, collect=None):
         raise ValueError("missing boundary witness")
     if collect is not None:
         collect.extend(swept)
+    if collect_centers is not None:
+        collect_centers.extend(centers)
     return {
         **(
             {

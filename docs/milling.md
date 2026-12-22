@@ -282,6 +282,59 @@ The example uses a 32 × 24 mm opening and a 16 × 12 mm lower seat:
 `"$PYTHON" -B -m ops.stepped_sweep --seed 48371` tests all six stock sides,
 varying lower depths, a restricted mouth, a slimmer holder and a residual veto.
 
+### Branching cavities
+
+Use `staged:true,cavity_tree:true` **instead of** `stepped:true` for one
+axial pocket tree in rectangular stock matching `bounds`. Run
+`./data-gen cad-probe examples/branching-pocket.json` for a concave opening
+with a rectangular seat and a deeper round-ended slot. Check
+`discovery.status` separately from the ordinary build result.
+
+| Selected stage | Depth from stock | Cutter radius | Exposed floor reach | Stock left |
+| --- | ---: | ---: | ---: | ---: |
+| Common opening | 6 mm | 2 mm | 99.64% | 2,104.99 mm³ |
+| Round-ended slot | 12 mm | 2 mm | 100% | 1,033.75 mm³ |
+| Rectangular seat | 10 mm | 1 mm | 99.66% | 29.19 mm³ |
+
+The 1 mm tool has insufficient effective stickout for the slot. The 2 mm
+tool would miss the 99% requirement in the seat. Visiting the deeper slot
+first needs one tool change instead of two. The seat consumes 4 mm of new
+depth and the slot 6 mm, **both measured from the common opening**. Stock
+removed above the branches counts only once.
+
+* The worker follows shared STEP walls between opening and floor trims.
+  Wall normals distinguish retained islands from lower cavities. Each
+  `nodes` item reports its zero-based `parent` (`-1` for the root), depth,
+  exposed area, layer stock and locally eligible tool indices. Node indices
+  follow breadth-first geometric order, not the construction program. A
+  child opening is excluded from its parent's exposed floor area; islands
+  are excluded from both the cut and its floor. The worker checks the
+  reconstructed layers against the imported part and the surrounding stock.
+* `plan[].level` indexes `nodes`. A child requires its entire opening to
+  fit inside the swept footprints of all its ancestors. The padded holder
+  must fit over the full cutter-center region in each ancestor it enters.
+  Finite line/arc separation checks include endpoints, intersections and
+  interior extrema; a center plunge alone cannot establish clearance.
+  Siblings are not ancestors, even if their depths differ.
+* The screen evaluates every parent-before-child order with one cutter per
+  node. It minimizes distinct tool indices, tool changes, then projected
+  residual volume, with deterministic order and index tie breaks.
+  `minimum_floor_fraction` applies to every exposed floor, and the optional
+  `maximum_residual_mm3` to the whole tree. `summary.fraction` is the worst
+  floor. Each disconnected center region needs a checked entry;
+  `single_entry:true` requires one per node. The budget is 24 entry checks
+  across trials. `suggested` only rechecks entry positions.
+* This mode supports 2–4 nodes with perpendicular walls, planar floors and
+  simple lines or circular arcs. Each trim set has at most 24 spans and
+  three loops including children and islands. Extra stock features,
+  intersections across branches, multiple mouths, overhangs, ambiguous
+  offset geometry and exhausted budgets can return `unverified`. A failed
+  search is not proof of impossibility. The model does not combine cutters
+  within a node or simulate actual toolpaths or fixtures.
+
+`"$PYTHON" -B -m ops.cavity_sweep --seed 41873` checks all six approaches
+with varying depth, analytical stock volumes, holder vetoes and entry rechecks.
+
 ### Redesign from a missed boundary
 
 The [session redesign action](session.md#automatic-pocket-redesign) uses
