@@ -25,7 +25,8 @@ For [stepped pockets](docs/milling.md#stepped-pockets), check whether the
 opening left by each cut clears the holder for later cuts. A restricted
 mouth can be widened without changing the lower seat.
 For [branching cavities](docs/milling.md#branching-cavities), compare
-the cutting orders for pockets sharing a concave or curved opening.
+the cutting orders for pockets sharing a concave or curved opening. Set
+`roughing_radius_mm` to compare bulk removal and finishing within each layer.
 
 ```sh
 ./data-gen cad-session examples/goal.txt /private/new-run --from-goal \
@@ -68,6 +69,7 @@ from the imported STEP. This is not a machining plan. Try the offline probes:
 ./data-gen cad-probe examples/staged-coverage.json
 ./data-gen cad-probe examples/stepped-pocket.json
 ./data-gen cad-probe examples/branching-pocket.json
+./data-gen cad-probe examples/roughing-pocket.json
 ```
 
 Use `--from-goal --billet-milling` to request this process in a generated

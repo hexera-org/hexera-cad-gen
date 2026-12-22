@@ -214,7 +214,8 @@ def inspect(query, facts, bounds, steps):
         if blocked:
             raise ValueError("obstructed cavity")
         node.update(stock_mm3=capacity, blocked_mm3=blocked, trials=[])
-        for tool in query["tools"]:
+        footprints = {}
+        for j, tool in enumerate(query["tools"]):
             trial = {"status": "unverified"}
             node["trials"].append(trial)
             if tool["stickout_mm"] - tool["holder_clearance_mm"] < shape[4]:
@@ -236,8 +237,11 @@ def inspect(query, facts, bounds, steps):
                 trial.update(
                     status="pass", tool=tool, entry_check=check, coverage=c, **partition
                 )
+                footprints[j] = swept
             except (ValueError, ArithmeticError):
                 continue
+        if "roughing_radius_mm" in query and len(footprints) > 1:
+            node.update(stages.partition(loops, footprints, shape[4]))
     return {
         "side": side,
         "nodes": nodes,
@@ -290,6 +294,7 @@ def _verify(row, query, bounds, facts):
         if node["blocked_mm3"] != 0:
             raise ValueError("occupied layer")
         choices = {}
+        coverage = {}
         for j, (trial, tool) in enumerate(
             zip(node["trials"], query["tools"], strict=True)
         ):
@@ -311,14 +316,13 @@ def _verify(row, query, bounds, facts):
             policy = milling.contract({"access": targets}, {}, bounds)
             milling.validate_pass(policy, facts, bounds, trial["entry_check"])
             volumes = stages._validate(trial, {0: c}, [tool], shape[4], volume)
+            coverage[j] = c
             left = volumes.get(0, 0.0)
             residual = left / shape[4]
             fraction = 1 - residual / node["floor_area_mm2"]
             if (fraction == 1 and left) or fraction > 1:
                 raise ValueError("unresolved cavity residual")
-            if (query.get("single_entry") and len(targets) != 1) or fraction < query[
-                "minimum_floor_fraction"
-            ]:
+            if query.get("single_entry") and len(targets) != 1:
                 continue
             choices[j] = (
                 {
@@ -335,6 +339,14 @@ def _verify(row, query, bounds, facts):
                 centers,
                 swept,
             )
+        if "roughing_radius_mm" in query and len(coverage) > 1:
+            # Check the joint partition against each independent trial. Fully
+            # clear rolling disks must nest, so the final sweep is the union.
+            joint = stages._validate(node, coverage, query["tools"], shape[4], volume)
+            for j, (stage, *_) in choices.items():
+                left = math.fsum(v for m, v in joint.items() if not m & (1 << j))
+                stages._close(left, stage["layer_residual_mm3"])
+                stages._close(volume - left, stage["new_mm3"])
         options.append(choices)
     if (
         type(row["routes_budgeted"]) is not int
@@ -351,11 +363,44 @@ def _ancestors(nodes, i):
         i = nodes[i]["parent"]
 
 
+def _increment(choices, passes):
+    last = choices[passes[-1]][0]
+    if len(passes) == 1:
+        return last["new_mm3"]
+    first = choices[passes[0]][0]
+    return first["layer_residual_mm3"] - last["layer_residual_mm3"]
+
+
+def _passes(choices, query):
+    cutoff = query.get("roughing_radius_mm")
+    tools = query["tools"]
+    for finish, (stage, *_) in choices.items():
+        if stage["fraction"] < query["minimum_floor_fraction"]:
+            continue
+        yield (finish,)
+        if (
+            cutoff is None
+            or query.get("single_entry")
+            or tools[finish]["cutter_radius_mm"] >= cutoff
+        ):
+            continue
+        for rough, (first, *_) in choices.items():
+            if tools[rough]["cutter_radius_mm"] < cutoff:
+                continue
+            extra = first["layer_residual_mm3"] - stage["layer_residual_mm3"]
+            if extra > 1e-7 and not math.isclose(
+                first["new_mm3"], stage["new_mm3"], rel_tol=1e-8
+            ):
+                yield rough, finish
+
+
 def plan(row, query, bounds, facts):
     total, options, layers = _verify(row, query, bounds, facts)
     nodes = row["nodes"]
     tools = query["tools"]
     ids = range(len(nodes))
+    passes = [list(_passes(choices, query)) for choices in options]
+    cutoff = query.get("roughing_radius_mm")
     orders = [
         p
         for p in permutations(ids)
@@ -373,7 +418,7 @@ def plan(row, query, bounds, facts):
                 "floor_area_mm2": n["floor_area_mm2"],
                 "stock_mm3": n["stock_mm3"],
                 "islands": len(n["contours"]) - 1,
-                "eligible_tools": list(options[i]),
+                "eligible_tools": [p[0] for p in passes[i] if len(p) == 1],
             }
             for i, n in enumerate(nodes)
         ],
@@ -381,7 +426,7 @@ def plan(row, query, bounds, facts):
     unknown = any(t["status"] == "unverified" for n in nodes for t in n["trials"])
     failure = {**base, "status": "unverified" if unknown else "fail"}
     for i in ids:
-        if not options[i]:
+        if not passes[i]:
             return {**failure, "defect": {"level": i, "no_eligible_tool": True}}
     gaps = {}
 
@@ -413,57 +458,87 @@ def plan(row, query, bounds, facts):
     best = None
     defect = None
     dependencies = [(i, j) for i in ids for j in _ancestors(nodes, i)]
-    for indices in product(*options):
-        margins = [[] for _ in ids]
+    for indices in product(*passes):
+        margins = {(i, a): [] for i in ids for a in indices[i]}
         issue = None
         for i, j in dependencies:
-            issue, margin = check(i, j, indices[i], indices[j])
+            for a in indices[i]:
+                issue, margin = check(i, j, a, indices[j][-1])
+                if issue:
+                    break
+                if margin:
+                    margins[i, a].append(margin)
             if issue:
                 break
-            if margin:
-                margins[i].append(margin)
         if issue:
             if defect is None:
                 defect = issue
             continue
         residual = math.fsum(
-            options[i][indices[i]][0]["layer_residual_mm3"] for i in ids
+            options[i][indices[i][-1]][0]["layer_residual_mm3"] for i in ids
         )
         if residual > query.get("maximum_residual_mm3", math.inf):
             if defect is None or residual < defect.get("residual_mm3", math.inf):
                 defect = {"residual_mm3": residual}
             continue
+        fine = math.fsum(
+            _increment(options[i], p)
+            for i, p in enumerate(indices)
+            if cutoff is not None and tools[p[-1]]["cutter_radius_mm"] < cutoff
+        )
         for order in orders:
+            route = [a for i in order for a in indices[i]]
+            changes = sum(a != b for a, b in pairwise(route))
+            cost = (len(set(route)), changes)
             score = (
-                len(set(indices)),
-                sum(indices[a] != indices[b] for a, b in pairwise(order)),
-                residual,
+                (*cost, residual)
+                if cutoff is None
+                else (residual, fine, *cost, len(route)),
                 order,
                 indices,
             )
             if best is None or score < best[0]:
-                best = score, margins
+                best = score, margins, changes, residual, fine
     if not best:
         return {**failure, "defect": defect}
-    (_, changes, residual, order, indices), margins = best
+    (_, order, indices), margins, changes, residual, fine = best
     sequence = []
     targets = []
     for i in order:
-        stage, entries, _, _ = options[i][indices[i]]
-        targets.extend(entries)
-        sequence.append({**stage, "holder_margins": margins[i]})
+        for a in indices[i]:
+            stage, entries, _, _ = options[i][a]
+            step = {**stage, "holder_margins": margins[i, a]}
+            if len(indices[i]) == 2:
+                if a == indices[i][0]:
+                    # Child openings may still contain stock after roughing;
+                    # exposed-floor fractions only apply to completed layers.
+                    del step["fraction"]
+                    step["pass"] = "rough"
+                    entries = [{**e, "id": "rough_" + e["id"]} for e in entries]
+                else:
+                    step.update(
+                        {
+                            "pass": "finish",
+                            "new_mm3": _increment(options[i], indices[i]),
+                        }
+                    )
+            targets.extend(entries)
+            sequence.append(step)
     for k, stage in enumerate(sequence):
         stage["residual_mm3"] = residual + math.fsum(
             s["new_mm3"] for s in sequence[k + 1 :]
         )
     suggested = {"access": targets, "max_directions": 1}
     milling.contract(suggested, {}, bounds)
+    completed = [s for s in sequence if "fraction" in s]
     summary = {
-        "fraction": min(s["fraction"] for s in sequence),
-        "residual_mm2": math.fsum(s["residual_mm2"] for s in sequence),
+        "fraction": min(s["fraction"] for s in completed),
+        "residual_mm2": math.fsum(s["residual_mm2"] for s in completed),
         "residual_mm3": residual,
         "tool_changes": changes,
     }
+    if cutoff is not None:
+        summary.update(fine_cut_mm3=fine, operations=len(sequence))
     return {
         **base,
         "status": "pass",

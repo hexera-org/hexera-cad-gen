@@ -20,6 +20,7 @@ def contract(query):
         "staged",
         "stepped",
         "cavity_tree",
+        "roughing_radius_mm",
         "maximum_residual_mm3",
     } != {"tools"}:
         raise ValueError("expected a tool list")
@@ -46,6 +47,12 @@ def contract(query):
         or query.get("stepped")
     ):
         raise ValueError("cavity_tree needs staged coverage without stepped")
+    if "roughing_radius_mm" in query and (
+        not query.get("cavity_tree")
+        or type(query["roughing_radius_mm"]) not in (int, float)
+        or not 0.001 <= query["roughing_radius_mm"] <= 10000
+    ):
+        raise ValueError("roughing radius requires a cavity tree and a positive radius")
     if "maximum_residual_mm3" in query:
         limit = query["maximum_residual_mm3"]
         if (

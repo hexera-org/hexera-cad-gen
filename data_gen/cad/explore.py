@@ -137,6 +137,11 @@ def _floor_result(case, row):
                 {
                     "floor_order": [s["level"] for s in plan],
                     "floor_changes": last["tool_changes"],
+                    **(
+                        {"fine_cut_mm3": last["fine_cut_mm3"]}
+                        if "roughing_radius_mm" in query
+                        else {}
+                    ),
                 }
                 if query.get("cavity_tree")
                 else {}
@@ -220,6 +225,13 @@ def _summary(rows):
             if "floor_order" in rows[0]:
                 result["floor_order"] = [r["floor_order"] for r in rows]
                 objectives["peak_tool_changes"] = max(r["floor_changes"] for r in rows)
+                if "fine_cut_mm3" in rows[0]:
+                    objectives["peak_fine_cut_mm3"] = max(
+                        r["fine_cut_mm3"] for r in rows
+                    )
+                    objectives["peak_floor_passes"] = max(
+                        len(r["floor_tools"]) for r in rows
+                    )
     if "targets" in rows[0]:
         # A single set of orientations covering every sampled setting. The
         # contract's hard direction limit is still applied per individual part.

@@ -316,7 +316,7 @@ removed above the branches counts only once.
   Finite line/arc separation checks include endpoints, intersections and
   interior extrema; a center plunge alone cannot establish clearance.
   Siblings are not ancestors, even if their depths differ.
-* The screen evaluates every parent-before-child order with one cutter per
+* By default the screen evaluates every parent-before-child order with one cutter per
   node. It minimizes distinct tool indices, tool changes, then projected
   residual volume, with deterministic order and index tie breaks.
   `minimum_floor_fraction` applies to every exposed floor, and the optional
@@ -329,8 +329,31 @@ removed above the branches counts only once.
   three loops including children and islands. Extra stock features,
   intersections across branches, multiple mouths, overhangs, ambiguous
   offset geometry and exhausted budgets can return `unverified`. A failed
-  search is not proof of impossibility. The model does not combine cutters
-  within a node or simulate actual toolpaths or fixtures.
+  search is not proof of impossibility. The model does not simulate actual
+  toolpaths or fixtures.
+
+#### Roughing and finishing a layer
+
+Run `./data-gen cad-probe examples/roughing-pocket.json`. Adding
+`"roughing_radius_mm":2` to the same tree lets the planner compare single
+cuts with consecutive pairs: a cutter at or above 2 mm radius, then one
+below it. It minimizes final residual first, then new volume cut below the
+threshold (`summary.fine_cut_mm3`), distinct tools, changes and operations.
+This shifts work away from small cutters; it is not a time or cost estimate.
+
+The example roughs the seat with the 2 mm tool already in use for the slot.
+It takes 994.27 mm³, then the 1 mm tool removes only 10.30 mm³ of new stock
+instead of 1,004.57 mm³. The tree still has 29.19 mm³ left and one change.
+The seat appears twice in `plan`, marked `pass:rough` and `pass:finish`.
+`eligible_tools` lists tools that can finish a layer locally. Only completed
+layers report `fraction`; roughing may leave stock over child openings.
+
+The worker fragments each layer with the candidate footprints and checks
+subset residuals independently. These full-depth rolling-disk sweeps must
+nest: the fine pass removes the difference, not its entire footprint again.
+Each pass requires its own checked entries and ancestor holder clearance.
+`single_entry:true` excludes pairs. Descendants use the completed opening,
+never the rough opening. There is no axial stepdown or wall allowance model.
 
 `"$PYTHON" -B -m ops.cavity_sweep --seed 41873` checks all six approaches
 with varying depth, analytical stock volumes, holder vetoes and entry rechecks.

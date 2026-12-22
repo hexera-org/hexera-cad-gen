@@ -57,6 +57,82 @@ class CavityTests(unittest.TestCase):
             "pass",
         )
 
+    def test_roughing_removes_bulk_once_before_finishing(self):
+        row = screen(MOUTH, SEAT, SLOT, roughing_radius_mm=2)
+        self.assertEqual(row["status"], "pass")
+        self.assertEqual([s["level"] for s in row["plan"]], [0, 2, 1, 1])
+        self.assertEqual([s["tool_index"] for s in row["plan"]], [0, 0, 0, 1])
+        rough, finish = row["plan"][-2:]
+        self.assertEqual([rough["pass"], finish["pass"]], ["rough", "finish"])
+        self.assertNotIn("fraction", rough)
+        corner = 1 - math.pi / 4
+        self.assertAlmostEqual(rough["new_mm3"], 1008 - 64 * corner)
+        self.assertAlmostEqual(finish["new_mm3"], 48 * corner)
+        self.assertAlmostEqual(row["summary"]["fine_cut_mm3"], 48 * corner)
+        self.assertAlmostEqual(row["summary"]["residual_mm2"], 24 * corner)
+        self.assertGreaterEqual(row["summary"]["fraction"], 0.99)
+        self.assertEqual(row["summary"]["tool_changes"], 1)
+        left = row["projected_stock_mm3"]
+        for stage in row["plan"]:
+            left -= stage["new_mm3"]
+            self.assertAlmostEqual(stage["residual_mm3"], left)
+        self.assertAlmostEqual(left, 136 * corner)
+        self.assertEqual(len(row["suggested"]["access"]), 4)
+        self.assertEqual(
+            probe([BLANK, MOUTH, SEAT, SLOT], BOUNDS, billet_milling=row["suggested"])[
+                "status"
+            ],
+            "pass",
+        )
+
+    def test_roughing_respects_single_entry_and_holder_sweep(self):
+        for opts in (
+            {"single_entry": True},
+            {"tools": [{**ROUGH, "holder_radius_mm": 9}, FINE]},
+        ):
+            row = screen(MOUTH, SEAT, roughing_radius_mm=2, **opts)
+            self.assertEqual(row["status"], "pass")
+            self.assertEqual([s["level"] for s in row["plan"]], [0, 1])
+            self.assertGreater(row["summary"]["fine_cut_mm3"], 1000)
+
+    def test_parent_finishes_before_child_and_uses_final_opening(self):
+        fine = {**FINE, "stickout_mm": 7}
+        row = screen(MOUTH, SEAT, tools=[ROUGH, fine], roughing_radius_mm=2)
+        self.assertEqual(row["status"], "pass")
+        self.assertEqual([s["level"] for s in row["plan"]], [0, 0, 1, 1])
+        self.assertEqual(row["summary"]["tool_changes"], 3)
+        self.assertAlmostEqual(row["summary"]["residual_mm3"], 46 * (1 - math.pi / 4))
+
+    def test_joint_sweep_evidence_required(self):
+        query = {**QUERY, "roughing_radius_mm": 2}
+        case = {
+            "id": "tree",
+            "spec": {"bounds": BOUNDS, "regions": []},
+            "steps": EXAMPLE["program"],
+            "values": {},
+            "discover_access": query,
+        }
+        result = attempt(case, self.root, 30, preview=True)
+        for field in ("stock_cells", "stock_checks"):
+            data = deepcopy(result["discovery"])
+            data["nodes"][1][field].clear()
+            report = discovery.feedback(
+                data,
+                query["tools"],
+                BOUNDS,
+                case["steps"],
+                query=query,
+                facts=result["facts"],
+            )
+            self.assertEqual(report, {"status": "unverified"})
+
+    def test_roughing_contract(self):
+        for value in (True, 0, -1, "2", math.inf):
+            with self.assertRaises(ValueError):
+                discovery.contract({**QUERY, "roughing_radius_mm": value})
+        with self.assertRaises(ValueError):
+            discovery.contract({**QUERY, "cavity_tree": False, "roughing_radius_mm": 2})
+
     def test_equal_depth_siblings_and_history_independence(self):
         right = ["box", 37, 10, 6, 15, 10, 11]
         for cuts in ((MOUTH, SEAT, right), (right, SEAT, MOUTH)):
@@ -206,6 +282,44 @@ class CavityTests(unittest.TestCase):
             )
             self.assertEqual(row["status"], "unverified", fault)
             self.assertNotIn("plan", row)
+
+    def test_roughing_explore_and_promotion(self):
+        compare = {
+            "tool": "explore",
+            "programs": [features(BLANK, MOUTH, s, SLOT) for s in (SEAT, BLOCKED)],
+            "regions": [
+                {
+                    "id": "base",
+                    "expect": "material",
+                    "shape": ["box", 0, 0, 0, 64, 44, 3],
+                }
+            ],
+            "discover_access": {**QUERY, "roughing_radius_mm": 2},
+        }
+        actions = iter(
+            [compare, {"tool": "promote", "turn": 1, "index": 0}, {"tool": "submit"}]
+        )
+        root = self.root / "draft"
+        _, program = session.draft(
+            {
+                "brief": "Rough then finish the seat.",
+                "bounds": BOUNDS,
+                "parameters": {},
+            },
+            root,
+            lambda _: next(actions),
+            "offline",
+            3,
+        )
+        row = loads((root / "turn-1/observation.json").read_bytes())
+        self.assertEqual(row["frontier"], [0])
+        candidate = row["candidates"][0]
+        self.assertEqual(candidate["floor_order"], [[0, 2, 1, 1]])
+        self.assertEqual(candidate["objectives"]["peak_floor_passes"], 4)
+        self.assertAlmostEqual(
+            candidate["objectives"]["peak_fine_cut_mm3"], 48 * (1 - math.pi / 4)
+        )
+        self.assertIsNotNone(program)
 
     def test_exploration_and_promotion_recompute_branches(self):
         def damage(case, folder, *args, **kwargs):

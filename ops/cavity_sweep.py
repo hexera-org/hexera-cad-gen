@@ -18,7 +18,7 @@ def cases(seed):
             for _ in range(2):
                 low = [rng.randint(-40, 40) for _ in range(3)]
                 t = rng.uniform(3.5, 4.5)
-                for kind in ("order", "holder", "residual"):
+                for kind in ("order", "holder", "residual", "rough"):
                     yield kind, axis, sign, low, t
 
 
@@ -67,13 +67,25 @@ def check(case):
         **QUERY,
         "maximum_residual_mm3": expected + (-0.1 if kind == "residual" else 0.1),
     }
+    rough = kind == "rough"
+    if rough:
+        query["roughing_radius_mm"] = 2
     report = probe(shapes, bounds, discover_access=query)["discovery"]
-    if kind == "order":
+    if kind in ("order", "rough"):
         good = (
             report["status"] == "pass"
             and report["side"] == "xyz"[axis] + ("max" if sign > 0 else "min")
             and report["summary"]["tool_changes"] == 1
-            and [s["level"] for s in report["plan"]] == [0, 2, 1]
+            and [s["level"] for s in report["plan"]]
+            == ([0, 2, 1, 1] if rough else [0, 2, 1])
+            and (
+                not rough
+                or math.isclose(
+                    report["summary"]["fine_cut_mm3"],
+                    12 * t * (1 - math.pi / 4),
+                    rel_tol=1e-8,
+                )
+            )
             and math.isclose(report["summary"]["residual_mm3"], expected, rel_tol=1e-8)
             and math.isclose(
                 report["projected_stock_mm3"],
