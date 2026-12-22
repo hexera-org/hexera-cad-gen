@@ -23,6 +23,70 @@ forbids sealed cavities: require one boundary shell on the verified single
 solid. A through passage is not an enclosed void. A vent can remove the
 extra shell while still being far too small for a cutter.
 
+## Discover targets and compare tools
+
+For public previews, `discover_access` needs tooling dimensions **but no
+target positions or approach directions**. Run:
+
+```sh
+./data-gen cad-probe examples/discover-access.json
+```
+
+The example has a flat-bottomed bore and a rectangular pocket. The shorter
+tool collides with the rim of the bore; the longer tool can reach both
+centers from `zmax`. Inspect `discovery` separately from the CAD `status`.
+To request discovery on the current design:
+
+```json
+{"tool":"inspect","discover_access":{"tools":[
+  {"cutter_radius_mm":2,"stickout_mm":4.25,"holder_radius_mm":5,"holder_clearance_mm":0.25},
+  {"cutter_radius_mm":2,"stickout_mm":6,"holder_radius_mm":5,"holder_clearance_mm":0.25}
+]}}
+```
+
+* Supply 1–4 fixed tools. Use this query with a probe, build, edit, inspect,
+  restore or batch child, not `explore` or private acceptance. Discovery only
+  runs on a passing preview. It neither changes the design nor grants a
+  manufacturing pass. Use a batch to compare settings.
+* Recognition uses the reimported STEP. It looks for inward, axis-aligned
+  full cylinders bounded by two complete circular rims on planar supports,
+  and interior rectangular floors with four inward-facing planar walls.
+  Through segments are checked all the way to the opposite rim in each
+  direction. Blind bores require a disk floor. A coaxial annular shoulder
+  and the narrower bore below it produce separate centerline witnesses;
+  neither certifies that the entire shoulder can be cut. The feature list is sorted
+  spatially; positions and zero-based indices are local to this setting.
+* `radius_limit_mm` is the centered disk limit at the measured feature,
+  **not** a guarantee of access. Each `trials` entry corresponds to a supplied
+  tool, with depth, stickout sufficient to keep the padded holder outside
+  the envelope, and detected collision volumes by segment. The ordinary
+  billet screen checks each route. A smaller stickout may still work if the
+  holder clears the entry. At most 24 tool/feature/side trials are allowed.
+* No recognized features, unresolved measurements, unsupported inward
+  cylinders or excess work can yield `unverified`. Sealed cavities fail.
+  A discovery pass means only that every **recognized** feature has a clear
+  centerline with the supplied tools. It does not assess sharp corners,
+  general undercuts, angled surfaces, stock removal or complete coverage.
+* On success, `suggested` is a `billet_milling` policy at the inspected
+  setting. The search minimizes distinct entry sides, then distinct tool
+  indices, then prefers earlier tools and lexicographic sides. Review before
+  reuse; replace literal coordinates with formulas for moving targets.
+* For a single blocked feature with a measured holder collision and clear
+  cutter, `repair_trial` can supply `patches` and `billet_milling` for a
+  `repair` action. It proposes subtracting the padded holder sweep, **not**
+  a verified or necessarily manufacturable fix. Add mandatory `regions`
+  protecting material, interfaces and clearances; run the repair on the
+  original revision and inspect the outcome. Never transfer a batch trial's
+  repair blindly to a different program. Changes to uncovered material are
+  not constrained. Final evaluation uses independently specified checks.
+
+`"$PYTHON" -B -m ops.discovery_sweep --seed 87119` generates 108 controls
+across all six entry directions and rechecks the suggested contracts.
+Add `--relief` to rebuild 72 cylindrical cases with the proposed holder
+clearance cuts, check the original targets and rediscover the new shoulders.
+
+## Explicit targets
+
 To test particular access requirements add this field to a probe or put it
 inside `private` alongside `regions` in an external task:
 

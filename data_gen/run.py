@@ -27,7 +27,7 @@ def attempt(case, root, timeout, *, preview=False):
             payload[field] = case[field]
     if preview:
         payload["preview"] = True
-        for query in ("faces", "sections", "edges", "arcs"):
+        for query in ("faces", "sections", "edges", "arcs", "discover_access"):
             if query in case:
                 payload[query] = case[query]
     write(directory / "case.json", payload)

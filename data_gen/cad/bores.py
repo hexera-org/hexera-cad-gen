@@ -71,14 +71,14 @@ def cylinder(face):
     }
 
 
-def _measure(face, data, bounds):
+def axial_wall(face, data):
+    """Return complete cylindrical walls and adjacent planar supports, not tags in feedback."""
     m = gmsh.model
     occ = m.occ
     axis = np.array(data["axis"])
     i = int(np.argmax(abs(axis)))
     if not data["inward"] or np.linalg.norm(np.delete(axis, i)) > 1e-9:
         return None
-    end_planes = [bounds[i], bounds[i + 3]]
     diameter = data["diameter_mm"]
     circumference = tau * diameter / 2
     rims = []
@@ -96,16 +96,28 @@ def _measure(face, data, bounds):
         box = m.getBoundingBox(*cap)
         if box[i + 3] - box[i] > EPS:
             return None
-        rims.append(list(occ.getCenterOfMass(*edge)))
+        rims.append((list(occ.getCenterOfMass(*edge)), cap))
     if len(rims) != 2:
         return None
-    rims.sort(key=lambda center: center[i])
+    rims.sort(key=lambda item: item[0][i])
+    return i, rims
+
+
+def _measure(face, data, bounds):
+    wall = axial_wall(face, data)
+    if wall is None:
+        return None
+    i, ends = wall
+    rims = [point for point, _ in ends]
+    end_planes = [bounds[i], bounds[i + 3]]
+    diameter = data["diameter_mm"]
+    circumference = tau * diameter / 2
     if any(
         abs(center[i] - z) > EPS for center, z in zip(rims, end_planes, strict=True)
     ):
         return None
     expected = circumference * (end_planes[1] - end_planes[0])
-    if not isclose(occ.getMass(*face), expected, rel_tol=1e-8, abs_tol=1e-8):
+    if not isclose(gmsh.model.occ.getMass(*face), expected, rel_tol=1e-8, abs_tol=1e-8):
         return None
     return {"axis_index": i, "diameter_mm": diameter, "rims_mm": rims}
 

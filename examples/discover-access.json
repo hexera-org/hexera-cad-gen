@@ -1,0 +1,14 @@
+{
+  "bounds": [0,0,0,30,20,6],
+  "program": [
+    {"id":"stock","op":"add","shape":["box",0,0,0,30,20,6]},
+    {"id":"seat","op":"cut","shape":["z",8,9,1,6,3]},
+    {"id":"pocket","op":"cut","shape":["box",16,4,2,10,9,5]}
+  ],
+  "discover_access": {
+    "tools": [
+      {"cutter_radius_mm":2,"stickout_mm":4.25,"holder_radius_mm":5,"holder_clearance_mm":0.25},
+      {"cutter_radius_mm":2,"stickout_mm":6,"holder_radius_mm":5,"holder_clearance_mm":0.25}
+    ]
+  }
+}

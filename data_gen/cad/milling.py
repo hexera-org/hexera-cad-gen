@@ -23,6 +23,20 @@ FIELDS = {
 }
 
 
+def tooling(item):
+    radius = number(item["cutter_radius_mm"])
+    holder = number(item["holder_radius_mm"])
+    pad = number(item["holder_clearance_mm"])
+    reach = number(item["stickout_mm"]) - pad
+    if (
+        not 0.001 <= radius <= holder
+        or pad < 0.001
+        or holder + pad > 10000
+        or reach < 0.001
+    ):
+        raise ValueError("invalid tool")
+
+
 def contract(data, values, bounds):
     """Resolve tip positions only; tool and setup choices stay fixed across edits."""
     if not isinstance(data, dict) or data.keys() - {"access", "max_directions"}:
@@ -67,28 +81,17 @@ def contract(data, values, bounds):
             tip = [scalar(v, values, set()) for v in tip]
         except (ArithmeticError, SyntaxError):
             raise ValueError("invalid access expression") from None
-        radius = number(item["cutter_radius_mm"])
-        holder = number(item["holder_radius_mm"])
-        pad = number(item["holder_clearance_mm"])
-        reach = number(item["stickout_mm"]) - pad
-        if (
-            not 0.001 <= radius <= holder
-            or pad < 0.001
-            or holder + pad > 10000
-            or reach < 0.001
-            or any(
-                not bounds[i] <= coord <= bounds[i + 3] for i, coord in enumerate(tip)
-            )
-        ):
+        tooling(item)
+        if any(not bounds[i] <= coord <= bounds[i + 3] for i, coord in enumerate(tip)):
             raise ValueError("invalid tool or tip outside envelope")
         target = {**item, "tip_mm": tip, "from": sides}
         for side in sides:
-            _sweeps(target, side, bounds)
+            sweeps(target, side, bounds)
         targets.append(target)
     return {"access": targets, "max_directions": limit}
 
 
-def _sweeps(target, side, bounds):
+def sweeps(target, side, bounds):
     """Union of translated flat tool and padded holder up to the stock plane."""
     axis = side[0]
     i = "xyz".index(axis)
@@ -190,8 +193,7 @@ def inspect(policy, facts, bounds, steps):
     for target in policy["access"]:
         routes = {}
         for side in target["from"]:
-            sweeps = _sweeps(target, side, bounds)
-            routes[side] = _route(body, sweeps, bounds, steps)
+            routes[side] = _route(body, sweeps(target, side, bounds), bounds, steps)
         states = {r["status"] for r in routes.values()}
         status = (
             "pass"
@@ -237,10 +239,10 @@ def validate_pass(policy, facts, bounds, report):
         clear = False
         for side, route in routes.items():
             segments = route["segments"]
-            sweeps = _sweeps(target, side, bounds)
+            shapes = sweeps(target, side, bounds)
             if (
                 not isinstance(segments, dict)
-                or segments.keys() != sweeps.keys()
+                or segments.keys() != shapes.keys()
                 or verdict(segments) != route["status"]
             ):
                 raise ValueError("inconsistent tool sweep")
@@ -248,7 +250,7 @@ def validate_pass(policy, facts, bounds, report):
                 if segment["status"] == "unverified":
                     continue
                 capacity = segment["fixture_mm3"]
-                shape = sweeps[name]
+                shape = shapes[name]
                 maximum = math.pi * shape[-1] ** 2 * shape[-2]
                 overlap = segment["violation_mm3"]
                 # Axis lies in the envelope; an inscribed quarter disk must

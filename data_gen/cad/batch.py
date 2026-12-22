@@ -35,6 +35,7 @@ def _compact(row):
         "tool",
         "values",
         "failed",
+        "discovery",
         "facts",
         "sections",
         "ineffective_indices",

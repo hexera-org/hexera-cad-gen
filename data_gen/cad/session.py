@@ -22,6 +22,7 @@ from . import (
     bores,
     brep,
     cubics,
+    discovery,
     edits,
     explore,
     finishing,
@@ -75,6 +76,7 @@ TOOLS = (
     "Cylinder faces report axis, diameter and inward (hole vs outer wall). Optional minimum_web_mm can tighten the default 0.5 mm wall screen. "
     'For machining from solid stock, request billet_milling:{} to detect sealed cavities or billet_milling:{"access":[{"id":"seat","tip_mm":[10,10,2],"from":["zmax","zmin"],"cutter_radius_mm":1,"stickout_mm":6,"holder_radius_mm":5,"holder_clearance_mm":0.1}]} to also test straight tool clearance from alternative envelope sides to a flat tip. This does not certify machinability. '
     'For interior tips with unrestricted approach, "from":"auto" tests all six sides of the imported solid (24 routes total per setting). '
+    'Inspect with discover_access:{"tools":[{"cutter_radius_mm":2,"stickout_mm":6,"holder_radius_mm":5,"holder_clearance_mm":0.25}]} to locate axial bores and rectangular floors in STEP and compare 1..4 tools. Read discovery separately from checks. Reuse discovery.suggested as billet_milling or add tool:repair and protective regions to discovery.repair_trial. Verify tips across settings. Centerline access only, not a toolpath. '
     'For straight full-span holes, use through_bores:[{"id":"port","shape":["z",10,15,0,6,2],"center_tolerance_mm":0.02,"diameter_tolerance_mm":0.01}]. Include all openings on the two end planes. '
     'With >=3 calls left, compare 2..4 different complete architectures in parallel: {"tool":"explore","programs":[[step,...],[step,...]],"regions":[...]}. May include "previous" as a program. Use shared functional regions (required), optionally billet_milling or other engineering checks. Samples up to 3 public settings. No values, pages or sections. Does not change previous. Check candidates by zero-based index; frontier minimizes measured volume, faces, expanded operations and shared access directions among passes. Use {"tool":"promote","turn":N,"index":I} on a saved pass to recheck and replace previous. Submit separately. '
     'For a measured defect, use {"tool":"repair","patches":[[step],[step,step]],"regions":[...]} with 1..3 alternative named edits, each relative to previous. '
@@ -106,6 +108,7 @@ _QUERIES = [
     "edges",
     "arcs",
     "sections",
+    "discover_access",
     "through_bores",
     "minimum_web_mm",
     "billet_milling",
@@ -160,6 +163,7 @@ def measure(
     sections=_ABSENT,
     edges=_ABSENT,
     arcs=_ABSENT,
+    discover_access=_ABSENT,
     **inspection,
 ):
     if not isinstance(values, dict) or len(values) > 6:
@@ -201,6 +205,8 @@ def measure(
         "values": values,
         "spec": {"bounds": bounds, "regions": regions},
     }
+    if discover_access is not _ABSENT:
+        case["discover_access"] = discovery.contract(discover_access)
     for query in (arcs, edges, faces):
         if query is _ABSENT:
             continue
@@ -334,6 +340,13 @@ def measure(
             ],
         }
     )
+    if discover_access is not _ABSENT:
+        result["discovery"] = discovery.feedback(
+            row.get("discovery") if row["status"] == "pass" else None,
+            case["discover_access"],
+            bounds,
+            program,
+        )
     sweeps = [
         {"operation_index": i, "source_index": sources[i], **step["sweep"]}
         for i, step in enumerate(row.get("trace", []))
@@ -997,7 +1010,15 @@ def draft(
                 fields(
                     action,
                     ["tool", "programs", "regions"],
-                    set(_QUERIES) - {"values", "faces", "edges", "arcs", "sections"},
+                    set(_QUERIES)
+                    - {
+                        "values",
+                        "faces",
+                        "edges",
+                        "arcs",
+                        "sections",
+                        "discover_access",
+                    },
                 )
                 feedback = portfolio.compare(
                     action,

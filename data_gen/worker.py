@@ -11,6 +11,7 @@ from .cad import (
     bores,
     brep,
     cubics,
+    discovery,
     finishing,
     milling,
     radii,
@@ -251,6 +252,13 @@ def measure(case, directory):
         and comparison["status"] != "consistent"
     ):
         status = "unverified"
+    if case.get("preview") and "discover_access" in case and status == "pass":
+        try:
+            result["discovery"] = discovery.inspect(
+                case["discover_access"], result["facts"], case["spec"]["bounds"], tools
+            )
+        except Exception:  # noqa: BLE001 - an optional preview never establishes access
+            result["discovery"] = {"status": "unverified"}
     if case.get("preview") and "sections" in case:
         try:
             result["sections"] = sections(case, result["facts"]["bounds"])

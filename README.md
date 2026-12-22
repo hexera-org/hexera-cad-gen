@@ -44,10 +44,12 @@ only `submit` sends it for independent final checks.
 For designs milled from a single solid billet, opt into the
 [milling screen](docs/milling.md). It detects enclosed cavities and tests
 specified straight cutter and holder approaches against the exported solid.
-This is not a machining plan. Try the offline probe:
+For axial bores and rectangular floors, [discover targets and compare tools](docs/milling.md#discover-targets-and-compare-tools)
+from the imported STEP. This is not a machining plan. Try the offline probes:
 
 ```sh
 ./data-gen cad-probe examples/milling-access.json
+./data-gen cad-probe examples/discover-access.json
 ```
 
 Use `--from-goal --billet-milling` to request this process in a generated
