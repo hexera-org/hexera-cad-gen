@@ -1,3 +1,4 @@
+import fcntl
 import shutil
 import tempfile
 import unittest
@@ -35,6 +36,35 @@ class Rollback(unittest.TestCase):
             "limits": limits,
             "fixture": key({"edits": [1]}),
         }
+
+    def test_checkpoint_metadata_checked_only_under_lock(self):
+        stat = Path.stat
+        inspected = set()
+        paths = {self.guard / "state.json", self.storage / "book.json"}
+
+        def checked(path, **kwargs):
+            if path in paths:
+                # A second open file description must be unable to acquire
+                # the authority lock while either checkpoint is inspected.
+                with (
+                    (self.guard / "lock").open("r+") as other,
+                    self.assertRaises(BlockingIOError),
+                ):
+                    fcntl.flock(other, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                inspected.add(path)
+            return stat(path, **kwargs)
+
+        with patch.object(Path, "stat", checked):
+            broker.transact(self.storage, {"op": "status"})
+        self.assertEqual(inspected, paths)
+
+    def test_linked_checkpoints_remain_rejected(self):
+        for path in (self.guard / "state.json", self.storage / "book.json"):
+            alias = self.root / "alias"
+            alias.hardlink_to(path)
+            with self.assertRaisesRegex(Halt, "unsafe or missing"):
+                broker.transact(self.storage, {"op": "status"})
+            alias.unlink()
 
     def test_previous_snapshot_does_not_restore_spending_power(self):
         old = self.root / "snapshot"

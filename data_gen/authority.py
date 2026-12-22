@@ -55,16 +55,23 @@ def persist(root, book):
     checkpoint(root / "book.json", book)
 
 
+def _require_file(file):
+    if not file.is_file() or file.is_symlink() or file.stat().st_nlink != 1:
+        raise Halt("unsafe or missing spending state")
+
+
 @contextmanager
 def locked_book(root, operation):
     guard = guard_for(root)
     if not guard.is_dir() or guard.is_symlink() or guard.stat().st_mode & 0o077:
         raise Halt("missing or unsafe spending authority")
-    for file in (guard / "lock", guard / "state.json", root / "book.json"):
-        if not file.is_file() or file.is_symlink() or file.stat().st_nlink != 1:
-            raise Halt("unsafe or missing spending state")
+    _require_file(guard / "lock")
     with (guard / "lock").open("r+") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
+        # A concurrent persist atomically replaces both checkpoints. Even
+        # stat can observe an unlinked old inode if run before acquiring the lock.
+        for file in (guard / "lock", guard / "state.json", root / "book.json"):
+            _require_file(file)
         state = restore(guard / "state.json")
         mirror = restore(root / "book.json")
         if (
