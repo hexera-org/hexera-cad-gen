@@ -77,6 +77,7 @@ TOOLS = (
     'For machining from solid stock, request billet_milling:{} to detect sealed cavities or billet_milling:{"access":[{"id":"seat","tip_mm":[10,10,2],"from":["zmax","zmin"],"cutter_radius_mm":1,"stickout_mm":6,"holder_radius_mm":5,"holder_clearance_mm":0.1}]} to also test straight tool clearance from alternative envelope sides to a flat tip. This does not certify machinability. '
     'For interior tips with unrestricted approach, "from":"auto" tests all six sides of the imported solid (24 routes total per setting). '
     'Inspect with discover_access:{"tools":[{"cutter_radius_mm":2,"stickout_mm":6,"holder_radius_mm":5,"holder_clearance_mm":0.25}]} for axial bores and line/arc pocket floors with islands. Compare 1..4 tools. Read discovery separately from checks. A floor obstruction vetoes a clear centerline. Reuse discovery.suggested as billet_milling or add tool:repair and protective regions to discovery.repair_trial. Recheck moving targets. Not a toolpath. '
+    "For pocket reach add minimum_floor_fraction:0.99 inside discover_access; optional single_entry:true requires a connected cutter-center region. Inspect trial coverage, residual area and entries. Suggested access rechecks entries only, not coverage. "
     'For straight full-span holes, use through_bores:[{"id":"port","shape":["z",10,15,0,6,2],"center_tolerance_mm":0.02,"diameter_tolerance_mm":0.01}]. Include all openings on the two end planes. '
     'With >=3 calls left, compare 2..4 different complete architectures in parallel: {"tool":"explore","programs":[[step,...],[step,...]],"regions":[...]}. May include "previous" as a program. Use shared functional regions (required), optionally billet_milling or other engineering checks. Samples up to 3 public settings. No values, pages or sections. Does not change previous. Check candidates by zero-based index; frontier minimizes measured volume, faces, expanded operations and shared access directions among passes. Use {"tool":"promote","turn":N,"index":I} on a saved pass to recheck and replace previous. Submit separately. '
     'For a measured defect, use {"tool":"repair","patches":[[step],[step,step]],"regions":[...]} with 1..3 alternative named edits, each relative to previous. '
@@ -344,9 +345,10 @@ def measure(
     if discover_access is not _ABSENT:
         result["discovery"] = discovery.feedback(
             row.get("discovery") if row["status"] == "pass" else None,
-            case["discover_access"],
+            case["discover_access"]["tools"],
             bounds,
             program,
+            query=case["discover_access"],
         )
     sweeps = [
         {"operation_index": i, "source_index": sources[i], **step["sweep"]}

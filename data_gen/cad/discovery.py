@@ -6,15 +6,28 @@ from itertools import combinations
 import gmsh
 
 from .. import privacy
-from . import bores, finishing, milling, pockets
+from ..program import number
+from . import bores, finishing, milling, pockets, reach
 
 EPS = bores.EPS
 TOOL = milling.FIELDS - {"id", "from", "tip_mm"}
 
 
 def contract(query):
-    if not isinstance(query, dict) or set(query) != {"tools"}:
+    if not isinstance(query, dict) or set(query) - {
+        "minimum_floor_fraction",
+        "single_entry",
+    } != {"tools"}:
         raise ValueError("expected a tool list")
+    if (
+        "minimum_floor_fraction" in query
+        and not 0 < number(query["minimum_floor_fraction"]) <= 1
+    ):
+        raise ValueError("invalid floor fraction")
+    if "single_entry" in query and (
+        type(query["single_entry"]) is not bool or "minimum_floor_fraction" not in query
+    ):
+        raise ValueError("single_entry requires a floor coverage query")
     tools = query["tools"]
     if not isinstance(tools, list) or not 1 <= len(tools) <= 4:
         raise ValueError("expected 1..4 tools")
@@ -22,7 +35,7 @@ def contract(query):
         if not isinstance(tool, dict) or tool.keys() != TOOL:
             raise ValueError("invalid discovery tool")
         milling.tooling(tool)
-    return tools
+    return query
 
 
 def _shoulder(cap, point, outer):
@@ -105,6 +118,7 @@ def features(bounds, steps):
     walls = set()
     for face in gmsh.model.getEntities(2):
         kind = gmsh.model.getType(*face)
+        contours = None
         if kind == "Cylinder":
             data = bores.cylinder(face)
             if not data["inward"]:
@@ -116,13 +130,15 @@ def features(bounds, steps):
             floor = pockets.floor(face, bounds, steps)
             if not floor:
                 continue
-            feature, curved = floor
+            feature, curved, contours = floor
             walls.update(curved)
         else:
             continue
         if feature:
-            found.append(feature)
-    found.sort(key=lambda f: (sorted(f["tips"].items()), f["radius_limit_mm"]))
+            found.append((feature, contours))
+    found.sort(
+        key=lambda item: (sorted(item[0]["tips"].items()), item[0]["radius_limit_mm"])
+    )
     return found, len(skipped - walls)
 
 
@@ -161,15 +177,78 @@ def _trial(facts, feature, side, tool, bounds, steps):
         return {**row, "status": "unverified"}
 
 
-def inspect(tools, facts, bounds, steps):
+def _coverage(trial, contours, tool, query, feature, side):
+    if trial["status"] != "pass":
+        return
+    trial["centerline_clear"] = True
+    radius = tool["cutter_radius_mm"]
+    holder = trial["depth_mm"] > tool["stickout_mm"] - tool["holder_clearance_mm"]
+    clearance = (
+        tool["holder_radius_mm"] + tool["holder_clearance_mm"] if holder else radius
+    )
+    try:
+        result = reach.measure(contours, radius, clearance)
+    except (ValueError, ArithmeticError):
+        trial.update(status="unverified", coverage_unresolved=True)
+        return
+    i = "xyz".index(side[0])
+    sign = 1 if side.endswith("max") else -1
+
+    def world(uv):
+        u, v = uv
+        point = feature["tips"][side].copy()
+        point[(i + 1) % 3] = u
+        point[(i + 2) % 3] = sign * v
+        return point
+
+    result["entries_mm"] = [world(uv) for uv in result.pop("entries_uv")]
+    if "missed_uv" in result:
+        result["missed_point_mm"] = world(result.pop("missed_uv"))
+    # A holder kept inside the entire floor projection is sufficient, but
+    # may be unnecessarily restrictive at a stepped opening.
+    trial["coverage"] = result
+    result["holder_limited"] = holder
+    result["clearance_radius_mm"] = clearance
+    if result["fraction"] < query["minimum_floor_fraction"]:
+        trial["insufficient_coverage"] = True
+    if query.get("single_entry") and result["center_components"] != 1:
+        trial["multiple_entries"] = True
+    if trial.get("insufficient_coverage") or trial.get("multiple_entries"):
+        trial["status"] = "unverified" if holder else "fail"
+
+
+def _verify_entries(route, tool, side, facts, bounds, steps, remaining):
+    if route["status"] != "pass" or "coverage" not in route:
+        return remaining
+    points = route["coverage"]["entries_mm"]
+    if not points or len(points) > remaining:
+        route.update(status="unverified", entry_budget_exceeded=True)
+        return remaining
+    targets = [
+        {**tool, "id": f"entry_{i}", "tip_mm": point, "from": [side]}
+        for i, point in enumerate(points)
+    ]
+    try:
+        policy = milling.contract({"access": targets}, {}, bounds)
+        report = milling.inspect(policy, facts, bounds, steps)
+        milling.validate_pass(policy, facts, bounds, report)
+        route["coverage"]["entries_checked"] = len(points)
+    except (ValueError, TypeError, KeyError, ArithmeticError):
+        route.update(status="unverified", entry_check_failed=True)
+    return remaining - len(points)
+
+
+def inspect(query, facts, bounds, steps):
+    tools = query["tools"]
     if facts["shells"] != 1:
         return {"status": "fail", "sealed_cavities": facts["shells"] - 1}
     found, skipped = features(bounds, steps)
     result = {"total": len(found), "unsupported_cylinders": skipped}
-    count = sum(len(f["tips"]) for f in found) * len(tools)
+    count = sum(len(f["tips"]) for f, _ in found) * len(tools)
     if not count or count > 24:
         return {**result, "status": "unverified", "requested_routes": count}
-    for feature in found:
+    remaining = 24 - count
+    for feature, contours in found:
         feature["trials"] = [
             {
                 side: _trial(facts, feature, side, tool, bounds, steps)
@@ -177,7 +256,21 @@ def inspect(tools, facts, bounds, steps):
             }
             for tool in tools
         ]
-    return {**result, "features": found}
+        if (
+            contours
+            and "minimum_floor_fraction" in query
+            and not feature["obstruction_mm3"]
+        ):
+            for trial, tool in zip(feature["trials"], tools, strict=True):
+                for side, route in trial.items():
+                    _coverage(route, contours, tool, query, feature, side)
+                    remaining = _verify_entries(
+                        route, tool, side, facts, bounds, steps, remaining
+                    )
+    if "minimum_floor_fraction" in query:
+        result["floor_count"] = sum(contours is not None for _, contours in found)
+        result["routes_budgeted"] = 24 - remaining
+    return {**result, "features": [f for f, _ in found]}
 
 
 def _subsets(items):
@@ -229,7 +322,56 @@ def _relief(features, tools, bounds, program):
     return {"repair_trial": options[0]["trial"], "relief_options": options}
 
 
-def feedback(report, tools, bounds, program):
+def _checked_coverage(result, feature, query, tool, side, bounds):
+    coverage = result.get("coverage", {})
+    try:
+        count = coverage["center_components"]
+        area = feature["floor_area_mm2"]
+        covered = coverage["reachable_mm2"]
+        fraction = coverage["fraction"]
+        axis = "xyz".index(side[0])
+        height = feature["tips"][side][axis]
+        depth = abs(bounds[axis + 3 * (side[1:] == "max")] - height)
+        holder = depth > tool["stickout_mm"] - tool["holder_clearance_mm"]
+        radius = tool["cutter_radius_mm"]
+        clearance = (
+            tool["holder_radius_mm"] + tool["holder_clearance_mm"] if holder else radius
+        )
+        entries = coverage["entries_mm"]
+        return (
+            type(count) is int
+            and 1 <= count <= 24
+            and result.get("centerline_clear") is True
+            and result["depth_mm"] == depth
+            and coverage["holder_limited"] is holder
+            and type(coverage["entries_checked"]) is int
+            and count == len(entries) == coverage["entries_checked"]
+            and len(set(map(tuple, entries))) == count
+            and all(
+                len(p) == 3
+                and p[axis] == height
+                and all(
+                    bounds[i] <= number(v) <= bounds[i + 3] for i, v in enumerate(p)
+                )
+                for p in entries
+            )
+            and (count == 1 or not query.get("single_entry"))
+            and type(coverage["boundary_matched"]) is bool
+            and (fraction != 1 or (coverage["boundary_matched"] and not holder))
+            and 0 < coverage["center_area_mm2"] <= covered
+            and 0 <= coverage["unreachable_mm2"]
+            and math.isclose(
+                covered + coverage["unreachable_mm2"], area, rel_tol=1e-9, abs_tol=1e-8
+            )
+            and math.isclose(covered / area, fraction, rel_tol=1e-9, abs_tol=1e-10)
+            and query["minimum_floor_fraction"] <= fraction <= 1
+            and coverage["clearance_radius_mm"] == clearance
+        )
+    except (KeyError, TypeError, ArithmeticError, ValueError, IndexError):
+        return False
+
+
+def feedback(report, tools, bounds, program, *, query=None):
     """Minimize distinct sides, then tool count, then prefer supplied tool order."""
     row = privacy.observations(report) if report else {"status": "unverified"}
     if "features" not in row:
@@ -240,6 +382,12 @@ def feedback(report, tools, bounds, program):
         )
     if not row["features"] or row["total"] != len(row["features"]):
         return {"status": "unverified"}
+    coverage = query is not None and "minimum_floor_fraction" in query
+    if coverage and (
+        not row.get("floor_count")
+        or row["floor_count"] != sum("floor_area_mm2" in f for f in row["features"])
+    ):
+        return {**row, "status": "unverified"}
     choices = []
     for feature in row["features"]:
         if (
@@ -251,6 +399,17 @@ def feedback(report, tools, bounds, program):
             )
         ):
             return {"status": "unverified"}
+        if (
+            coverage
+            and "floor_area_mm2" in feature
+            and not feature.get("obstruction_mm3")
+        ):
+            for tool, trial in zip(tools, feature["trials"], strict=True):
+                for side, result in trial.items():
+                    if result["status"] == "pass" and not _checked_coverage(
+                        result, feature, query, tool, side, bounds
+                    ):
+                        return {"status": "unverified"}
         choices.append(
             [
                 (i, side)
@@ -290,17 +449,20 @@ def feedback(report, tools, bounds, program):
         return {"status": "unverified"}
     _, _, _, sides, selected = best
     access = []
-    for j, (i, side) in enumerate(selected):
-        feature = row["features"][j]
+    for feature, (i, side) in zip(row["features"], selected, strict=True):
         feature.update(tool_index=i, side=side)
-        access.append(
-            {
-                **tools[i],
-                "id": f"target_{j}",
-                "tip_mm": feature["tips"][side],
-                "from": [side],
-            }
-        )
+        points = [feature["tips"][side]]
+        if coverage and "floor_area_mm2" in feature:
+            points = feature["trials"][i][side]["coverage"]["entries_mm"]
+        for point in points:
+            access.append(
+                {
+                    **tools[i],
+                    "id": f"target_{len(access)}",
+                    "tip_mm": point,
+                    "from": [side],
+                }
+            )
     suggested = {"access": access, "max_directions": len(sides)}
     milling.contract(suggested, {}, bounds)
     return {

@@ -125,16 +125,6 @@ def _profile(face, axis, basis, origin, depth):
     return contours, shape, area, walls
 
 
-def _distance(points, contours):
-    inside = np.zeros(len(points), dtype=bool)
-    distance = np.full(len(points), np.inf)
-    for loop in contours:
-        inside ^= arcs.inside(points, loop)
-        for edge in loop:
-            distance = np.minimum(distance, edge.distance(points))
-    return np.where(inside, distance, -distance)
-
-
 def _seeds(contours, center, centroid):
     yield centroid
     yield center
@@ -159,7 +149,7 @@ def clearance(contours, low, high, centroid):
     center = (low + high) / 2
     half = (high - low) / 2
     seeds = np.array(list(_seeds(contours, center, centroid)))
-    distances = _distance(seeds, contours)
+    distances = arcs.signed_distance(seeds, contours)
     index = int(distances.argmax())
     best, point = float(distances[index]), seeds[index]
     # A disk cannot exceed the narrower dimension of the enclosing box.
@@ -171,7 +161,7 @@ def clearance(contours, low, high, centroid):
             break
         half = half / 2
         cells = (cells[:, None, :] + half * offsets).reshape(-1, 2)
-        distances = _distance(cells, contours)
+        distances = arcs.signed_distance(cells, contours)
         index = int(distances.argmax())
         if distances[index] > best:
             best, point = float(distances[index]), cells[index]
@@ -256,14 +246,18 @@ def floor(face, bounds, steps):
         and all(abs(e.unit @ loop[j - 1].unit) < 1e-8 for j, e in enumerate(loop))
     )
     side = "xyz"[i] + ("max" if high else "min")
-    return {
-        "rectangular": rectangle,
-        "floor_area_mm2": area,
-        "islands": len(contours) - 1,
-        "circular_spans": sum(bool(e.bulge) for c in contours for e in c),
-        "radius_limit_mm": radius,
-        "radius_upper_mm": upper,
-        "obstruction_mm3": blocked,
-        **where,
-        "tips": {side: tip.tolist()},
-    }, walls
+    return (
+        {
+            "rectangular": rectangle,
+            "floor_area_mm2": area,
+            "islands": len(contours) - 1,
+            "circular_spans": sum(bool(e.bulge) for c in contours for e in c),
+            "radius_limit_mm": radius,
+            "radius_upper_mm": upper,
+            "obstruction_mm3": blocked,
+            **where,
+            "tips": {side: tip.tolist()},
+        },
+        walls,
+        contours,
+    )

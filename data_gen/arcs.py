@@ -249,16 +249,22 @@ def inside(p, loop):
     return odd
 
 
-def margin(local, shape):
-    uv = local[..., :2]
-    z = local[..., 2]
-    occupied = np.zeros_like(z, dtype=bool)
-    gap = np.full_like(z, np.inf, dtype=float)
-    for loop in edges(shape):
+def signed_distance(uv, contours):
+    """Positive within the even-odd fill; measure to finite trims, not supports."""
+    occupied = np.zeros(uv.shape[:-1], dtype=bool)
+    gap = np.full(uv.shape[:-1], np.inf, dtype=float)
+    for loop in contours:
         occupied ^= inside(uv, loop)
         for edge in loop:
             gap = np.minimum(gap, edge.distance(uv))
-    return np.minimum(np.where(occupied, gap, -gap), np.minimum(z, shape[4] - z))
+    return np.where(occupied, gap, -gap)
+
+
+def margin(local, shape):
+    z = local[..., 2]
+    return np.minimum(
+        signed_distance(local[..., :2], edges(shape)), np.minimum(z, shape[4] - z)
+    )
 
 
 def interfaces(shape):

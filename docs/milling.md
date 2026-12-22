@@ -45,7 +45,7 @@ To request discovery on the current design:
 ```
 
 * Supply 1–4 fixed tools. Use this query with a probe, build, edit, inspect,
-  restore or batch child, not `explore` or private acceptance. Discovery only
+  restore or batch child, not private acceptance. Discovery only
   runs on a passing preview. It neither changes the design nor grants a
   manufacturing pass. Use a batch to compare settings.
 * Recognition uses the reimported STEP. It looks for inward, axis-aligned
@@ -65,9 +65,9 @@ To request discovery on the current design:
   holder clears the entry. At most 24 tool/feature/side trials are allowed.
 * No recognized features, unresolved measurements, unsupported inward
   cylinders or excess work can yield `unverified`. Sealed cavities fail.
-  A discovery pass means only that every **recognized** feature has a clear
-  centerline with the supplied tools. It does not assess sharp corners,
-  general undercuts, angled surfaces, stock removal or complete coverage.
+  By default a discovery pass means only that every **recognized** feature has a clear
+  centerline with the supplied tools. Add the optional coverage screen below
+  for finite-radius corner and passage checks. Neither mode establishes a toolpath.
 * On success, `suggested` is a `billet_milling` policy at the inspected
   setting. The search minimizes distinct entry sides, then distinct tool
   indices, then prefers earlier tools and lexicographic sides. Review before
@@ -110,6 +110,50 @@ toward the stock envelope, excluding islands. Positive interference flags
 is an axial visibility check, not proof a finite-radius tool can machine the
 whole floor. An explicit `billet_milling` recheck of the suggested centers
 does not repeat the projection test. Rediscover after geometry changes.
+
+### Finite-radius floor coverage
+
+`./data-gen cad-probe examples/floor-coverage.json` compares two tools in a
+two-chamber pocket. Both pass at the original center. Only the smaller tool
+reaches at least 99% of the floor with one connected set of center positions.
+Add these fields **inside** `discover_access`, alongside `tools`:
+
+```json
+{"minimum_floor_fraction":0.99,"single_entry":true}
+```
+
+* The fraction must be in (0, 1]. Each recognized planar line/arc pocket
+  floor needs a qualifying tool. There must be at least one such floor.
+  Bores and annular shoulders still get centerline checks, not area claims.
+  An overhang vetoes the result even if a chosen tool center is clear.
+* For a clear projection, shrink the floor inward by cutter radius, expanding
+  islands. The resulting loops bound the allowed **center** regions. Grow those
+  regions back by the cutter radius to obtain the swept footprint. The worker
+  intersects trimmed lines and circular arcs, discards hidden spans and
+  integrates oriented loops including circular segments. A separate signed
+  distance membership check can veto but never supply an area. Ambiguous
+  contacts, exact-width channels, degenerate arcs, or exceeding 96 offset
+  spans or 1,024 pieces per pass can return `unverified`. Full coverage
+  requires matching the original boundary, not merely equal rounded areas.
+* Each trial's `coverage` gives `center_components`, `center_area_mm2`,
+  `reachable_mm2`, `unreachable_mm2`, `fraction` and `entries_mm` in world
+  coordinates. `single_entry` defaults to false: a passing tool may need to
+  retract between disconnected regions. True requires one connected center
+  region per floor. Entry positions for a passing route are checked with
+  separate cutter/holder sweeps, within the existing 24-route budget. Every
+  selected component gets a target in `suggested`. A later `billet_milling`
+  check tests only those positions, not the areas or connectivity.
+* If the padded holder enters the envelope, require its entire footprint to
+  stay within the projected floor. Only the cutter contributes swept area.
+  This is conservative where a wider opening could clear the holder:
+  `holder_limited` marks this case and insufficient coverage is `unverified`
+  rather than a claim that no toolpath exists. These are advisory geometric
+  checks on the current setting, not a simulation of stock removal or a
+  guarantee about unrecognized faces, flutes, fixturing or motion planning.
+
+`"$PYTHON" -B -m ops.reach_sweep --seed 97531` checks the swept area against
+closed-form corner and circular-segment losses, then rechecks all suggested
+entries in a fresh worker for each of the six stock directions.
 
 `"$PYTHON" -B -m ops.pocket_sweep --seed 95231` checks analytical disk
 limits, projected volumes and remeasured tool access from all six sides.

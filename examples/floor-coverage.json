@@ -1,0 +1,17 @@
+{
+  "bounds": [0,0,0,30,20,6],
+  "program": [
+    {"id":"blank","op":"add","shape":["box",0,0,0,30,20,6]},
+    {"id":"recess","op":"cut","shape":["profile",0,0,1,6,12,
+      2,2, 10,2, 10,5, 16,5, 16,2, 24,2,
+      24,10, 16,10, 16,7, 10,7, 10,10, 2,10]}
+  ],
+  "discover_access": {
+    "minimum_floor_fraction": 0.99,
+    "single_entry": true,
+    "tools": [
+      {"cutter_radius_mm":2,"stickout_mm":7,"holder_radius_mm":5,"holder_clearance_mm":0.25},
+      {"cutter_radius_mm":0.75,"stickout_mm":7,"holder_radius_mm":5,"holder_clearance_mm":0.25}
+    ]
+  }
+}

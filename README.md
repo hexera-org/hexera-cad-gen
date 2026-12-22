@@ -51,6 +51,7 @@ from the imported STEP. This is not a machining plan. Try the offline probes:
 ./data-gen cad-probe examples/milling-access.json
 ./data-gen cad-probe examples/discover-access.json
 ./data-gen cad-probe examples/pocket-access.json
+./data-gen cad-probe examples/floor-coverage.json
 ```
 
 Use `--from-goal --billet-milling` to request this process in a generated
