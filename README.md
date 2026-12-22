@@ -155,6 +155,12 @@ For a [guided curved loft](docs/skin.md), run
 Edit the intermediate width and guide slopes independently. Check the
 waist section, an intact cubic rim and the imported side panels.
 
+For [rational profiles and ruled NURBS surfaces](docs/nurbs.md), run
+`./data-gen cad-probe examples/nurbs.json --sheet /tmp/ellipse.png` or
+`./data-gen cad-probe examples/nurbs-profile.json --sheet /tmp/profile.png`.
+The first varies a true elliptical throat and checks side-panel radius.
+The second edits a knot and a weight without moving the control polygon.
+
 For a [shell with an editable side port](docs/shells.md), run
 `./data-gen cad-probe examples/shell.json --sheet /tmp/shell.png`.
 The shell operation hollows the stock inward. `required_walls` checks

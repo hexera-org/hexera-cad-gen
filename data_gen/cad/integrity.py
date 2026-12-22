@@ -57,6 +57,10 @@ def topology(record):
         _vector(point, 3)
     referenced = set()
     routed = any(op["shape"][0] == "sweep" for op in record["operations"])
+    rational = (
+        len(record["operations"]) == 1
+        and record["operations"][0]["shape"][0] == "nurbs"
+    )
     cubic = any(
         "bezier" in op or op["shape"][0] == "skin" for op in record["operations"]
     )
@@ -73,6 +77,9 @@ def topology(record):
             "invalid edge",
         )
         referenced.update(_index(v, len(vertices)) for v in edge["vertices"])
+        _check(
+            ("nurbs_samples" in edge) == rational, "missing or unexpected NURBS support"
+        )
         _check(
             ("cubic_controls_mm" in edge) == (cubic and edge["curve"] == "BSpline"),
             "missing or unexpected spline support",
@@ -142,6 +149,10 @@ def topology(record):
         for face in edge["face_uses"]:
             _index(face, len(faces))
     _check(len(referenced) == len(vertices), "orphan vertex")
+    if rational:
+        from .. import nurbs
+
+        nurbs.verify_graph(record["operations"][0]["shape"], vertices, edges)
     if cubic and len(record["operations"]) == 1:
         from . import cubics
 
@@ -300,9 +311,11 @@ def tool_properties(record):
                 shelled == (op["op"] == "shell") == ("shell" in op),
                 "invalid shell operation",
             )
-            lofted = feature["shape"][0] in ("loft", "skin")
+            lofted = feature["shape"][0] in ("loft", "skin", "nurbs")
             _check(
-                lofted == (op["shape"][0] in ("loft", "skin")) == ("loft" in op),
+                lofted
+                == (op["shape"][0] in ("loft", "skin", "nurbs"))
+                == ("loft" in op),
                 "missing or unexpected loft",
             )
             if lofted:

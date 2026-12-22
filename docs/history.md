@@ -130,6 +130,14 @@ are not stored in the STEP history.
 
 ## Inward shells
 
+For [rational lofts](nurbs.md), `operations[i].shape` retains the original
+knots, weights and controls, and `operations[i].loft` stores the integrated
+properties. The STEP represents the spans as separate patches. On standalone
+solids each edge's `nurbs_samples` has nine rows of XYZ and derivatives with
+respect to the normalized trim parameter. Portable validation checks unique
+endpoint correspondence and these measurements in either traversal direction.
+The private panel-radius threshold stays in the evaluation, not the STEP.
+
 For a [guided skin](skin.md), `operations[i].loft` records the station areas,
 span volumes, panel areas, center, area, bounds and volume. The resolved
 shape retains correspondence codes, heights, handles and guide slopes.

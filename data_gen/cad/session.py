@@ -24,6 +24,7 @@ from . import (
     edits,
     finishing,
     milling,
+    radii,
     routes,
     shell,
     stations,
@@ -57,6 +58,7 @@ TOOLS = (
     'On bezier sketches constrain every point including both handles. Use ["smooth",incoming,anchor,outgoing] with the immediately preceding and following point indices at a cubic join for forward tangency. Use midpoint(anchor,incoming,outgoing) for equal handles between cubics. '
     'Test the final part with required_walls:[{"id":"floor","shape":["wall",x,y,z,dx,dy,dz,thickness],"tolerance_mm":0.01}]. Start inside a face, point inward normal to both walls, avoid edges. '
     'Verify complete cubic STEP trims with required_cubics:[{"id":"rim","shape":["cubic",ax,ay,az,bx,by,bz,cx,cy,cz,dx,dy,dz],"minimum_radius_mm":2}] in world coordinates including handles B,C; either direction. Radius floor optional. '
+    "On a standalone nurbs solid only, minimum_panel_radius_mm screens absolute principal curvatures throughout every prescribed side panel. It does not check joins or cutter access. "
     'Use required_sections:[{"id":"waist","shape":["station",cx,cy,cz,nx,ny,nz,area,components,holes],"area_tolerance_mm2":0.01,"center_tolerance_mm":0.01}] to check STEP cross sections through desired centroid C normal to N. '
     'For sweep elbows inspect faces:{"kind":"Torus"}. Test complete bends with required_bends:[{"id":"turn","shape":["bend",cx,cy,cz,nx,ny,nz,ux,uy,uz,major,minor,degrees,inward]}]. N is unit bend plane normal, U the perpendicular unit radial at mid-turn, inward is 1 for a bore and 0 outside. '
     "Use exactly two independent scalar equations per vertex. at, midpoint(point,end1,end2), mirror_u or mirror_v(pair,axis position) count twice. Other rules: u/v(vertex,value), du/dv/length(pair,value), horizontal/vertical(pair), equal/parallel/perpendicular(two pairs). Targets allow formulas. "
@@ -106,11 +108,17 @@ _QUERIES = [
     "required_sections",
     "required_walls",
     "required_cubics",
+    "minimum_panel_radius_mm",
 ]
 
 
 def _inspection(options, values, bounds, *, preview=False):
     extra = {}
+    if "minimum_panel_radius_mm" in options:
+        radius = number(options["minimum_panel_radius_mm"])
+        if radius < 0.001:
+            raise ValueError("invalid panel radius")
+        extra["minimum_panel_radius_mm"] = radius
     if "required_cubics" in options:
         extra["required_cubics"] = cubics.contract(options["required_cubics"], values)
     if "required_walls" in options:
@@ -178,6 +186,7 @@ def measure(
             "required_sections",
             "required_walls",
             "required_cubics",
+            "minimum_panel_radius_mm",
         ],
     )
     case = {
@@ -361,7 +370,10 @@ def measure(
             # Keep per-face evidence on disk; use paged face queries for details.
             measured = check.pop("faces")
             check["matched_faces"] = len(measured)
-            if name == "loft_geometry" and case["steps"][0]["shape"][0] == "skin":
+            if name == "loft_geometry" and case["steps"][0]["shape"][0] in (
+                "skin",
+                "nurbs",
+            ):
                 samples = [
                     sample for face in measured for sample in face.get("samples", [])
                 ]
@@ -472,6 +484,7 @@ def validate(task):
             "required_sections",
             "required_walls",
             "required_cubics",
+            "minimum_panel_radius_mm",
             "minimum_web_mm",
             "edit_scopes",
             "billet_milling",
@@ -502,6 +515,7 @@ def _case_spec(spec, values):
             "required_sections",
             "required_walls",
             "required_cubics",
+            "minimum_panel_radius_mm",
         )
     }
     basic["regions"] = gauges(spec["regions"], values)
@@ -560,6 +574,11 @@ def _confirmed(case, row, root):
     if "required_cubics" in case:
         expected.add("required_cubics")
         cubics.validate(case["required_cubics"], checks["required_cubics"])
+    if "minimum_panel_radius_mm" in case:
+        expected.add("panel_radius")
+        actual = radii.screen(case["steps"], case["minimum_panel_radius_mm"])
+        if actual["status"] != "pass" or key(actual) != key(checks["panel_radius"]):
+            raise ValueError("incorrect panel radius evidence")
     if loft.standalone(case["steps"]):
         expected.add("loft_geometry")
         if (

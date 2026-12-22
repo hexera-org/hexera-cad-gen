@@ -7,7 +7,7 @@ from itertools import pairwise
 
 import numpy as np
 
-KINDS = ("loft", "skin")
+KINDS = ("loft", "skin", "nurbs")
 
 
 class LoftError(ValueError):
@@ -50,6 +50,10 @@ def _check_span(a, b):
 
 
 def parse(shape):
+    if isinstance(shape, list) and shape and shape[0] == "nurbs":
+        from . import nurbs
+
+        return nurbs.parse(shape)
     if isinstance(shape, list) and shape and shape[0] == "skin":
         from . import skin
 
@@ -136,6 +140,10 @@ def _quadrature(order):
 
 
 def properties(shape):
+    if shape[0] == "nurbs":
+        from . import nurbs
+
+        return nurbs.properties(shape)
     if shape[0] == "skin":
         from . import skin
 
@@ -169,6 +177,10 @@ def properties(shape):
 
 
 def margin(points, shape):
+    if shape[0] == "nurbs":
+        from . import nurbs
+
+        return nurbs.margin(points, shape)
     if shape[0] == "skin":
         from . import skin
 
@@ -199,6 +211,11 @@ def margin(points, shape):
 
 
 def interfaces(shape):
+    if shape[0] == "nurbs":
+        from . import nurbs
+
+        yield from nurbs.interfaces(shape)
+        return
     if shape[0] == "skin":
         from . import skin
 
@@ -216,6 +233,11 @@ def interfaces(shape):
 
 def build(shape):
     import gmsh
+
+    if shape[0] == "nurbs":
+        from . import nurbs
+
+        return nurbs.build(shape)
 
     if shape[0] == "skin":
         from . import skin
@@ -280,7 +302,7 @@ def inspect(shape):
     from . import skin
 
     item = parse(shape)
-    curved = shape[0] == "skin"
+    curved = shape[0] in ("skin", "nurbs")
     world = item.vertices() if curved else item.world
     n = world.shape[1]
     vertices = world.reshape(-1, 3)
@@ -294,7 +316,12 @@ def inspect(shape):
     ) != list(range(len(vertices))):
         raise LoftError("loft_vertex_mismatch")
     if curved:
-        skin.measure_curves(item, vertices)
+        if shape[0] == "nurbs":
+            from . import nurbs
+
+            nurbs.measure_curves(item, vertices)
+        else:
+            skin.measure_curves(item, vertices)
         patches = {tuple(sorted(ids)): (ids, p) for ids, p in skin.panel_map(item)}
     rows = []
     for face in m.getEntities(2):
@@ -356,8 +383,8 @@ def validate(shape, facts, report):
 
     metrics = properties(shape)
     item = parse(shape)
-    curved = shape[0] == "skin"
-    n = len(item.edges) if curved else shape[10]
+    curved = shape[0] in ("skin", "nurbs")
+    n = item.vertices().shape[1] if curved else shape[10]
     indices = np.arange(len(item.heights) * n).reshape(-1, n)
     areas = metrics["section_areas_mm2"]
     expected = {tuple(indices[i]): (True, areas[i]) for i in (0, -1)}

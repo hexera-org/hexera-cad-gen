@@ -21,6 +21,7 @@ def attempt(case, root, timeout, *, preview=False):
         "required_sections",
         "required_walls",
         "required_cubics",
+        "minimum_panel_radius_mm",
     ):
         if field in case:
             payload[field] = case[field]

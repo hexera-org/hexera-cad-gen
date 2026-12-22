@@ -13,6 +13,7 @@ from .cad import (
     cubics,
     finishing,
     milling,
+    radii,
     routes,
     shell,
     stations,
@@ -151,6 +152,10 @@ def measure(case, directory):
             checks["bezier_geometry"] = {"status": "unverified"}
     if "required_cubics" in case and result["structure"] == "pass":
         checks["required_cubics"] = cubics.inspect(case["required_cubics"])
+    if "minimum_panel_radius_mm" in case:
+        checks["panel_radius"] = radii.screen(
+            case["steps"], case["minimum_panel_radius_mm"]
+        )
     if loft.standalone(case["steps"]):
         shape = case["steps"][0]["shape"]
         try:
@@ -269,6 +274,7 @@ def measure(case, directory):
                     "required_sections",
                     "required_walls",
                     "required_cubics",
+                    "minimum_panel_radius_mm",
                 )
                 if k in case
             }

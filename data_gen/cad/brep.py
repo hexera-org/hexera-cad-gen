@@ -208,6 +208,7 @@ def graph(facts, steps):
     points = [m.getValue(*vertex, []).tolist() for vertex in vertices]
     curves = []
     routed = any(step["shape"][0] == "sweep" for step in steps)
+    rational = len(steps) == 1 and steps[0]["shape"][0] == "nurbs"
     cubic = any(step["shape"][0] in (*bezier.KINDS, "skin") for step in steps)
     curved = routed or any(step["shape"][0] in CURVED for step in steps)
     for edge in edges:
@@ -226,6 +227,10 @@ def graph(facts, steps):
             from .cubics import read
 
             curves[-1]["cubic_controls_mm"] = read(edge)
+        if rational:
+            from ..nurbs import edge_samples
+
+            curves[-1]["nurbs_samples"] = edge_samples(edge)
     surfaces = []
     for i, face in enumerate(faces):
         kind = m.getType(*face)

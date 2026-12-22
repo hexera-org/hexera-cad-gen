@@ -32,12 +32,17 @@ identical material. See [competing starts](session.md#competing-starts).
   faces in this screen. They bypass the bounding-box shortcut for pairs
   involving a torus and check additional locations for concentric elbows.
   A local flat cut can thin a bend while leaving both straight legs intact.
-* Programs containing a [loft](lofts.md) or [skin](skin.md) also include imported B-spline
+* Programs containing a [loft](lofts.md), [skin](skin.md) or [rational
+  loft](nurbs.md) also include imported B-spline
   surfaces. `spline_faces` counts those separately from `analytic_faces`.
   In addition to the kernel's closest pair, project a 3×3 grid from each
   spline onto the other face. The same trim, distance, normal, material and
   segment tests apply. A narrow wedge need not have opposing normals; this
   is not a minimum-thickness guarantee.
+* `minimum_panel_radius_mm` is an optional full-domain screen on the
+  prescribed side patches of a standalone rational loft. It is not a radius
+  check on arbitrary imported surfaces. STEP correspondence is sampled;
+  neither joins nor global tool access are certified.
 * [Cubic profiles](bezier.md) include extruded and revolved sides in the
   wall screen using trimmed distance, normal and material queries. The
   `spline_faces` bucket includes generic extrusion supports reported as

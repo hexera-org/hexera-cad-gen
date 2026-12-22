@@ -367,7 +367,7 @@ def build(shape):
 
 
 def panel_map(item):
-    n = len(item.edges)
+    n = item.vertices().shape[1]
     for index, p in enumerate(item.panels()):
         b = index + 1 if (index + 1) % n else index + 1 - n
         yield (index, b, index + n, b + n), p
@@ -493,7 +493,13 @@ def measure_panel(face, p, ids, vertices):
     uv = lo + (hi - lo) * (a + grid[:, 0:1] * (b - a) + grid[:, 1:] * (c - a))
     sampled = m.getValue(*face, uv.ravel()).reshape(-1, 3)
     interior = uv[INTERIOR].ravel()
-    if not np.allclose(sampled, _eval(p, *grid.T), rtol=0, atol=1e-6) or m.isInside(
+    if p.shape[-1] == 4:
+        from . import nurbs
+
+        expected = nurbs._surface(p, *grid.T)[0]
+    else:
+        expected = _eval(p, *grid.T)
+    if not np.allclose(sampled, expected, rtol=0, atol=1e-6) or m.isInside(
         *face, interior, parametric=True
     ) != len(INTERIOR):
         raise LoftError("invalid_skin_panel")
@@ -508,6 +514,14 @@ def measure_panel(face, p, ids, vertices):
 def validate_panel(p, row, area):
     samples = row.get("samples")
     measured = row.get("integrated_area_mm2")
+    if p.shape[-1] == 4:
+        from . import nurbs
+
+        expected = nurbs.differential(p, *_grid()[INTERIOR].T)
+        estimates = (area, nurbs.area_at(p, 8))
+    else:
+        expected = _differential(p, *_grid()[INTERIOR].T)
+        estimates = (area, _area_at(p, 8))
     # The pinned OCC estimator on a full bicubic can agree with 8x8
     # quadrature but miss a converged integral. Check each independently.
     if (
@@ -516,11 +530,10 @@ def validate_panel(p, row, area):
         or type(row.get("area_mm2")) not in (int, float)
         or not any(
             math.isclose(row["area_mm2"], target, rel_tol=1e-8, abs_tol=1e-9)
-            for target in (area, _area_at(p, 8))
+            for target in estimates
         )
     ):
         raise LoftError("skin_area_mismatch")
-    expected = _differential(p, *_grid()[INTERIOR].T)
     if (
         not isinstance(samples, list)
         or len(samples) != len(INTERIOR)

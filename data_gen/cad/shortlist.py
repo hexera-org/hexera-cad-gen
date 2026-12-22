@@ -54,6 +54,8 @@ def variables_for(program, variables):
             first = 1 + SIGNATURES[slots[0]][0]
         elif "constraints" in target:
             slots = slots[: header(slots)]
+        elif slots and slots[0] == "nurbs" and type(slot) is int and 10 <= slot <= 12:
+            raise ValueError("fit only NURBS dimensions, weights and knots")
         elif slots and slots[0] == "skin" and type(slot) is int:
             n, k = slots[10:12]
             if type(n) is not int or type(k) is not int:

@@ -1,7 +1,7 @@
 """Dimension-free structure and continuous shape descriptors for retrieval."""
 
 from collections import Counter
-from itertools import pairwise
+from itertools import groupby, pairwise
 
 import numpy as np
 
@@ -73,6 +73,17 @@ def architecture(record):
         if feature["op"] == "shell":
             data = ops[node["operations"][0]]["shell"]
             sequence[-1].append([len(data["outer"]), data["open_roles"]])
+        if feature["shape"][0] == "nurbs":
+            structure = []
+            for j in node["operations"]:
+                shape = ops[j]["shape"]
+                degree, n, count = shape[10:13]
+                multiplicities = [
+                    len(list(group))
+                    for _, group in groupby(shape[13 : 13 + n - degree])
+                ]
+                structure.append([degree, count, multiplicities])
+            sequence[-1].append(structure)
         if feature["shape"][0] == "skin":
             structure = []
             for j in node["operations"]:

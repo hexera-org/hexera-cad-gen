@@ -251,6 +251,9 @@ and require intact inner or outer bend surfaces with `required_bends`.
 For changing polygon sections see [ruled lofts and section measurements](lofts.md).
 Use [guided curved lofts](skin.md) to interpolate through parallel line/cubic
 sections and edit longitudinal slopes at individual anchors and handles.
+Use [rational profiles](nurbs.md) for exact conics and editable knot vectors.
+For a single `nurbs` add, request `minimum_panel_radius_mm` to check both
+principal curvatures over each full side panel, excluding joins.
 For editable cubic segments see [Bézier sketches](bezier.md). `bezier` and
 `bezier3d` extrude, `bezierturn` revolves, and `required_cubics` inspects
 whole edges on the finished STEP, independently of the author's program.
