@@ -14,6 +14,11 @@ with an empty program. No reference part, feature tree, family list, or
 example solution is supplied by the harness. The designer chooses how to
 build the part and can inspect and repair its own STEP output.
 
+For an existing pocket, the [redesign action](docs/session.md#automatic-pocket-redesign)
+can round corners, widen a passage or shift an island based on measured
+cutter reach. It compares editable alternatives against protected regions
+and verifies both added and removed material in the exported solids.
+
 ```sh
 ./data-gen cad-session examples/goal.txt /private/new-run --from-goal \
   --turns 10 --author local-v1 --command /usr/bin/python3 /opt/agent/adapter.py

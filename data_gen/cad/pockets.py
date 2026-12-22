@@ -255,6 +255,11 @@ def floor(face, bounds, steps):
             "radius_limit_mm": radius,
             "radius_upper_mm": upper,
             "obstruction_mm3": blocked,
+            "floor_trims_mm": [
+                [(origin + basis @ uv).tolist() for uv in (e.a, e.mid, e.b)]
+                for loop in contours
+                for e in loop
+            ],
             **where,
             "tips": {side: tip.tolist()},
         },

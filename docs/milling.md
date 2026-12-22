@@ -172,6 +172,34 @@ clearance cuts, check the original targets and rediscover the new shoulders.
 Use `--scoped` instead to first compare both a larger and a minimal relief
 against the same access contract and check measured removal analytically.
 
+### Redesign from a missed boundary
+
+The [session redesign action](session.md#automatic-pocket-redesign) uses
+the failing setting with the most center components, then lowest fraction,
+then largest reported boundary gap. It maps that witness to the source
+sketch plane. For a narrow opening it looks for facing parallel spans with
+overlapping projections, preferring the channel closest to the witness.
+It can move both flanks along perpendicular neighboring edges, or translate
+a complete island away from the opposing wall. It does not try arbitrary
+deformations or a sequence of multiple channel changes.
+
+For corner relief the proposal is a **new cut**, not a machining instruction.
+The tool rolls a slightly larger disk inside the polygon and writes the
+swept boundary back as an editable line/arc sketch. A rectangular box uses
+the corresponding closed-form tangent points. Trial radii exceed the cutter
+radius by 0.05, 0.25 or 0.5 mm to avoid relying on collapsed offsets. These
+are search choices, not verification tolerances or shop recommendations.
+The imported result must still pass with the original tool.
+
+For the two-chamber example and 2 mm cutter radius, the original floor
+reaches 87.04% with two entry regions. Widening the 2 mm passage to 4.2 mm
+joins them but reaches only 95.53%. Rolling the widened outline with a
+2.05 mm radius yields 100% of the **revised** floor and one entry. The
+nominal STEP comparison measures 35.86 mm³ added and 66 mm³ removed. A
+4.6 mm alternative reaches the floor but violates the change windows.
+`"$PYTHON" -B -m ops.redesign_sweep --seed 72247` exercises rounding,
+passage widening, island shifting and scope rejection from all six sides.
+
 ## Explicit targets
 
 To test particular access requirements add this field to a probe or put it

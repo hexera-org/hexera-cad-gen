@@ -1,0 +1,19 @@
+{
+  "tool":"redesign",
+  "id":"recess",
+  "discover_access":{
+    "minimum_floor_fraction":0.99,
+    "single_entry":true,
+    "tools":[{"cutter_radius_mm":2,"stickout_mm":7,"holder_radius_mm":5,"holder_clearance_mm":0.25}]
+  },
+  "regions":[
+    {"id":"base","expect":"material","shape":["box",0,0,0,30,20,1]},
+    {"id":"passage","expect":"void","shape":["box",4,5.5,1,18,1,5]},
+    {"id":"land","expect":"material","shape":["box",11,2,1,4,1.5,5]}
+  ],
+  "change_windows":[
+    ["box",1,1,1,10,10,5],
+    ["box",15,1,1,10,10,5],
+    ["box",9,3.75,1,8,4.5,5]
+  ]
+}

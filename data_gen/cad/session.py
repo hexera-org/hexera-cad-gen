@@ -28,6 +28,7 @@ from . import (
     finishing,
     milling,
     radii,
+    redesign,
     routes,
     shell,
     stations,
@@ -81,6 +82,7 @@ TOOLS = (
     'For straight full-span holes, use through_bores:[{"id":"port","shape":["z",10,15,0,6,2],"center_tolerance_mm":0.02,"diameter_tolerance_mm":0.01}]. Include all openings on the two end planes. '
     'With >=3 calls left, compare 2..4 different complete architectures in parallel: {"tool":"explore","programs":[[step,...],[step,...]],"regions":[...]}. May include "previous" as a program. Use shared functional regions (required), optionally billet_milling or other engineering checks. Samples up to 3 public settings. No values, pages or sections. Does not change previous. Check candidates by zero-based index; frontier minimizes measured volume, faces, expanded operations and shared access directions among passes. Use {"tool":"promote","turn":N,"index":I} on a saved pass to recheck and replace previous. Submit separately. '
     'For a measured defect, use {"tool":"repair","patches":[[step],[step,step]],"regions":[...]} with 1..3 alternative named edits, each relative to previous. '
+    'For a single pocket use {"tool":"redesign","id":"recess","discover_access":{"tools":[tool_spec],"minimum_floor_fraction":0.99,"single_entry":true},"regions":[...],"change_windows":[shape,...]}. Target a box or literal polygon cut. Protect both material and void. Tries rounding, widening or island translation, keeps the smallest passing STEP change inside fixed windows. May add AND remove material. selected=0 keeps previous. '
     "For machining repairs, optional removal_windows:[shape,...] requires a full pass, only removal inside those fixed volumes and no added material; minimize peak then total STEP removal. Requires billet_milling access. "
     "Optional max_directions (1..6) beside access limits the joint entry sides. Include your own billet_milling screen in repair or fit to prevent losing accessible targets. "
     "Use dimensional gauges covering both required material and void. The incumbent and edits compete across up to 3 public settings; no tested gauge may worsen. selected=0 keeps previous, 1 is the first patch. "
@@ -435,6 +437,15 @@ def _exploration_contract(options, values, bounds):
 
 def act(action, previous, public, root):
     tool = action["tool"]
+    if tool == "redesign":
+        fields(
+            action,
+            ["tool", "id", "discover_access", "regions", "change_windows"],
+            ["billet_milling", "minimum_web_mm"],
+        )
+        return redesign.run(
+            previous, action, public, root, _exploration_contract, _confirmed
+        )
     if tool == "batch":
         fields(action, ["tool", "calls"], ["regions"])
         regions = action.get("regions", [])
@@ -1069,7 +1080,10 @@ def draft(
             if (
                 lineage
                 or action["tool"] in ("build", "edit")
-                or (action["tool"] in ("repair", "fit") and feedback["selected"])
+                or (
+                    action["tool"] in ("repair", "fit", "redesign")
+                    and feedback["selected"]
+                )
             ):
                 revisions[turn] = program
                 timeline.append(

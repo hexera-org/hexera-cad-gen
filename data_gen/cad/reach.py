@@ -264,7 +264,7 @@ def _entries(centers, contours, clearance):
     return sorted(entries)
 
 
-def measure(contours, radius, clearance):
+def footprint(contours, radius, clearance):
     """Erode the pocket by the required clearance, dilate centers by cutter only."""
     if not 0 < radius <= clearance:
         raise ValueError("invalid rolling disk")
@@ -282,6 +282,12 @@ def measure(contours, radius, clearance):
     samples = np.array([e.mid for loop in swept for e in loop])
     if np.any(arcs.signed_distance(samples, contours) < -EPS):
         raise ValueError("swept disk crosses a wall")
+    return contours, centers, swept
+
+
+def measure(contours, radius, clearance):
+    contours, centers, swept = footprint(contours, radius, clearance)
+    area, available, covered = map(_area, (contours, centers, swept))
     entries = _entries(centers, contours, clearance)
     same = clearance == radius and _same_boundary(contours, swept)
     if same and not math.isclose(covered, area, rel_tol=1e-10, abs_tol=1e-9):

@@ -181,8 +181,8 @@ def _preview_solid(folder, row, program, values, bounds, regions, access, confir
     return data
 
 
-def _difference(before, after, original, candidate, policy, folder):
-    """Measure removal directly. A mass delta alone cannot exclude gains elsewhere."""
+def difference(before, after, original, candidate, policy, folder):
+    """Measure gains and losses directly, never by subtracting scalar masses."""
     report = edits.compare(before, after, policy)
     edits._validate(report, policy)
     write(folder / "difference.json", report)
@@ -283,7 +283,7 @@ def search(previous, action, public, root, measure, *, fixed_rails=False, confir
                     )
                     if index:
                         before, original = originals[i]
-                        diff = _difference(before, solid, original, row, policy, case)
+                        diff = difference(before, solid, original, row, policy, case)
                         if diff["status"] != "pass":
                             trial["removal_status"] = diff["status"]
                             trial["added_mm3"] = diff["added"]["volume_mm3"]

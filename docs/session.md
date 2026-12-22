@@ -715,6 +715,42 @@ not a verified empty cut. Subpixel features and tangent cuts can mislead;
 never score a part by overlay pixels. Preview gauge failures also report the
 largest residual solid's centroid and OCC box; a centroid need not lie inside.
 
+## Automatic pocket redesign
+
+Build the `program` in [floor-coverage.json](../examples/floor-coverage.json)
+with its stated bounds, then send [redesign.json](../examples/redesign.json)
+as the next **session action**, not as a probe. No patches or candidate
+dimensions are required. Use `submit` separately. A successful `redesign`
+creates a revision, so you can inspect, edit or restore it as usual.
+
+* `id` names one unrepeated, unconstrained `cut`: a `box`, `profile` or
+  `profile3d`. Box dimensions, sketch placement and extrusion depth can use
+  expressions. Polygon vertices and loop counts must be literal; the tool
+  will not silently freeze a constraint solution or a parameterized outline.
+* Give `discover_access` exactly one fixed tool and `minimum_floor_fraction`.
+  Use `single_entry:true` to reject disconnected cutter-center regions.
+  Optional `billet_milling` and `minimum_web_mm` are additional checks.
+* Supply `regions` protecting **both material and void**, and 1–16 fixed
+  literal `change_windows` in world coordinates. Unlike `removal_windows`,
+  these authorize **both gains and losses** inside their union. Protect any
+  critical interface inside the windows with gauges. Unspecified functions
+  are not inferred. This changes the design before machining, not an
+  already cut part.
+* Hexera measures the incumbent at up to three public settings. It needs
+  passing ordinary checks and one unobstructed, cutter-limited pocket with a
+  measured coverage or connectivity defect. It checks the cut against the
+  imported floor's height, area, island count, and each boundary segment's
+  endpoints and midpoint. Missing or ambiguous evidence stops selection.
+* Up to three generated alternatives run in parallel. Each must pass all
+  checks at every sampled setting with distinct measured results across
+  settings. The tool remeasures [floor reach](milling.md#finite-radius-floor-coverage)
+  and checks independently imported STEP differences. It minimizes peak,
+  then total, **added plus removed** volume in mm³, breaking ties by proposal
+  order. No global minimum is claimed. `selected:0` keeps the original;
+  `trials` reports sampled fractions, entry counts, and measured changes
+  when available. A failed branch can stop at its first failing setting.
+  This advisory search does not replace the separate private evaluation.
+
 ## Measured repair
 
 Start from a build. Supply your own gauges; do not infer acceptance from them.

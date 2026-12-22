@@ -34,7 +34,7 @@ def consistent(first, current):
     )
 
 
-def _failure(case, row):
+def failure(case, row):
     """Give repair coordinates, not entire reports or free-form diagnostics."""
     if row["case_id"] != key({k: v for k, v in case.items() if k != "id"}):
         raise ValueError("mismatched failure")
@@ -131,7 +131,7 @@ def _measure(job, confirm):
     try:
         row = attempt(case, folder, 30, preview=True)
         if row["status"] == "fail":
-            return _failure(case, row)
+            return failure(case, row)
         if row["status"] == "pass":
             confirm(case, row, folder)
             facts = row["facts"]

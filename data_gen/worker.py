@@ -257,6 +257,12 @@ def measure(case, directory):
             result["discovery"] = discovery.inspect(
                 case["discover_access"], result["facts"], case["spec"]["bounds"], tools
             )
+            # Keep source correspondence evidence local, not in author feedback.
+            for feature in result["discovery"].get("features", []):
+                if "floor_trims_mm" in feature:
+                    trims = feature.pop("floor_trims_mm")
+                    if result["discovery"]["total"] == 1:
+                        result["floor_trims_mm"] = trims
         except Exception:  # noqa: BLE001 - an optional preview never establishes access
             result["discovery"] = {"status": "unverified"}
     if case.get("preview") and "sections" in case:
