@@ -184,7 +184,9 @@ def _validate_volume(report, rule):
         raise ValueError("inconsistent comparison")
 
 
-def compare(before, after, rule):
+def compare(before, after, rule, *, competition=False):
+    if competition and rule != {}:
+        raise ValueError("no comparison bounds on edit contracts")
     rule = policy(rule)
     with TemporaryDirectory() as tmp:
         work = Path(tmp)
@@ -192,7 +194,7 @@ def compare(before, after, rule):
         (work / "after.step").write_bytes(after)
         write(work / "policy.json", rule)
         subprocess.run(
-            kernel(work, "cad.difference"),
+            kernel(work, "cad.difference", *(["--competition"] if competition else [])),
             env=ENV,
             timeout=30,
             check=True,
@@ -200,6 +202,8 @@ def compare(before, after, rule):
             stderr=subprocess.DEVNULL,
         )
         report = loads((work / "result.json").read_bytes())
+    if competition and report.get("status") == "unverified" and "imbalance" in report:
+        return report
     try:
         _validate(report, rule)
     except (KeyError, TypeError, ArithmeticError) as exc:

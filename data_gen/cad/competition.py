@@ -10,7 +10,7 @@ import numpy as np
 from ..recheck import stable_step
 from ..run import write
 from ..strict import key, loads
-from . import attachment, edits, history, session
+from . import attachment, edits, history, overlap, session
 from .fingerprints import signature
 
 
@@ -78,43 +78,51 @@ def _solid(candidate, index):
     return data
 
 
+def _comparison(before, after, a, b):
+    report = edits.compare(before, after, {}, competition=True)
+    if report.get("status") == "unverified" and "imbalance" in report:
+        return overlap.separation(report, before, after, a, b)
+    edits._validate(report, edits.policy({}))
+    if (
+        report["status"] != "pass"
+        or report["before_sha256"] != attachment.digest(before)
+        or report["after_sha256"] != attachment.digest(after)
+        or not math.isclose(
+            report["before_mm3"], a["volume_mm3"], rel_tol=1e-7, abs_tol=1e-6
+        )
+        or not math.isclose(
+            report["after_mm3"], b["volume_mm3"], rel_tol=1e-7, abs_tol=1e-6
+        )
+    ):
+        raise ValueError("inconsistent competition measurement")
+    change = report["symmetric_difference_mm3"]
+    common = report["common_mm3"]
+    iou = common / (common + change)
+    if not math.isclose(report["iou"], iou, rel_tol=1e-10):
+        raise ValueError("inconsistent overlap")
+    return {"iou": iou, "symmetric_difference_mm3": change}
+
+
 def compare(left, right):
     rows = []
     for i, (a, b) in enumerate(zip(left[2], right[2], strict=True)):
         before, after = _solid(left, i), _solid(right, i)
-        report = edits.compare(before, after, {})
-        edits._validate(report, edits.policy({}))
-        if (
-            report["status"] != "pass"
-            or report["before_sha256"] != attachment.digest(before)
-            or report["after_sha256"] != attachment.digest(after)
-            or not math.isclose(
-                report["before_mm3"], a["volume_mm3"], rel_tol=1e-7, abs_tol=1e-6
-            )
-            or not math.isclose(
-                report["after_mm3"], b["volume_mm3"], rel_tol=1e-7, abs_tol=1e-6
-            )
-        ):
-            raise ValueError("inconsistent competition measurement")
-        change = report["symmetric_difference_mm3"]
-        common = report["common_mm3"]
-        iou = common / (common + change)
-        if not math.isclose(report["iou"], iou, rel_tol=1e-10):
-            raise ValueError("inconsistent overlap")
         rows.append(
             {
                 "setting_index": i,
-                "iou": iou,
-                "symmetric_difference_mm3": change,
+                **_comparison(before, after, a, b),
                 "similar_moments": bool(
                     np.allclose(signature(a), signature(b), rtol=1e-6, atol=1e-9)
                 ),
                 "euler_changed": a["boundary_euler"] != b["boundary_euler"],
             }
         )
-    if all(r["symmetric_difference_mm3"] <= 1e-6 for r in rows):
+    if all(r.get("symmetric_difference_mm3", math.inf) <= 1e-6 for r in rows):
         relation = "same_solid"
-    elif any(r["iou"] >= 0.99 or r["similar_moments"] for r in rows):
+    elif any(
+        r.get("iou", r.get("iou_upper_bound")) >= 0.99 or r["similar_moments"]
+        for r in rows
+    ):
         relation = "similarity_review"
     else:
         relation = "different_geometry"

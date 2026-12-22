@@ -2,12 +2,17 @@
 
 import json
 import math
+import sys
 from pathlib import Path
 
 import gmsh
 
 from ..program import primitive
 from ..strict import loads
+
+
+class VolumeImbalance(ValueError):
+    """Both Boolean differences were measured but the partition did not close."""
 
 
 def _mass(parts):
@@ -130,7 +135,9 @@ def measure(before, after, policy):
         if not math.isclose(
             total, shared + residual["volume_mm3"], rel_tol=1e-8, abs_tol=1e-7
         ):
-            raise ValueError("inconsistent volume balance")
+            raise VolumeImbalance(
+                "inconsistent volume balance", first, second, shared, added, removed
+            )
     outside = added.get("outside_mm3", 0) + removed.get("outside_mm3", 0)
     changed = added["volume_mm3"] + removed["volume_mm3"]
     mode = policy["mode"]
@@ -165,7 +172,27 @@ if __name__ == "__main__":
     gmsh.initialize([], readConfigFiles=False)
     gmsh.option.setNumber("General.Terminal", 0)
     try:
-        report = compare(root, loads((root / "policy.json").read_bytes()))
+        rule = loads((root / "policy.json").read_bytes())
+        try:
+            report = compare(root, rule)
+        except VolumeImbalance as exc:
+            if sys.argv[1:] != ["--competition"]:
+                raise
+            from .overlap import integrate
+
+            _, first, second, shared, added, removed = exc.args
+            report = {
+                "status": "unverified",
+                "imbalance": {
+                    "before_mm3": first,
+                    "after_mm3": second,
+                    "common_mm3": shared,
+                    "added": added,
+                    "removed": removed,
+                },
+                "before": integrate(root / "before.step"),
+                "after": integrate(root / "after.step"),
+            }
         (root / "result.json").write_text(json.dumps(report, allow_nan=False))
     finally:
         gmsh.finalize()

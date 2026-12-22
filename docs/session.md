@@ -84,6 +84,24 @@ All successful submissions remain available for review. Failure to establish
 a comparison yields `unverified` without a shortlist. This is a bounded
 within-task comparison, not corpus-wide deduplication.
 
+If the measured Boolean volumes fail to balance, the competition worker can
+still distinguish sufficiently different solids **without reporting an exact
+overlap**. It reimports both original STEPs and independently integrates the
+volume along each of three axes at orders 12, 24 and 48. This supports closed
+single-shell solids with planar faces and full rectangular B-spline panels.
+It checks trim coverage, area, boundary closure, convergence, file digests and
+agreement with raw and released volumes. The measured ranges are expanded on
+each side by the greater of 1e-5 mm³ and one part per million of raw volume.
+The smaller upper volume divided by the larger lower volume bounds IoU from
+above; their gap bounds symmetric difference from below. These are numerical
+guards, not certified integration errors. `method: volume_bounds` reports
+`iou_upper_bound` and `symmetric_difference_lower_bound_mm3` only if they
+resolve both thresholds. The failed Boolean partition remains in `measurements`.
+Similar moments still force review. Unsupported or inconclusive measurements
+stop the shortlist. No fallback applies to protected edits, alignment or
+exact STEP differences. Run `"$PYTHON" -B -m ops.overlap_sweep` to compare all
+six pairs of the exploration workload across six settings in both orders.
+
 ## From an externally specified task
 
 Run from the checkout with the normal offline environment:
