@@ -50,10 +50,16 @@ def _generate(public, folder, budget, book, adapter, row):
     if record.get("error") in ("TimeoutExpired", "TimeoutError"):
         row["status"] = "timeout"
     invalid = 0
+    row["batch_calls"] = 0
     for i in range(1, record["turns"] + 1):
         path = folder / f"turn-{i}" / "observation.json"
-        if path.exists() and loads(path.read_bytes()).get("invalid_action"):
-            invalid += 1
+        if path.exists():
+            feedback = loads(path.read_bytes())
+            row["batch_calls"] += len(feedback.get("results", []))
+            if feedback.get("invalid_action") or any(
+                r.get("invalid_action") for r in feedback.get("results", [])
+            ):
+                invalid += 1
     row["invalid_turns"] = invalid
     if row["status"] == "exhausted" and invalid == record["turns"]:
         row["status"] = "malformed"
@@ -177,6 +183,7 @@ def _metrics(rows):
         "review": sum(r["review"] for r in verified),
         "truncated": sum(r["truncated"] for r in verified),
         "turns": sum(r["turns"] for r in rows),
+        "batch_calls": sum(r["batch_calls"] for r in rows),
     }
 
 
@@ -245,6 +252,7 @@ def _schedule(suite):
                     "status": "not_run",
                     "first": "not_run",
                     "turns": 0,
+                    "batch_calls": 0,
                     "invalid_turns": 0,
                     "checks": {},
                     "editable": len(session.validate(task)[0]) > 1,

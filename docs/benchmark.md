@@ -40,7 +40,11 @@ Supply a strict JSON object (≤4 MB), no additional fields:
   Integers only. Each held-out task gets 1–8 fresh starts with the same 2–24
   turns each, including submission. No unused turns transfer. Timeout is per
   author call (1–120 seconds); existing CAD subprocess and tool limits also
-  apply. This is not a wall-clock deadline for the suite.
+  apply. This is not a wall-clock deadline for the suite. A [batch](session.md#parallel-previews)
+  uses one author turn. `batch_calls` separately counts requested child calls
+  in processed batches, including invalid children. A turn containing any
+  invalid child counts once toward `invalid_turns`. Previews see public
+  settings only and do not replace the first build or the submitted program.
 * `cases`: 2–256 objects. Include at least one `heldout` case and one
   `calibration` case. All have a unique `id`, `split`, `family`, `lineage`, and
   `task`. Identifiers are lowercase letters, digits or underscores, start with a

@@ -18,6 +18,7 @@ from ..recheck import stable_step
 from ..run import attempt, write
 from ..strict import key, loads
 from . import (
+    batch,
     bores,
     brep,
     cubics,
@@ -65,6 +66,7 @@ TOOLS = (
     "tangent(a,b,cu,cv,signed_radius) places a line segment tangent to a datum circle, positive when center lies left of a to b. At most 192 constrained vertices after expansion. "
     + "Build replaces the whole design. To change named steps or append new ones, use "
     '{"tool":"edit","steps":[...]} with complete steps. To measure again use {"tool":"inspect"}. '
+    'After building, prefer one {"tool":"batch","calls":[{"tool":"inspect","values":{...}},{"tool":"preview","steps":[...],"faces":{}}]} for 2..4 independent checks across settings or trial edits. Each starts from previous; preview uses edit syntax but does NOT change previous. Optional top-level regions are shared unless overridden. Results are in feedback.results in call order, zero-based; check each status, including invalid or unverified. Batch sections give measurements only. Combine queries on one geometry in a single inspect. Use a later edit or repair to apply a change; never nest batches or submit inside one. '
     'Use {"tool":"restore","turn":N} to return to an earlier build or edit and remeasure. '
     "Any of these may include faces ({} or filters kind e.g. Cylinder or Plane, normal:[x,y,z] for outward planar normals, loops for boundary loop count, near:[x,y,z] with within in mm for centroid distance, offset for pages of 12), values (complete parameter assignment) and regions "
     '({"id":"clearance","expect":"void" or "material","shape":[...]} with optional repeat and local idx, up to 16 expanded regions). '
@@ -399,12 +401,26 @@ def measure(
 
 def act(action, previous, public, root):
     tool = action["tool"]
+    if tool == "batch":
+        fields(action, ["tool", "calls"], ["regions"])
+        regions = action.get("regions", [])
+        if not isinstance(regions, list) or len(regions) > 16:
+            raise ValueError("invalid shared gauges")
+        privacy.check_payload(regions)
+        return previous, batch.previews(
+            action["calls"], previous, public, root, _preview, regions
+        )
     if tool == "fit":
         fields(action, ["tool", "variables", "regions"], ["billet_milling"])
         return fit(previous, action, public, root, measure)
     if tool == "repair":
         fields(action, ["tool", "patches", "regions"], ["billet_milling"])
         return search(previous, action, public, root, measure)
+    return _preview(action, previous, public, root)
+
+
+def _preview(action, previous, public, root):
+    tool = action["tool"]
     extra = {"build": ["program"], "edit": ["steps"], "inspect": []}[tool]
     fields(action, ["tool", *extra], _QUERIES)
     program = action.get("program", previous)
@@ -1040,6 +1056,11 @@ def draft(
                 "status": feedback.get("status", "invalid"),
                 "values": feedback.get("values", {}),
                 "volume_mm3": (feedback.get("facts") or {}).get("volume_mm3"),
+                **(
+                    {"batch_statuses": [r["status"] for r in feedback["results"]]}
+                    if "results" in feedback
+                    else {}
+                ),
                 "failed": [
                     k
                     for k, v in (feedback.get("checks") or {}).items()

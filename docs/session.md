@@ -111,6 +111,8 @@ program and feedback including calls_remaining. Emit one JSON object on stdout:
 * `build` with `program` replaces the current program. Use unique IDs.
 * `edit` with `steps` replaces matching IDs in place and appends new IDs.
 * `inspect` remeasures the current program.
+* `batch` runs [independent inspections and trial edits](#parallel-previews)
+  in parallel without creating a revision.
 * `repair` and `fit` compare alternatives against agent-specified gauges (below).
 * `restore` with `turn` remeasures an earlier build/edit or promoted repair, defaulting to nominal
   values. Feedback lists restorable turns and summarizes six recent attempts.
@@ -153,6 +155,67 @@ The adapter must not share secrets or prior evaluations across trials. The
 task digest is not authentication. Tests are only as good as the supplied
 requirements; passing is not evidence of novelty, generalization or production
 qualification. The Python callback used by tests is trusted, not a sandbox.
+
+## Parallel previews
+
+Use one `inspect` if you want several checks (e.g. faces, a section and wall
+thickness) on the **same** geometry. Use `batch` when the checks need different
+settings, competing edits, or different pages or slices. For example, after
+building the [offset bore](../examples/offset-bore.json) with the public
+radius axis `[2,3]`, compare the current design and a proposed fix:
+
+```json
+{
+  "tool":"batch",
+  "regions":[
+    {"id":"pin","expect":"void","shape":["z",15,10,0,6,"$radius"]},
+    {"id":"land","expect":"material","shape":["ring_z",15,10,0,6,"$radius",6]}
+  ],
+  "calls":[
+    {"tool":"inspect","values":{"radius":2},"sections":{"x":15}},
+    {"tool":"inspect","values":{"radius":3},"faces":{"kind":"Cylinder"}},
+    {"tool":"preview","values":{"radius":2},"steps":[
+      {"id":"bore","op":"cut","shape":["z",15,10,-1,8,"$radius"]}]},
+    {"tool":"preview","values":{"radius":3},"steps":[
+      {"id":"bore","op":"cut","shape":["z",15,10,-1,8,"$radius"]}]}
+  ]
+}
+```
+
+* A batch costs **one author turn**. It requires an existing program and
+  2–4 calls. Each gets the same starting snapshot, a separate directory and
+  its own sandboxed CAD worker with the normal per-case timeout. There are
+  no extra adapter invocations, retries, paid requests or hidden gauges.
+* `inspect` accepts normal inspection options. `preview` additionally needs
+  complete named `steps`, applied like `edit` to a disposable copy. Top-level
+  `regions` are optional defaults; a call's own list replaces them (`[]`
+  disables them). Each `values` must be a complete public assignment;
+  omitting it means nominal. No nested batches, state changes or submission.
+* Read `feedback.results` in request order. Indices start at zero. Each
+  status is `pass`, `fail`, `invalid` or `unverified`. The aggregate is
+  `unverified` if any call was invalid or inconclusive, otherwise `fail` if
+  any failed, otherwise `pass`. A failed trial does not cancel its siblings.
+  Recent history retains the ordered `batch_statuses` rather than treating
+  the last trial's volume as the current design's volume.
+* The next request includes numeric section measurements, **not** image masks
+  or PNGs, even with image transfer enabled. Use a separate `inspect` for
+  visual feedback. Results over 12 KiB are summarized with `truncated:true`;
+  oversized shared gauge definitions are flagged with `regions_truncated`.
+  Inspect a narrower query to recover detail. Private `turn-N/call-I/`
+  directories retain observations and available preview artifacts.
+* A subsequent `submit` always freezes the **unchanged** incumbent. Apply a
+  trial explicitly with `edit` or have `repair` compare it against the incumbent.
+  Use sequential turns when an action needs the result of a previous one.
+  Final private evaluation and STEP replay do not reuse previews.
+
+`"$PYTHON" -B -m ops.batch_bench --repeats 7` alternates the execution order
+of two offline scripted drafts. It compares complete worker-report digests
+for four public radii on the intentionally failing offset bore. Wall time
+spans the preview turns only, excluding build, submission and private
+evaluation. Request bytes include all author turns, including build and
+submit. These are serialized JSON sizes, **not** token counts or prices.
+Speed depends on hardware and load. Parallelism trades higher peak memory
+and CPU use for less waiting; it does not reduce the number of CAD checks.
 
 ## Edge selection and finishing
 
@@ -579,8 +642,11 @@ For the offset-bore example, on the radius grid `[2,3]`, try:
   For instance, `"patches":[[{"id":"bore","op":"cut","shape":["z",15,10,-1,8,"$radius"]}]]`.
 * Both actions require `regions`. Compare the incumbent and at most three
   challengers with fresh CAD workers at nominal and up to two farthest-first
-  settings (normalized parameter ranges). Cost per turn: up to 12 × 30 s,
-  plus a 15 s screen for `fit`. No model calls inside this search.
+  settings (normalized parameter ranges). First establish the full baseline;
+  an incomplete baseline stops the search. Then measure up to three independent
+  challengers concurrently, each in setting order. Compare in patch order,
+  not completion order. Up to 12 CAD cases per turn, 30 s per case, plus
+  a 15 s screen for `fit`. No model calls inside this search.
   Optional [billet_milling](milling.md) adds agent-selected machining checks
   to the measured comparisons, not to the analytical prefilter.
 * Each branch must have valid structural checks. Challengers must use all

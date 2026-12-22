@@ -120,6 +120,12 @@ offline adapter chooses the construction, measurements, edits and submission.
 `cad-probe` is the standalone measurement tool. See [protocol](docs/session.md).
 Neither command includes a model or contacts a provider.
 
+After a build, an agent can [batch 2–4 independent previews](docs/session.md#parallel-previews)
+in one turn. Compare public settings or try edits without changing the current
+design. `repair` and `fit` also measure competing patches in parallel after
+validating the incumbent. Run `"$PYTHON" -B -m ops.batch_bench` for an offline
+comparison against sequential previews.
+
 For a bored plate with editable edge fillets, try
 `./data-gen cad-probe examples/finished-plate.json --sheet /tmp/plate.png`.
 For sequential pocket fillets, external rounds and chamfers with a tool

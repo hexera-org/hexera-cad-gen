@@ -1,6 +1,7 @@
 """Verifier-guided local search. Only the public design and agent gauges enter."""
 
 import subprocess
+from concurrent.futures import ThreadPoolExecutor
 from itertools import product
 from math import fsum, isfinite
 
@@ -178,17 +179,13 @@ def search(previous, action, public, root, measure, *, fixed_rails=False):
         ["region:" + g["id"] for g in gauges(regions, values, preview=True)]
         for values in grid
     ]
-    trials = []
-    best = None
-    chosen = previous
-    selected = 0
-    observations = []
     incumbents = []
-    for index, edits in enumerate([None, *patches]):
+
+    def evaluate_branch(item):
+        index, edits = item
         folder = root / f"branch-{index}"
         folder.mkdir()
         trial = {"index": index, "eligible": False}
-        trials.append(trial)
         rows = []
         errors = []
         signatures = set()
@@ -233,10 +230,18 @@ def search(previous, action, public, root, measure, *, fixed_rails=False):
             del trial["case"]
             if index and len(signatures) != len(grid):
                 trial["indistinguishable_edits"] = True
-                continue
+            else:
+                return trial, program, rows, errors
         except FeatureError as exc:
             trial.update(source_index=exc.index, code=exc.code, **exc.details)
-        except (ValueError, KeyError, TypeError, ArithmeticError):
+        except (
+            ValueError,
+            KeyError,
+            TypeError,
+            ArithmeticError,
+            IndexError,
+            RecursionError,
+        ):
             trial["invalid_or_unverified"] = True
             if rows and len(rows) > trial.get("case", 0):
                 trial["failed"] = [
@@ -244,17 +249,33 @@ def search(previous, action, public, root, measure, *, fixed_rails=False):
                     for k, c in (rows[-1].get("checks") or {}).items()
                     if c["status"] != "pass"
                 ][:6]
-        if "case" in trial or len(rows) != len(grid):
-            if index:
-                continue
-            return previous, {
-                "status": "unverified",
-                "selected": 0,
-                "settings": grid,
-                "trials": trials,
-            }
-        if not index:
-            baseline = errors
+        return trial, None, [], []
+
+    # Establish a complete baseline (including fixed rails) before launching
+    # alternatives. A failed incumbent must never trigger speculative work.
+    incumbent = evaluate_branch((0, None))
+    baseline_trial, _, _, baseline = incumbent
+    if not baseline:
+        return previous, {
+            "status": "unverified",
+            "selected": 0,
+            "settings": grid,
+            "trials": [baseline_trial],
+        }
+    if len(patches) == 1:
+        challengers = [evaluate_branch((1, patches[0]))]
+    else:
+        with ThreadPoolExecutor(max_workers=len(patches)) as pool:
+            challengers = list(pool.map(evaluate_branch, enumerate(patches, 1)))
+
+    # Fold in source order, never in completion order. The incumbent wins
+    # ties, then the lowest original patch index, just as in serial search.
+    trials = []
+    best = None
+    for trial, program, rows, errors in [incumbent, *challengers]:
+        trials.append(trial)
+        if program is None:
+            continue
         regressions = [
             {"setting": i, "gauge": k}
             for i, case_errors in enumerate(errors)
@@ -270,7 +291,7 @@ def search(previous, action, public, root, measure, *, fixed_rails=False):
             fractions=errors,
         )
         if not regressions and (best is None or score < best):
-            best, chosen, selected, observations = score, program, index, rows
+            best, chosen, selected, observations = score, program, trial["index"], rows
     # Report the selected branch's worst setting, not just a passing nominal.
     worst = max(
         range(len(grid)), key=lambda i: max(trials[selected]["fractions"][i].values())
