@@ -23,6 +23,7 @@ from . import (
     brep,
     cubics,
     edits,
+    explore,
     finishing,
     milling,
     radii,
@@ -39,7 +40,7 @@ from .slices import PLANES, sheet
 
 TOOLS = (
     "Choose the architecture and return one JSON action per turn. "
-    'Start with {"tool":"build","program":[{"id":"stock","op":"add","shape":[...]}]}. '
+    'Start with {"tool":"build","program":[{"id":"stock","op":"add","shape":[...]}]} or explore. '
     "Use 1..64 steps; first add, then add or cut, optionally finish last. Unique lowercase identifiers. "
     + author.PRIMITIVES.removesuffix(
         "Use every parameter by exact string reference $name. No expressions. "
@@ -73,7 +74,9 @@ TOOLS = (
     'Request STEP cross-sections with sections e.g. {"z":3,"y":10} (one interior coordinate in mm per axis). '
     "Cylinder faces report axis, diameter and inward (hole vs outer wall). Optional minimum_web_mm can tighten the default 0.5 mm wall screen. "
     'For machining from solid stock, request billet_milling:{} to detect sealed cavities or billet_milling:{"access":[{"id":"seat","tip_mm":[10,10,2],"from":["zmax","zmin"],"cutter_radius_mm":1,"stickout_mm":6,"holder_radius_mm":5,"holder_clearance_mm":0.1}]} to also test straight tool clearance from alternative envelope sides to a flat tip. This does not certify machinability. '
+    'For interior tips with unrestricted approach, "from":"auto" tests all six sides of the imported solid (24 routes total per setting). '
     'For straight full-span holes, use through_bores:[{"id":"port","shape":["z",10,15,0,6,2],"center_tolerance_mm":0.02,"diameter_tolerance_mm":0.01}]. Include all openings on the two end planes. '
+    'With >=3 calls left, compare 2..4 different complete architectures in parallel: {"tool":"explore","programs":[[step,...],[step,...]],"regions":[...]}. May include "previous" as a program. Use shared functional regions (required), optionally billet_milling or other engineering checks. Samples up to 3 public settings. No values, pages or sections. Does not change previous. Check candidates by zero-based index; frontier minimizes measured volume, faces, expanded operations and shared access directions among passes. Use {"tool":"promote","turn":N,"index":I} on a saved pass to recheck and replace previous. Submit separately. '
     'For a measured defect, use {"tool":"repair","patches":[[step],[step,step]],"regions":[...]} with 1..3 alternative named edits, each relative to previous. '
     "Optional max_directions (1..6) beside access limits the joint entry sides. Include your own billet_milling screen in repair or fit to prevent losing accessible targets. "
     "Use dimensional gauges covering both required material and void. The incumbent and edits compete across up to 3 public settings; no tested gauge may worsen. selected=0 keeps previous, 1 is the first patch. "
@@ -399,6 +402,15 @@ def measure(
     return result
 
 
+def _exploration_contract(options, values, bounds):
+    spec = {
+        "bounds": bounds,
+        "regions": gauges(options["regions"], values, preview=True),
+    }
+    requirements(spec, values)
+    return {"spec": spec, **_inspection(options, values, bounds, preview=True)}
+
+
 def act(action, previous, public, root):
     tool = action["tool"]
     if tool == "batch":
@@ -710,7 +722,6 @@ def evaluate(
     selection = None
     stage_ids = []
     shell_ids = []
-    shell_faces = None
     for i, values in enumerate(grid):
         case = {
             "id": f"check-{i}",
@@ -728,35 +739,19 @@ def evaluate(
             }
         try:
             step = _confirmed(case, row, root)
+            current = explore.selection(case, row)
+            if not i:
+                selection = current
+            elif not explore.consistent(selection, current):
+                return {
+                    "status": "unverified",
+                    "checked": i + 1,
+                    "selection_changed": True,
+                }
             if shell.active(case["steps"]):
-                kinds = [face["kind"] for face in row["trace"][1]["shell"]["outer"]]
-                if shell_faces is not None and shell_faces != kinds:
-                    return {
-                        "status": "unverified",
-                        "checked": i + 1,
-                        "selection_changed": True,
-                    }
-                shell_faces = kinds
                 shell_ids.append(key(row["checks"]["shell_geometry"]))
             if "stages" in row["checks"].get("edge_finish", {}):
                 stage_ids.append(key(row["checks"]["edge_finish"]["stages"]))
-            if case["steps"][-1]["op"] in finishing.OPS:
-                rails = [
-                    r["selected_edges"]
-                    for r in row["trace"]
-                    if r["op"] in finishing.OPS
-                ]
-                if not i:
-                    selection = rails
-                elif not all(
-                    finishing.same_selection(a, b)
-                    for a, b in zip(selection, rails, strict=True)
-                ):
-                    return {
-                        "status": "unverified",
-                        "checked": i + 1,
-                        "selection_changed": True,
-                    }
             signature = measurement_key(row["facts"])
         except (ValueError, TypeError, KeyError, IndexError, ArithmeticError, OSError):
             return {"status": "unverified", "checked": i + 1}
@@ -957,6 +952,7 @@ def draft(
     program = []
     feedback = {}
     revisions = {}
+    portfolio = explore.Portfolio()
     timeline = []
     active = None
     history = []
@@ -976,6 +972,8 @@ def draft(
                 "calls_remaining": turns - turn + 1,
             },
         }
+        if portfolio.saved:
+            request["feedback"]["promotable"] = portfolio.available()
         privacy.check_request("author", request)
         write(folder / "request.json", request)
         save(turns=turn)
@@ -986,6 +984,7 @@ def draft(
                 break
             base = program
             restored = None
+            lineage = {}
             if isinstance(action, dict) and action.get("tool") == "restore":
                 fields(action, ["tool", "turn"], _QUERIES)
                 if type(action["turn"]) is not int:
@@ -994,7 +993,35 @@ def draft(
                 restored = action["turn"]
                 action = {k: v for k, v in action.items() if k != "turn"}
                 action["tool"] = "inspect"
-            program, feedback = act(action, base, public, folder)
+            if action["tool"] == "explore":
+                fields(
+                    action,
+                    ["tool", "programs", "regions"],
+                    set(_QUERIES) - {"values", "faces", "edges", "arcs", "sections"},
+                )
+                feedback = portfolio.compare(
+                    action,
+                    program,
+                    public,
+                    folder,
+                    turn,
+                    active,
+                    _exploration_contract,
+                    _confirmed,
+                )
+            elif action["tool"] == "promote":
+                fields(action, ["tool", "turn", "index"])
+                parent, chosen, feedback = portfolio.promote(action, folder, _confirmed)
+                if feedback["status"] == "pass":
+                    lineage = {
+                        "parent_turn": parent,
+                        "from_turn": active,
+                        "exploration_turn": action["turn"],
+                        "candidate_index": action["index"],
+                    }
+                    program = chosen
+            else:
+                program, feedback = act(action, base, public, folder)
             if restored is not None:
                 timeline.append(
                     {
@@ -1006,8 +1033,10 @@ def draft(
                     }
                 )
                 active = restored
-            if action["tool"] in ("build", "edit") or (
-                action["tool"] in ("repair", "fit") and feedback["selected"]
+            if (
+                lineage
+                or action["tool"] in ("build", "edit")
+                or (action["tool"] in ("repair", "fit") and feedback["selected"])
             ):
                 revisions[turn] = program
                 timeline.append(
@@ -1015,6 +1044,7 @@ def draft(
                         "turn": turn,
                         "action": action["tool"],
                         "parent_turn": active,
+                        **lineage,
                         "program_id": key(program),
                         "program": program,
                         "selected": feedback.get("selected"),
@@ -1056,6 +1086,9 @@ def draft(
                 "status": feedback.get("status", "invalid"),
                 "values": feedback.get("values", {}),
                 "volume_mm3": (feedback.get("facts") or {}).get("volume_mm3"),
+                **(
+                    {"frontier": feedback["frontier"]} if "frontier" in feedback else {}
+                ),
                 **(
                     {"batch_statuses": [r["status"] for r in feedback["results"]]}
                     if "results" in feedback

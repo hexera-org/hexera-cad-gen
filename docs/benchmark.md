@@ -45,6 +45,12 @@ Supply a strict JSON object (≤4 MB), no additional fields:
   in processed batches, including invalid children. A turn containing any
   invalid child counts once toward `invalid_turns`. Previews see public
   settings only and do not replace the first build or the submitted program.
+  `explore` and `promote` each cost one author turn. `explored_programs`
+  counts all processed candidate slots, including invalid ones. An invalid
+  candidate counts once per affected turn. `exploration_measurements` counts
+  dispatched comparison cases; `exploration_reuses` counts avoided dispatches.
+  Neither includes promotion or release workers. Opening with `explore`
+  earns no first-build credit, even if a later promotion passes.
 * `cases`: 2–256 objects. Include at least one `heldout` case and one
   `calibration` case. All have a unique `id`, `split`, `family`, `lineage`, and
   `task`. Identifiers are lowercase letters, digits or underscores, start with a

@@ -44,6 +44,11 @@ inside `private` alongside `regions` in an external task:
   `xmax`, `ymin`, `ymax`, `zmin`, `zmax`). A side names the **origin** of
   travel, not the direction vector. Up to 24 approaches total. Only the tip
   coordinates accept parameter references or formulas. Keep tooling fixed.
+  For an unrestricted **interior** tip use `"from":"auto"` to try all six
+  sides against the imported STEP and select a minimum joint cover from the
+  clear approaches. Each auto target consumes six of the 24 routes. All six
+  depths and padded sweeps must be resolvable; specify an explicit list for
+  boundary tips or restricted access. This discovers sides, not tip positions.
 * The cutter and shank have the same radius. Model a coaxial holder of at
   least that radius, with its nose one stickout behind the tip. Add the
   holder clearance radially and axially toward the tip. Dimensions are in
@@ -76,7 +81,7 @@ inside `private` alongside `regions` in an external task:
   of hidden approach checks before the first build. For frozen tasks encode
   process intent in public prose and the actual checks in private JSON. Never
   substitute model-authored checks for independent benchmark requirements.
-* `build`, `edit`, `inspect`, `restore`, `repair` and `fit` can request the
+* `build`, `edit`, `inspect`, `restore`, `explore`, `repair` and `fit` can request the
   author's own `billet_milling` screen. Repair still requires region gauges.
   Lost access or a newly sealed void can veto a geometrically attractive edit.
   A sealed solid with requested access has no measured routes; repair it with

@@ -45,6 +45,10 @@ def contract(data, values, bounds):
             raise ValueError("invalid milling witness")
         name = identifier(item["id"])
         sides, tip = item["from"], item["tip_mm"]
+        if sides == "auto":
+            # Do not guess a direction from the author's operations. Test every
+            # stock side on the imported solid, under the same route budget.
+            sides = sorted(SIDES)
         if (
             name in seen
             or not isinstance(tip, list)
@@ -77,7 +81,7 @@ def contract(data, values, bounds):
             )
         ):
             raise ValueError("invalid tool or tip outside envelope")
-        target = {**item, "tip_mm": tip}
+        target = {**item, "tip_mm": tip, "from": sides}
         for side in sides:
             _sweeps(target, side, bounds)
         targets.append(target)
@@ -139,7 +143,7 @@ def _route(body, sweeps, bounds, steps):
     }
 
 
-def _cover(rows, allowed):
+def cover(rows, allowed):
     """Smallest common set of entry directions; no fixture or ordering claims."""
     options = [
         {s for s, r in row["routes"].items() if r["status"] in allowed}
@@ -155,8 +159,8 @@ def _cover(rows, allowed):
 
 
 def _directions(rows, limit):
-    clear = _cover(rows, {"pass"})
-    possible = _cover(rows, {"pass", "unverified"})
+    clear = cover(rows, {"pass"})
+    possible = cover(rows, {"pass", "unverified"})
     if clear and len(clear) <= limit:
         status = "pass"
     elif not possible or len(possible) > limit:

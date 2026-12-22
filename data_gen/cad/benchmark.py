@@ -51,13 +51,22 @@ def _generate(public, folder, budget, book, adapter, row):
         row["status"] = "timeout"
     invalid = 0
     row["batch_calls"] = 0
+    row["explored_programs"] = 0
+    row["exploration_measurements"] = 0
+    row["exploration_reuses"] = 0
     for i in range(1, record["turns"] + 1):
         path = folder / f"turn-{i}" / "observation.json"
         if path.exists():
             feedback = loads(path.read_bytes())
             row["batch_calls"] += len(feedback.get("results", []))
-            if feedback.get("invalid_action") or any(
-                r.get("invalid_action") for r in feedback.get("results", [])
+            candidates = feedback.get("candidates", [])
+            row["explored_programs"] += len(candidates)
+            row["exploration_measurements"] += feedback.get("measurements", 0)
+            row["exploration_reuses"] += feedback.get("reused", 0)
+            if (
+                feedback.get("invalid_action")
+                or any(r.get("invalid_action") for r in feedback.get("results", []))
+                or any(r["status"] == "invalid" for r in candidates)
             ):
                 invalid += 1
     row["invalid_turns"] = invalid
@@ -184,6 +193,9 @@ def _metrics(rows):
         "truncated": sum(r["truncated"] for r in verified),
         "turns": sum(r["turns"] for r in rows),
         "batch_calls": sum(r["batch_calls"] for r in rows),
+        "explored_programs": sum(r["explored_programs"] for r in rows),
+        "exploration_measurements": sum(r["exploration_measurements"] for r in rows),
+        "exploration_reuses": sum(r["exploration_reuses"] for r in rows),
     }
 
 
@@ -253,6 +265,9 @@ def _schedule(suite):
                     "first": "not_run",
                     "turns": 0,
                     "batch_calls": 0,
+                    "explored_programs": 0,
+                    "exploration_measurements": 0,
+                    "exploration_reuses": 0,
                     "invalid_turns": 0,
                     "checks": {},
                     "editable": len(session.validate(task)[0]) > 1,

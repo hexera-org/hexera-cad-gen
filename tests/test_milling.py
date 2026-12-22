@@ -32,6 +32,35 @@ def check(*cuts, **changes):
 
 
 class MillingTests(unittest.TestCase):
+    def test_auto_discovers_the_only_open_side_and_holder_interference(self):
+        row = check(SEAT, **{"from": "auto"})
+        routes = row["targets"][TOOL["id"]]["routes"]
+        self.assertEqual(set(routes), milling.SIDES)
+        self.assertEqual(
+            [s for s, r in routes.items() if r["status"] == "pass"], ["zmax"]
+        )
+        self.assertEqual(row["directions"]["clear_sides"], ["zmax"])
+        blocked = check(SEAT, **{"from": "auto", "stickout_mm": 4.25})
+        self.assertEqual(blocked["status"], "fail")
+        top = blocked["targets"][TOOL["id"]]["routes"]["zmax"]
+        self.assertEqual(top["segments"]["holder"]["status"], "fail")
+
+    def test_auto_is_bounded_and_does_not_override_explicit_sides(self):
+        targets = [{**TOOL, "id": f"tip{i}", "from": "auto"} for i in range(5)]
+        bounds = TASK["public"]["bounds"]
+        with self.assertRaises(ValueError):
+            milling.contract({"access": targets}, {}, bounds)
+        resolved = milling.contract({"access": targets[:4]}, {}, bounds)
+        self.assertEqual(resolved["access"][0]["from"], sorted(milling.SIDES))
+        self.assertEqual(targets[0]["from"], "auto")
+        self.assertEqual(check(SEAT, **{"from": ["zmin"]})["status"], "fail")
+        with self.assertRaises(ValueError):
+            milling.contract(
+                {"access": [{**TOOL, "from": "auto", "tip_mm": [15, 10, 0]}]},
+                {},
+                bounds,
+            )
+
     def test_joint_access_must_fit_direction_budget(self):
         top = {**TOOL, "from": ["zmin", "zmax"]}
         bottom = {**top, "id": "back", "tip_mm": [6, 10, 5]}

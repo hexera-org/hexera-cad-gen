@@ -34,6 +34,11 @@ and [quality limitations](docs/quality.md). The CLI has no component library,
 family selector, or reference program fallback. The probe examples below
 are tool demonstrations; they are never injected into a session.
 
+Within a session, the author can [compare up to four full designs in parallel](docs/session.md#parallel-design-exploration)
+with `explore`. Compare public requirements first, then trade off material,
+construction complexity and tool access. `promote` remeasures a saved design;
+only `submit` sends it for independent final checks.
+
 ## Screen tool access before release
 
 For designs milled from a single solid billet, opt into the

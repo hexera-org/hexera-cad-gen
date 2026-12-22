@@ -113,6 +113,8 @@ program and feedback including calls_remaining. Emit one JSON object on stdout:
 * `inspect` remeasures the current program.
 * `batch` runs [independent inspections and trial edits](#parallel-previews)
   in parallel without creating a revision.
+* `explore` compares [complete designs](#parallel-design-exploration) on the same
+  public gauges. `promote` rechecks one passing snapshot before switching to it.
 * `repair` and `fit` compare alternatives against agent-specified gauges (below).
 * `restore` with `turn` remeasures an earlier build/edit or promoted repair, defaulting to nominal
   values. Feedback lists restorable turns and summarizes six recent attempts.
@@ -155,6 +157,80 @@ The adapter must not share secrets or prior evaluations across trials. The
 task digest is not authentication. Tests are only as good as the supplied
 requirements; passing is not evidence of novelty, generalization or production
 qualification. The Python callback used by tests is trusted, not a sandbox.
+
+## Parallel design exploration
+
+Use `explore` to compare different ways of building the entire part, even
+before the first build. This is one author's search, **not** the independent
+sessions of `--candidates`. For example, for a 30 × 20 × 6 envelope with
+`radius` set to 2 or 3 mm, compare a bored plate to two joined cross members:
+
+```json
+{
+  "tool":"explore",
+  "programs":[
+    [{"id":"plate","op":"add","shape":["box",0,0,0,30,20,6]},
+     {"id":"hole","op":"cut","shape":["z",15,10,-1,8,"$radius"]}],
+    [{"id":"across","op":"add","shape":["box",0,4,0,30,12,6]},
+     {"id":"along","op":"add","shape":["box",9,0,0,12,20,6]},
+     {"id":"hole","op":"cut","shape":["z",15,10,-1,8,"$radius"]}]
+  ],
+  "regions":[
+    {"id":"pin","expect":"void","shape":["z",15,10,0,6,"$radius"]},
+    {"id":"rim","expect":"material","shape":["ring_z",15,10,0,6,"$radius",5]}
+  ],
+  "billet_milling":{"access":[
+    {"id":"entry","tip_mm":[15,10,3],"from":"auto","cutter_radius_mm":1.5,
+     "stickout_mm":6,"holder_radius_mm":5,"holder_clearance_mm":0.25}
+  ]}
+}
+```
+
+* Supply 2–4 full programs. To include the current revision, use the string
+  `"previous"` in place of one program. All programs must use all parameters.
+  Supply 1–16 expanded `regions` shared across the comparison. Optional
+  engineering requirements are shared too (e.g. `minimum_web_mm`,
+  `through_bores`, `required_sections`, `billet_milling`). No child actions,
+  `values`, topology pages or section images. Use the same nominal plus up to
+  two far-apart public settings as `repair`.
+* Results in `feedback.candidates` are zero-based and in input order. The
+  overall `pass` means **at least one** passed. Only programs with confirmed
+  STEP reports, all checks passing across the sample, consistent finish and
+  shell selections and distinct setting measurements can be promoted.
+  `fail`, `invalid` and `unverified` never get a score. For a failed setting,
+  inspect `defect` for the first failed region's violation volume and available
+  centroid. `obstructions_mm3` separates cutter and holder interference by
+  approach for the first blocked target. The public gauges are
+  only as good as their coverage of the brief.
+* `frontier` lists every passing candidate not beaten on at least one
+  objective while matched or beaten on all others. Minimize peak solid volume,
+  imported face count and expanded operation count. With access targets,
+  also minimize the number of distinct proven entry sides covering all
+  target/setting pairs (`shared_sides`). The hard `max_directions` applies
+  to each part separately. These are proxies, not material cost, a fixture
+  plan or a novelty test. Exact ties stay visible. The agent chooses the tradeoff.
+* `explore` never changes the active program or creates a revision. To
+  switch to the second design from turn one, send
+  `{"tool":"promote","turn":1,"index":1}`. `feedback.promotable` lists
+  available snapshots, including those outside the frontier. Changing the
+  incumbent does not change saved sources or gauges. Promotion reruns every
+  sampled setting without the cache. Only success creates a restorable revision,
+  recording the original parent, exploration turn, candidate index and the
+  revision switched away from. Finish with a separate `submit`. Allow at least
+  three author calls to explore, promote and submit. No extra model calls.
+* A single pool schedules at most four isolated workers for up to twelve
+  candidate/setting pairs. Identical lowered cases (including feature IDs,
+  values, bounds and resolved checks) run once per comparison. Only confirmed
+  passes can be reused across explorations within this draft. No approximate
+  matches or persistent cache. `measurements` counts dispatched cases and
+  `reused` counts saved dispatches. Local case digests map to the originating
+  `measured.json` and worker directories. Final evaluation always starts fresh.
+
+`"$PYTHON" -B -m ops.explore_bench --repeats 5` alternates one and four
+workers comparing a rational loft, guided skin, polygon loft and prismatic
+construction. It times the exploration turn only and checks all twelve search
+and three promotion reports, feedback and chosen source. This is a scripted
+scheduling benchmark, not a measurement of autonomous design ability.
 
 ## Parallel previews
 

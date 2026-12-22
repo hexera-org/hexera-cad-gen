@@ -10,7 +10,7 @@ from concurrent.futures import ThreadPoolExecutor
 from tests.test_integrity import probe
 
 
-def cases(seed):
+def cases(seed, auto=False):
     rng = random.Random(seed)
     for i, axis in enumerate("xyz"):
         for high in (True, False):
@@ -51,24 +51,51 @@ def cases(seed):
                         [["box", *lo, 24, 24, 24], [axis, *start, depth + 1, radius]],
                         tool,
                         expected,
+                        side if auto else None,
                     )
 
 
 def check(case):
-    mode, bounds, shapes, tool, expected = case
-    row = probe(shapes, bounds, billet_milling={"access": [tool]})
+    mode, bounds, shapes, tool, expected, opening = case
+    target = {**tool, "from": "auto"} if opening else tool
+    # A transverse side may have a positive padded holder segment shorter
+    # than the kernel floor, even though the axial side is well resolved.
+    reach = tool["stickout_mm"] - tool["holder_clearance_mm"]
+    if opening and any(
+        0 < abs(limit - tool["tip_mm"][i % 3]) - reach < 0.001
+        for i, limit in enumerate(bounds)
+    ):
+        try:
+            probe(shapes, bounds, billet_milling={"access": [target]})
+        except ValueError as exc:
+            if str(exc) == "holder sweep too short to resolve":
+                return "unresolvable_rejected", None
+            raise
+        return "unexpected", {"case": case, "accepted_unresolvable_segment": True}
+    row = probe(shapes, bounds, billet_milling={"access": [target]})
     report = (row.get("checks") or {}).get("billet_milling", {})
-    route = (
-        report.get("targets", {})
-        .get("test", {})
-        .get("routes", {})
-        .get(tool["from"][0], {})
-    )
+    routes = report.get("targets", {}).get("test", {}).get("routes", {})
+    route = routes.get(tool["from"][0], {})
+    if opening:
+        clear = [opening] if mode in ("clear", "reverse") else []
+        if (
+            len(routes) != 6
+            or any(
+                r["status"] != ("pass" if side in clear else "fail")
+                for side, r in routes.items()
+            )
+            or report.get("directions", {}).get("clear_sides") != (clear or None)
+        ):
+            return "unexpected", {"case": case, "report": report}
     segment = "holder" if mode == "holder" else "cutter"
     measured = route.get("segments", {}).get(segment, {}).get("violation_mm3", -1)
-    if row["status"] == report.get("status") == route.get("status") == (
-        "fail" if expected else "pass"
-    ) and math.isclose(measured, expected, abs_tol=1e-6):
+    required = "fail" if expected else "pass"
+    overall = "pass" if opening and mode == "reverse" else required
+    if (
+        row["status"] == report.get("status") == overall
+        and route.get("status") == required
+        and math.isclose(measured, expected, abs_tol=1e-6)
+    ):
         return mode, None
     return "unexpected", {"case": case, "report": report}
 
@@ -76,14 +103,18 @@ def check(case):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--seed", type=int, default=59143)
+    parser.add_argument(
+        "--auto", action="store_true", help="Check all six approaches per witness"
+    )
     args = parser.parse_args()
     with ThreadPoolExecutor(max_workers=4) as pool:
-        rows = list(pool.map(check, cases(args.seed)))
+        rows = list(pool.map(check, cases(args.seed, args.auto)))
     errors = [detail for _, detail in rows if detail]
     print(
         json.dumps(
             {
                 "seed": args.seed,
+                "auto": args.auto,
                 "counts": Counter(status for status, _ in rows),
                 "unexpected": errors,
             },
