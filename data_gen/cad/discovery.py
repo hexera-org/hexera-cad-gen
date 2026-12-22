@@ -7,7 +7,7 @@ import gmsh
 
 from .. import privacy
 from ..program import number
-from . import bores, finishing, milling, pockets, reach, stages
+from . import bores, finishing, milling, pockets, reach, stages, stepped
 
 EPS = bores.EPS
 TOOL = milling.FIELDS - {"id", "from", "tip_mm"}
@@ -18,6 +18,7 @@ def contract(query):
         "minimum_floor_fraction",
         "single_entry",
         "staged",
+        "stepped",
         "maximum_residual_mm3",
     } != {"tools"}:
         raise ValueError("expected a tool list")
@@ -34,6 +35,10 @@ def contract(query):
         type(query["staged"]) is not bool or "minimum_floor_fraction" not in query
     ):
         raise ValueError("staged requires a floor coverage query")
+    if "stepped" in query and (
+        type(query["stepped"]) is not bool or not query.get("staged")
+    ):
+        raise ValueError("stepped requires staged coverage")
     if "maximum_residual_mm3" in query:
         limit = query["maximum_residual_mm3"]
         if (
@@ -260,6 +265,8 @@ def inspect(query, facts, bounds, steps):
     tools = query["tools"]
     if facts["shells"] != 1:
         return {"status": "fail", "sealed_cavities": facts["shells"] - 1}
+    if query.get("stepped"):
+        return stepped.inspect(query, facts, bounds, steps)
     found, skipped = features(bounds, steps)
     result = {"total": len(found), "unsupported_cylinders": skipped}
     staged = query.get("staged", False)
@@ -404,9 +411,14 @@ def _checked_coverage(result, feature, query, tool, side, bounds):
         return False
 
 
-def feedback(report, tools, bounds, program, *, query=None):
+def feedback(report, tools, bounds, program, *, query=None, facts=None):
     """Minimize distinct sides, then tool count, then prefer supplied tool order."""
     row = privacy.observations(report) if report else {"status": "unverified"}
+    if query and query.get("stepped"):
+        try:
+            return stepped.plan(row, query, bounds, facts)
+        except (ValueError, KeyError, TypeError, IndexError, ArithmeticError):
+            return {"status": "unverified"}
     if "features" not in row:
         return (
             row

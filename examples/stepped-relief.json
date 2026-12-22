@@ -1,0 +1,19 @@
+{
+  "tool":"redesign",
+  "id":"mouth",
+  "discover_access":{
+    "staged":true,
+    "stepped":true,
+    "minimum_floor_fraction":0.98,
+    "maximum_residual_mm3":24,
+    "tools":[
+      {"cutter_radius_mm":2,"stickout_mm":6.75,"holder_radius_mm":8,"holder_clearance_mm":0.25},
+      {"cutter_radius_mm":1,"stickout_mm":3.75,"holder_radius_mm":6.5,"holder_clearance_mm":0.25}
+    ]
+  },
+  "regions":[
+    {"id":"base","expect":"material","shape":["box",0,0,0,40,32,3]},
+    {"id":"seat_clearance","expect":"void","shape":["box",12,10,3,16,12,9]}
+  ],
+  "change_windows":[["box",3,4,6,34,24,6]]
+}

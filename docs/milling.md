@@ -225,6 +225,63 @@ larger cutter's footprint: adding a rougher cannot improve final reach.
 `"$PYTHON" -B -m ops.stages_sweep --seed 67373` checks six approach sides,
 varying depth, nested and complementary footprints, entry and volume vetoes.
 
+### Stepped pockets
+
+Run `./data-gen cad-probe examples/stepped-pocket.json`. Use `stepped:true`
+with `staged:true` and `minimum_floor_fraction` inside `discover_access`.
+This is a different model from combining cutters on a single floor:
+it assigns **one cutter to each level**, top down. The tool list is a
+catalog, not a required sequence. A tool may be reused. Up to four tools
+and four levels give at most 256 assignments. Passing assignments minimize
+distinct tool indices, then tool changes, then total residual volume, with
+input indices breaking ties.
+
+The worker reconstructs one stack of 2–4 strictly nested, axis-aligned
+rectangular cuts in rectangular stock matching `bounds`. It reads planes
+and line trims from the imported STEP, matches openings to shoulders, checks
+the material surrounding the stack, and tests each layer for obstructions.
+Cut history does not determine the machining order. `levels` are ordered
+from the mouth to the bottom. `rect_mm` is `[low_u,low_v,high_u,high_v]`
+in world coordinates on YZ, ZX or XY for X, Y or Z entry respectively.
+Depth is a positive distance from the named envelope side. Holes, islands,
+multiple stacks, sloping walls, curved boundaries, extra stock features and
+uncertain partitions are outside this mode and return `unverified`.
+
+The example uses a 32 × 24 mm opening and a 16 × 12 mm lower seat:
+
+| Cut | Depth from stock | Layer thickness | Exposed floor reach | Stock remaining |
+| --- | ---: | ---: | ---: | ---: |
+| 2 mm radius cutter | 6 mm | 6 mm | 99.40% | 596.60 mm³ |
+| 1 mm radius cutter | 9 mm | 3 mm | 99.55% | 23.18 mm³ |
+
+* `projected_stock_mm3` is the sum of disjoint layer volumes, here 5,184
+  mm³. Each `plan` stage reports `new_mm3`, `layer_residual_mm3` and
+  `residual_mm3` (including deeper uncut layers). A shoulder's coverage
+  denominator excludes the next opening. The worker partitions each swept
+  layer; the verifier checks the four corner losses against `(4−π)r²`
+  times layer thickness. `minimum_floor_fraction` applies separately to
+  every exposed floor. `maximum_residual_mm3` caps the sum of remaining
+  stock after the last stage. `summary.fraction` is the worst floor.
+* Individual trial status refers to the central axial entry against the
+  finished part. Only `discovery.status` measures whether a sequence passes.
+  Effective stickout must span the current layer. Every earlier cut must
+  clear the next rectangle, including its corners. Wherever the padded
+  holder enters a prior layer, its entire motion over the cutter-center
+  rectangle must fit the **rounded opening actually swept** there. The
+  four extreme center positions suffice because the opening is convex.
+  `holder_margins` reports clearance beyond the specified padding. In the
+  example the lower holder has 0.25 mm left, even though its padded diameter
+  exceeds the seat width. `suggested` rechecks center entries only.
+* The rectangular center region must have positive area and is connected.
+  `single_entry` is therefore satisfied per accepted stage. A failed
+  assignment does not prove the part impossible to machine: this screen
+  does not search partial sweeps, multiple passes per layer, alternate
+  fixtures, or continuous toolpaths. STEP and Boolean checks still use
+  OpenCASCADE. Do not use the result as CAM certification.
+
+`"$PYTHON" -B -m ops.stepped_sweep --seed 48371` tests all six stock sides,
+varying lower depths, a restricted mouth, a slimmer holder and a residual veto.
+
 ### Redesign from a missed boundary
 
 The [session redesign action](session.md#automatic-pocket-redesign) uses

@@ -84,9 +84,14 @@ def _floor_result(case, row):
         case["spec"]["bounds"],
         case["steps"],
         query=query,
+        facts=row["facts"],
     )
     if report["status"] != "pass":
         result = {"status": report["status"], "failed": ["floor_access"]}
+        if query.get("stepped"):
+            if "defect" in report:
+                result["floor_defect"] = report["defect"]
+            return result
         if report.get("stages"):
             result["floor_defect"] = report["stages"][-1]
             return result
@@ -116,7 +121,7 @@ def _floor_result(case, row):
         return result
     if query.get("staged"):
         plan = report["plan"]
-        last = plan[-1]
+        last = report["summary"] if query.get("stepped") else plan[-1]
         return {
             "status": "pass",
             "floor_residual_mm2": last["residual_mm2"],

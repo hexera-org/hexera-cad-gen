@@ -760,6 +760,26 @@ change creates a revision, which you can inspect, edit or restore as usual.
   when available. A failed branch can stop at its first failing setting.
   This advisory search does not replace the separate private evaluation.
 
+### Relieving a stepped opening
+
+For [stepped coverage](milling.md#stepped-pockets), use the same `redesign`
+action, but name the outer `box` cut. To reproduce the example, build the
+program from [stepped-pocket.json](../examples/stepped-pocket.json) with
+the mouth changed to `["box",4,5,6,32,22,7]`, then send
+[stepped-relief.json](../examples/stepped-relief.json). Both tool centers
+can enter, but the padded lower holder lacks 0.75 mm at the two Y walls.
+
+The search first checks tooling without editing the part. A measured
+outer-holder conflict can generate up to three widening edits using the
+worst sampled flank deficits plus 0.05, 0.25 or 0.5 mm. These are trial
+allowances, not verification tolerances. Every candidate repeats the
+sequence checks. Here the selected extension is 0.8 mm per Y wall and the
+independent STEP difference measures 307.2 mm³ removed. The stepped mode
+allows **removal only** within `change_windows`, keeps the mouth depth and
+all measured lower rectangles and depths, and requires the usual material
+and void gauges. A slimmer holder may avoid the edit entirely. It does not
+reshape internal shoulders or solve a residual-only failure by widening.
+
 ## Measured repair
 
 Start from a build. Supply your own gauges; do not infer acceptance from them.

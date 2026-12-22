@@ -1,0 +1,18 @@
+{
+  "bounds": [0,0,0,40,32,12],
+  "program": [
+    {"id":"blank","op":"add","shape":["box",0,0,0,40,32,12]},
+    {"id":"mouth","op":"cut","shape":["box",4,4,6,32,24,7]},
+    {"id":"seat","op":"cut","shape":["box",12,10,3,16,12,10]}
+  ],
+  "discover_access": {
+    "staged":true,
+    "stepped":true,
+    "minimum_floor_fraction":0.98,
+    "maximum_residual_mm3":24,
+    "tools":[
+      {"cutter_radius_mm":2,"stickout_mm":6.75,"holder_radius_mm":8,"holder_clearance_mm":0.25},
+      {"cutter_radius_mm":1,"stickout_mm":3.75,"holder_radius_mm":6.5,"holder_clearance_mm":0.25}
+    ]
+  }
+}

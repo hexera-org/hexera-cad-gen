@@ -11,7 +11,7 @@ from .. import arcs, privacy, sketch
 from ..cases import measurement_key
 from ..program import identifier
 from ..run import attempt, write
-from . import discovery, edits, explore, reach, repair
+from . import discovery, edits, explore, reach, repair, stepped
 from .language import lower
 
 
@@ -216,7 +216,14 @@ def _floor(case, row, source_index):
         case["spec"]["bounds"],
         case["steps"],
         query=query,
+        facts=row["facts"],
     )
+    if query.get("stepped"):
+        if report["status"] not in ("pass", "fail"):
+            raise ValueError("unverified stepped access")
+        return stepped.source_floor(
+            case["steps"][source_index]["shape"], report, case["spec"]["bounds"]
+        )
     if (
         report["status"] not in ("pass", "fail")
         or report.get("floor_count") != 1
@@ -351,12 +358,19 @@ def run(previous, action, public, root, contract, confirm):
     ):
         raise ValueError("cannot freeze parametric outline")
     query = discovery.contract(action["discover_access"])
+    stack = query.get("stepped", False)
+    if stack and shape[0] != "box":
+        raise ValueError("stepped relief requires a box mouth")
     if (
         len(query["tools"]) != 1 and not query.get("staged")
     ) or "minimum_floor_fraction" not in query:
         raise ValueError("need one cutter or a staged tool list and a floor threshold")
     policy = edits.policy(
-        {"windows": action["change_windows"], "minimum_change_mm3": 1e-8}
+        {
+            "windows": action["change_windows"],
+            "minimum_change_mm3": 1e-8,
+            "mode": "remove" if stack else "either",
+        }
     )
     grid = repair.settings(public["parameters"])
     specs = [contract(action, values, public["bounds"]) for values in grid]
@@ -404,7 +418,12 @@ def run(previous, action, public, root, contract, confirm):
                     return trial
                 before, original, prior, original_selection = originals[i]
                 if not explore.consistent(original_selection, selection) or any(
-                    floor[k] != prior[k] for k in ("side", "floor_mm", "islands")
+                    floor[k] != prior[k]
+                    for k in (
+                        "side",
+                        "floor_mm",
+                        "lower_levels" if stack else "islands",
+                    )
                 ):
                     raise ValueError("changed floor selection")
                 diff = repair.difference(
@@ -451,14 +470,19 @@ def run(previous, action, public, root, contract, confirm):
     }
     if len(originals) != len(grid) or baseline["status"] != "fail":
         return previous, feedback
-    defect = max(
-        (f for _, _, f, _ in originals if f["status"] == "fail"),
-        key=lambda f: (f["entries"], 1 - f["fraction"], f["missed_distance_mm"]),
-    )
-    radius = query["tools"][defect.get("tool_index", 0)]["cutter_radius_mm"]
+    failed = [f for _, _, f, _ in originals if f["status"] == "fail"]
+    if stack:
+        candidates = stepped.widen(shape, failed, query["tools"])
+    else:
+        defect = max(
+            failed,
+            key=lambda f: (f["entries"], 1 - f["fraction"], f["missed_distance_mm"]),
+        )
+        radius = query["tools"][defect.get("tool_index", 0)]["cutter_radius_mm"]
+        candidates = proposals(shape, radius, defect)
     jobs = []
     try:
-        for details, candidate in proposals(shape, radius, defect):
+        for details, candidate in candidates:
             program = repair.patch(previous, [{**source, "shape": candidate}])
             jobs.append((len(jobs) + 1, details, program))
     except (ValueError, ArithmeticError):
