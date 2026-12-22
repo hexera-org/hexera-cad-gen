@@ -283,6 +283,7 @@ def measure(case, directory):
                     "required_walls",
                     "required_cubics",
                     "minimum_panel_radius_mm",
+                    "discover_access",
                 )
                 if k in case
             }

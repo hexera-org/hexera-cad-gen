@@ -45,7 +45,9 @@ To request discovery on the current design:
 ```
 
 * Supply 1–4 fixed tools. Use this query with a probe, build, edit, inspect,
-  restore or batch child, not private acceptance. Discovery only
+  restore or batch child. [Parallel exploration](session.md#parallel-design-exploration)
+  accepts discovery with a required floor fraction; private acceptance does
+  not use these author-selected checks. Discovery only
   runs on a passing preview. It neither changes the design nor grants a
   manufacturing pass. Use a batch to compare settings.
 * Recognition uses the reimported STEP. It looks for inward, axis-aligned
@@ -143,6 +145,11 @@ Add these fields **inside** `discover_access`, alongside `tools`:
   separate cutter/holder sweeps, within the existing 24-route budget. Every
   selected component gets a target in `suggested`. A later `billet_milling`
   check tests only those positions, not the areas or connectivity.
+  `missed_point_mm`, when present, is one missed boundary point (from the
+  endpoints and midpoints of floor trims). `missed_distance_mm` is its gap
+  to the swept footprint, not a global maximum. `routes_budgeted` counts
+  initial trial slots plus additional entry sweeps. An unverified trial does
+  not get a recommendation even when the original centerline is clear.
 * If the padded holder enters the envelope, require its entire footprint to
   stay within the projected floor. Only the cutter contributes swept area.
   This is conservative where a wider opening could clear the holder:

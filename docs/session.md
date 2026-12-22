@@ -211,6 +211,16 @@ sessions of `--candidates`. For example, for a 30 × 20 × 6 envelope with
   `through_bores`, `required_sections`, `billet_milling`). No child actions,
   `values`, topology pages or section images. Use the same nominal plus up to
   two far-apart public settings as `repair`.
+* To screen pocket reach, supply `discover_access` with `tools` and an
+  explicit `minimum_floor_fraction` (optionally `single_entry:true`). See
+  [finite-radius floor coverage](milling.md#finite-radius-floor-coverage).
+  Discovery runs after ordinary public checks. No recognized pocket, a
+  failed screen or unresolved entry prevents promotion. `floor_defect`
+  summarizes a blocked feature when measurable. The public request is part
+  of the case and cache identity, and promotion reruns it from scratch.
+  This is an author-side filter; the final evaluator does not inherit it.
+  Supply functional gauges to prevent a candidate from replacing a needed
+  feature with an easier one. A result covers recognized pockets only.
 * Results in `feedback.candidates` are zero-based and in input order. The
   overall `pass` means **at least one** passed. Only programs with confirmed
   STEP reports, all checks passing across the sample, consistent finish and
@@ -225,7 +235,11 @@ sessions of `--candidates`. For example, for a 30 × 20 × 6 envelope with
   imported face count and expanded operation count. With access targets,
   also minimize the number of distinct proven entry sides covering all
   target/setting pairs (`shared_sides`). The hard `max_directions` applies
-  to each part separately. These are proxies, not material cost, a fixture
+  to each part separately. When floor coverage is requested, also minimize
+  the largest per-setting sum of missed area (`peak_floor_residual_mm2`)
+  and entry count (`peak_floor_entries`) across recognized floors. The
+  reported `minimum_floor_fraction` is the worst achieved fraction for
+  any selected tool/floor/setting. These are proxies, not material cost, a fixture
   plan or a novelty test. Exact ties stay visible. The agent chooses the tradeoff.
 * `explore` never changes the active program or creates a revision. To
   switch to the second design from turn one, send

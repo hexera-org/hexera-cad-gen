@@ -2,13 +2,13 @@
 
 from concurrent.futures import ThreadPoolExecutor
 from copy import deepcopy
-from math import isfinite
+from math import fsum, isfinite
 
 from .. import privacy
 from ..cases import measurement_key
 from ..run import attempt, write
 from ..strict import key
-from . import finishing, milling, shell
+from . import discovery, finishing, milling, shell
 from .batch import MAX_CALLS
 from .language import FeatureError, lower
 from .repair import settings
@@ -76,6 +76,56 @@ def _failure(case, row):
     return result
 
 
+def _floor_result(case, row):
+    query = case["discover_access"]
+    report = discovery.feedback(
+        row.get("discovery"),
+        query["tools"],
+        case["spec"]["bounds"],
+        case["steps"],
+        query=query,
+    )
+    if report["status"] != "pass":
+        result = {"status": report["status"], "failed": ["floor_access"]}
+        # Report the best measured attempt on one blocked feature, not the
+        # first failed tool on a floor that another tool successfully covers.
+        for feature in report.get("features", []):
+            routes = [r for trial in feature["trials"] for r in trial.values()]
+            if any(r["status"] == "pass" for r in routes):
+                continue
+            measured = [r["coverage"] for r in routes if "coverage" in r]
+            if measured:
+                best = max(measured, key=lambda c: c["fraction"])
+                result["floor_defect"] = {
+                    k: best[k]
+                    for k in (
+                        "fraction",
+                        "unreachable_mm2",
+                        "center_components",
+                        "missed_point_mm",
+                        "missed_distance_mm",
+                    )
+                    if k in best
+                }
+                break
+        if report.get("occluded"):
+            result["occluded"] = True
+        return result
+    selected = [
+        f["trials"][f["tool_index"]][f["side"]]["coverage"]
+        for f in report["features"]
+        if "floor_area_mm2" in f
+    ]
+    if not selected or len(selected) != report["floor_count"]:
+        raise ValueError("incomplete floor screening")
+    return {
+        "status": "pass",
+        "floor_residual_mm2": fsum(c["unreachable_mm2"] for c in selected),
+        "floor_fraction": min(c["fraction"] for c in selected),
+        "floor_entries": sum(c["center_components"] for c in selected),
+    }
+
+
 def _measure(job, confirm):
     folder, case = job
     try:
@@ -98,6 +148,11 @@ def _measure(job, confirm):
             }
             if case.get("billet_milling", {}).get("access"):
                 result["targets"] = row["checks"]["billet_milling"]["targets"]
+            if "discover_access" in case:
+                coverage = _floor_result(case, row)
+                if coverage["status"] != "pass":
+                    return coverage
+                result.update(coverage)
             return result
     except Exception:  # noqa: BLE001 - isolate kernel failures, never forward diagnostics
         return {"status": "unverified"}
@@ -117,6 +172,12 @@ def _summary(rows):
         for name in ("volume_mm3", "faces", "operations")
     }
     result = {"status": "pass", "objectives": objectives}
+    if "floor_fraction" in rows[0]:
+        result["minimum_floor_fraction"] = min(r["floor_fraction"] for r in rows)
+        objectives["peak_floor_residual_mm2"] = max(
+            r["floor_residual_mm2"] for r in rows
+        )
+        objectives["peak_floor_entries"] = max(r["floor_entries"] for r in rows)
     if "targets" in rows[0]:
         # A single set of orientations covering every sampled setting. The
         # contract's hard direction limit is still applied per individual part.
