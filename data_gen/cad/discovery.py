@@ -4,10 +4,9 @@ import math
 from itertools import combinations
 
 import gmsh
-import numpy as np
 
 from .. import privacy
-from . import bores, finishing, milling
+from . import bores, finishing, milling, pockets
 
 EPS = bores.EPS
 TOOL = milling.FIELDS - {"id", "from", "tip_mm"}
@@ -100,54 +99,10 @@ def _bore(face, data, bounds):
     }
 
 
-def _floor(face, bounds):
-    """One rectangular wire, four perpendicular walls facing the floor center."""
-    model = gmsh.model
-    normal = model.getNormal(face[1], [0, 0])
-    axis = int(np.argmax(abs(normal)))
-    if np.linalg.norm(np.delete(normal, axis)) > 1e-9:
-        return None
-    center = list(model.occ.getCenterOfMass(*face))
-    if not bounds[axis] + EPS < center[axis] < bounds[axis + 3] - EPS:
-        return None
-    loops = model.occ.getCurveLoops(face[1])[1]
-    if len(loops) != 1 or len(loops[0]) != 4:
-        return None
-    distances = {}
-    for tag in loops[0]:
-        edge = (1, int(tag))
-        other = set(model.getAdjacencies(*edge)[0]) - {face[1]}
-        if len(other) != 1 or model.getType(*edge) != "Line":
-            return None
-        wall = int(next(iter(other)))
-        if model.getType(2, wall) != "Plane":
-            return None
-        n = model.getNormal(wall, [0, 0])
-        j = int(np.argmax(abs(n)))
-        if j == axis or np.linalg.norm(np.delete(n, j)) > 1e-9:
-            return None
-        offset = center[j] - model.occ.getCenterOfMass(*edge)[j]
-        if offset * n[j] <= EPS:
-            return None
-        distances[j, n[j] > 0] = abs(offset)
-    if len(distances) != 4 or not math.isclose(
-        model.occ.getMass(*face),
-        4 * math.sqrt(math.prod(distances.values())),
-        rel_tol=1e-8,
-        abs_tol=1e-8,
-    ):
-        return None
-    side = "xyz"[axis] + ("max" if normal[axis] > 0 else "min")
-    return {
-        "rectangular": True,
-        "radius_limit_mm": min(distances.values()),
-        "tips": {side: center},
-    }
-
-
-def features(bounds):
+def features(bounds, steps):
     found = []
-    skipped = 0
+    skipped = set()
+    walls = set()
     for face in gmsh.model.getEntities(2):
         kind = gmsh.model.getType(*face)
         if kind == "Cylinder":
@@ -156,15 +111,19 @@ def features(bounds):
                 continue
             feature = _bore(face, data, bounds)
             if feature is None:
-                skipped += 1
+                skipped.add(face[1])
         elif kind == "Plane":
-            feature = _floor(face, bounds)
+            floor = pockets.floor(face, bounds, steps)
+            if not floor:
+                continue
+            feature, curved = floor
+            walls.update(curved)
         else:
             continue
         if feature:
             found.append(feature)
     found.sort(key=lambda f: (sorted(f["tips"].items()), f["radius_limit_mm"]))
-    return found, skipped
+    return found, len(skipped - walls)
 
 
 def _trial(facts, feature, side, tool, bounds, steps):
@@ -176,6 +135,9 @@ def _trial(facts, feature, side, tool, bounds, steps):
         "stickout_to_keep_holder_outside_mm": depth + tool["holder_clearance_mm"],
     }
     try:
+        radius = tool["cutter_radius_mm"]
+        if feature["radius_limit_mm"] < radius <= feature.get("radius_upper_mm", 0):
+            return {**row, "status": "unverified", "unresolved_fit": True}
         target = {**tool, "id": "test", "tip_mm": point, "from": [side]}
         policy = milling.contract({"access": [target]}, {}, bounds)
         report = milling.inspect(policy, facts, bounds, steps)
@@ -202,7 +164,7 @@ def _trial(facts, feature, side, tool, bounds, steps):
 def inspect(tools, facts, bounds, steps):
     if facts["shells"] != 1:
         return {"status": "fail", "sealed_cavities": facts["shells"] - 1}
-    found, skipped = features(bounds)
+    found, skipped = features(bounds, steps)
     result = {"total": len(found), "unsupported_cylinders": skipped}
     count = sum(len(f["tips"]) for f in found) * len(tools)
     if not count or count > 24:
@@ -287,6 +249,8 @@ def feedback(report, tools, bounds, program):
         )
     if row["unsupported_cylinders"]:
         return {**row, "status": "unverified"}
+    if any(f.get("obstruction_mm3", 0) > 0 for f in row["features"]):
+        return {**row, "status": "fail", "occluded": True}
     if not all(choices):
         failed = any(
             all(r["status"] == "fail" for trial in f["trials"] for r in trial.values())

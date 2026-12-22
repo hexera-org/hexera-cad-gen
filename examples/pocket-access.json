@@ -1,0 +1,15 @@
+{
+  "bounds":[0,0,0,48,30,8],
+  "program":[
+    {"id":"blank","op":"add","shape":["box",0,0,0,48,30,8]},
+    {"id":"lighten","op":"cut","shape":["profile",0,0,2,7,6,
+      3,3, 29,3, 29,13, 19,13, 19,27, 3,27,
+      4, 8,8, 8,18, 14,18, 14,8]},
+    {"id":"slot","op":"cut","shape":["arcprofile",38,15,2,7,4,
+      -4,-6,1, 4,-6,0, 4,6,1, -4,6,0]}
+  ],
+  "discover_access":{"tools":[
+    {"cutter_radius_mm":3,"stickout_mm":4.5,"holder_radius_mm":7,"holder_clearance_mm":0.25},
+    {"cutter_radius_mm":2,"stickout_mm":7,"holder_radius_mm":5,"holder_clearance_mm":0.25}
+  ]}
+}

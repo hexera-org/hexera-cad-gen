@@ -50,7 +50,8 @@ To request discovery on the current design:
   manufacturing pass. Use a batch to compare settings.
 * Recognition uses the reimported STEP. It looks for inward, axis-aligned
   full cylinders bounded by two complete circular rims on planar supports,
-  and interior rectangular floors with four inward-facing planar walls.
+  and interior axis-normal floors with perpendicular walls, including rotated,
+  concave and circular-arc outlines and up to two islands.
   Through segments are checked all the way to the opposite rim in each
   direction. Blind bores require a disk floor. A coaxial annular shoulder
   and the narrower bore below it produce separate centerline witnesses;
@@ -79,6 +80,32 @@ To request discovery on the current design:
   original revision and inspect the outcome. Never transfer a batch trial's
   repair blindly to a different program. Changes to uncovered material are
   not constrained. Final evaluation uses independently specified checks.
+
+### Pocket floors and overhangs
+
+`./data-gen cad-probe examples/pocket-access.json` combines an L-shaped
+floor, a protected island of stock and a rounded slot. The worker reconstructs
+trimmed wires from STEP lines and circles, checks their orientation against the
+adjacent walls and compares integrated area to the imported face. Sketch
+limits apply (three loops, 24 spans after splitting major arcs). Open-sided
+recesses, tilted floors, spline boundaries and sloping walls are outside this
+recognizer. Unsupported geometry may be skipped; a pass never implies every
+surface was recognized.
+
+The area centroid can lie outside the pocket or on an island. The worker
+searches for a disk using signed distances to the actual trimmed segments and
+arcs. `radius_limit_mm` is the clearance at the returned point, while
+`radius_upper_mm` bounds the largest possible disk on this floor. Subdivision
+stops at a 0.001 mm gap or a fixed work limit. A cutter between the two bounds
+is `unverified` rather than rejected as oversized. Even a feasible disk still
+requires a clear tool and holder sweep.
+
+`obstruction_mm3` measures retained material in the entire floor extrusion
+toward the stock envelope, excluding islands. Positive interference flags
+`occluded` and withholds suggestions even if the centerline clears. This
+is an axial visibility check, not proof a finite-radius tool can machine the
+whole floor. An explicit `billet_milling` recheck of the suggested centers
+does not repeat the projection test. Rediscover after geometry changes.
 
 `"$PYTHON" -B -m ops.discovery_sweep --seed 87119` generates 108 controls
 across all six entry directions and rechecks the suggested contracts.
