@@ -18,6 +18,9 @@ For an existing pocket, the [redesign action](docs/session.md#automatic-pocket-r
 can round corners, widen a passage or shift an island based on measured
 cutter reach. It compares editable alternatives against protected regions
 and verifies both added and removed material in the exported solids.
+Use [staged coverage](docs/milling.md#staged-cutter-coverage) to test a tool
+change first and keep the original geometry if the tools meet both the
+floor-coverage and projected residual-volume limits.
 
 ```sh
 ./data-gen cad-session examples/goal.txt /private/new-run --from-goal \
@@ -57,6 +60,7 @@ from the imported STEP. This is not a machining plan. Try the offline probes:
 ./data-gen cad-probe examples/discover-access.json
 ./data-gen cad-probe examples/pocket-access.json
 ./data-gen cad-probe examples/floor-coverage.json
+./data-gen cad-probe examples/staged-coverage.json
 ```
 
 Use `--from-goal --billet-milling` to request this process in a generated

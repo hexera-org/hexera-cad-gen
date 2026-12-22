@@ -720,16 +720,25 @@ largest residual solid's centroid and OCC box; a centroid need not lie inside.
 Build the `program` in [floor-coverage.json](../examples/floor-coverage.json)
 with its stated bounds, then send [redesign.json](../examples/redesign.json)
 as the next **session action**, not as a probe. No patches or candidate
-dimensions are required. Use `submit` separately. A successful `redesign`
-creates a revision, so you can inspect, edit or restore it as usual.
+dimensions are required. Use `submit` separately. Only a selected geometry
+change creates a revision, which you can inspect, edit or restore as usual.
 
 * `id` names one unrepeated, unconstrained `cut`: a `box`, `profile` or
   `profile3d`. Box dimensions, sketch placement and extrusion depth can use
   expressions. Polygon vertices and loop counts must be literal; the tool
   will not silently freeze a constraint solution or a parameterized outline.
-* Give `discover_access` exactly one fixed tool and `minimum_floor_fraction`.
-  Use `single_entry:true` to reject disconnected cutter-center regions.
+* Give `discover_access` one fixed tool and `minimum_floor_fraction`, or
+  enable [staged coverage](milling.md#staged-cutter-coverage) to compare
+  up to four tools. `single_entry:true` applies to each selected cutter.
   Optional `billet_milling` and `minimum_web_mm` are additional checks.
+* With `staged:true`, `status:pass` and `selected:0` mean the original
+  design passed at every sampled setting. See `trials[0].settings` for
+  the selected tool indices and residual after each stage. No geometric
+  alternatives run in this case. When a verified failure does require an
+  edit, Hexera uses a missed boundary witness from the smallest eligible
+  cutter (or the smallest measured cutter if all require multiple entries)
+  and rechecks the entire tool list after the change. An inconclusive
+  holder-limited shortfall never authorizes redesign.
 * Supply `regions` protecting **both material and void**, and 1–16 fixed
   literal `change_windows` in world coordinates. Unlike `removal_windows`,
   these authorize **both gains and losses** inside their union. Protect any

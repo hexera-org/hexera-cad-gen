@@ -226,9 +226,6 @@ def _floor(case, row, source_index):
         raise ValueError("need one unobstructed pocket")
     feature = report["features"][0]
     (side,) = feature["tips"]
-    route = feature["trials"][0][side]
-    if route["status"] != report["status"] or not route.get("centerline_clear"):
-        raise ValueError("not a measured floor defect")
     shape = _polygon(case["steps"][source_index]["shape"])
     frame = sketch.frame(shape)
     axis = "xyz".index(side[0])
@@ -246,6 +243,43 @@ def _floor(case, row, source_index):
         or not _matches(loops, shape, floor, axis, row["floor_trims_mm"])
     ):
         raise ValueError("source does not match imported floor")
+    if query.get("staged"):
+        observation = {
+            "status": report["status"],
+            "islands": feature["islands"],
+            "side": side,
+            "floor_mm": float(floor),
+        }
+        if report["status"] == "pass":
+            last = report["plan"][-1]
+            return {
+                **observation,
+                "plan": report["plan"],
+                "entries": len(report["suggested"]["access"]),
+                "fraction": last["fraction"],
+                "residual_mm2": last["residual_mm2"],
+                "residual_mm3": last["residual_mm3"],
+            }
+        # A verified failure with unrestricted holders has nested footprints.
+        # Use the smallest qualifying cutter, or the smallest disconnected
+        # one if every measured sweep needs multiple entries.
+        eligible = [s["tool_index"] for s in report["stages"]] or [
+            i for i, t in enumerate(feature["trials"]) if t[side]["status"] == "pass"
+        ]
+        index = min(eligible, key=lambda i: query["tools"][i]["cutter_radius_mm"])
+        route = feature["trials"][index][side]
+        c = route["coverage"]
+        observation.update(
+            tool_index=index,
+            entries=c["center_components"],
+            fraction=c["fraction"],
+            residual_mm2=c["unreachable_mm2"],
+            residual_mm3=c["unreachable_mm2"] * route["depth_mm"],
+        )
+        return _missed(observation, c, frame, shape, axis, floor, loops)
+    route = feature["trials"][0][side]
+    if route["status"] != report["status"] or not route.get("centerline_clear"):
+        raise ValueError("not a measured floor defect")
     c = route["coverage"]
     if not (
         0 < c["fraction"] <= 1
@@ -277,19 +311,26 @@ def _floor(case, row, source_index):
         "residual_mm2": c["unreachable_mm2"],
     }
     if route["status"] == "fail":
-        point = c["missed_point_mm"]
-        gap = c["missed_distance_mm"]
-        uv = frame[:, :2].T @ (np.asarray(point) - shape[1:4])
-        if not (
-            0 < gap < math.inf
-            and abs(point[axis] - floor) <= 1e-6
-            and min(edge.distance(uv) for loop in loops for edge in loop) <= 1e-6
-        ):
-            raise ValueError("invalid missed boundary")
-        observation.update(
-            missed_point_mm=point, missed_distance_mm=gap, missed_uv=uv.tolist()
-        )
+        return _missed(observation, c, frame, shape, axis, floor, loops)
     return observation
+
+
+def _missed(observation, c, frame, shape, axis, floor, loops):
+    point = c["missed_point_mm"]
+    gap = c["missed_distance_mm"]
+    uv = frame[:, :2].T @ (np.asarray(point) - shape[1:4])
+    if not (
+        0 < gap < math.inf
+        and abs(point[axis] - floor) <= 1e-6
+        and min(edge.distance(uv) for loop in loops for edge in loop) <= 1e-6
+    ):
+        raise ValueError("invalid missed boundary")
+    return {
+        **observation,
+        "missed_point_mm": point,
+        "missed_distance_mm": gap,
+        "missed_uv": uv.tolist(),
+    }
 
 
 def run(previous, action, public, root, contract, confirm):
@@ -310,8 +351,10 @@ def run(previous, action, public, root, contract, confirm):
     ):
         raise ValueError("cannot freeze parametric outline")
     query = discovery.contract(action["discover_access"])
-    if len(query["tools"]) != 1 or "minimum_floor_fraction" not in query:
-        raise ValueError("need one fixed cutter and a floor threshold")
+    if (
+        len(query["tools"]) != 1 and not query.get("staged")
+    ) or "minimum_floor_fraction" not in query:
+        raise ValueError("need one cutter or a staged tool list and a floor threshold")
     policy = edits.policy(
         {"windows": action["change_windows"], "minimum_change_mm3": 1e-8}
     )
@@ -412,7 +455,7 @@ def run(previous, action, public, root, contract, confirm):
         (f for _, _, f, _ in originals if f["status"] == "fail"),
         key=lambda f: (f["entries"], 1 - f["fraction"], f["missed_distance_mm"]),
     )
-    radius = query["tools"][0]["cutter_radius_mm"]
+    radius = query["tools"][defect.get("tool_index", 0)]["cutter_radius_mm"]
     jobs = []
     try:
         for details, candidate in proposals(shape, radius, defect):

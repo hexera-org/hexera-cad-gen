@@ -283,10 +283,14 @@ def interfaces(shape):
 
 
 def extrude(shape):
-    origin = np.array(shape[1:4])
-    basis = sketch.frame(shape)
+    return extrude_contours(
+        edges(shape), np.array(shape[1:4]), sketch.frame(shape), shape[4]
+    )
+
+
+def extrude_contours(contours, origin, basis, depth):
+    """Extrude oriented line/arc loops, checking trim, face and solid measures."""
     occ = gmsh.model.occ
-    contours = edges(shape)
 
     def point(uv):
         return occ.addPoint(*(origin + basis[:, :2] @ uv))
@@ -315,8 +319,8 @@ def extrude(shape):
     section = math.fsum(map(area, contours))
     if not math.isclose(occ.getMass(2, face), section, rel_tol=1e-8):
         raise ValueError("curved sketch area mismatch")
-    swept = occ.extrude([(2, face)], *(basis[:, 2] * shape[4]))
+    swept = occ.extrude([(2, face)], *(basis[:, 2] * depth))
     (body,) = [part for part in swept if part[0] == 3]
-    if not math.isclose(occ.getMass(*body), section * shape[4], rel_tol=1e-8):
+    if not math.isclose(occ.getMass(*body), section * depth, rel_tol=1e-8):
         raise ValueError("curved sketch volume mismatch")
     return [body]

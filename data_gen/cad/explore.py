@@ -87,6 +87,9 @@ def _floor_result(case, row):
     )
     if report["status"] != "pass":
         result = {"status": report["status"], "failed": ["floor_access"]}
+        if report.get("stages"):
+            result["floor_defect"] = report["stages"][-1]
+            return result
         # Report the best measured attempt on one blocked feature, not the
         # first failed tool on a floor that another tool successfully covers.
         for feature in report.get("features", []):
@@ -111,6 +114,17 @@ def _floor_result(case, row):
         if report.get("occluded"):
             result["occluded"] = True
         return result
+    if query.get("staged"):
+        plan = report["plan"]
+        last = plan[-1]
+        return {
+            "status": "pass",
+            "floor_residual_mm2": last["residual_mm2"],
+            "floor_residual_mm3": last["residual_mm3"],
+            "floor_fraction": last["fraction"],
+            "floor_entries": len(report["suggested"]["access"]),
+            "floor_tools": [s["tool_index"] for s in plan],
+        }
     selected = [
         f["trials"][f["tool_index"]][f["side"]]["coverage"]
         for f in report["features"]
@@ -178,6 +192,14 @@ def _summary(rows):
             r["floor_residual_mm2"] for r in rows
         )
         objectives["peak_floor_entries"] = max(r["floor_entries"] for r in rows)
+        if "floor_tools" in rows[0]:
+            objectives["peak_floor_residual_mm3"] = max(
+                r["floor_residual_mm3"] for r in rows
+            )
+            objectives["floor_tool_count"] = len(
+                {i for r in rows for i in r["floor_tools"]}
+            )
+            result["floor_tools"] = [r["floor_tools"] for r in rows]
     if "targets" in rows[0]:
         # A single set of orientations covering every sampled setting. The
         # contract's hard direction limit is still applied per individual part.

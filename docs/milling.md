@@ -172,6 +172,59 @@ clearance cuts, check the original targets and rediscover the new shoulders.
 Use `--scoped` instead to first compare both a larger and a minimal relief
 against the same access contract and check measured removal analytically.
 
+### Staged cutter coverage
+
+`./data-gen cad-probe examples/staged-coverage.json` measures two tools on
+the same floor. Set `staged:true` and `minimum_floor_fraction` inside
+`discover_access`. Optional `maximum_residual_mm3` limits remaining projected
+stock, including a limit of zero. Both limits must pass. Without `staged`,
+the existing independent-tool selection is unchanged.
+
+| Tool or combination | Floor reach | Projected residual |
+| --- | ---: | ---: |
+| 2 mm cutter radius alone | 87.04% | 90.71 mm³ |
+| 0.75 mm radius, shorter stickout alone | 94.20% | 40.59 mm³ |
+| Both, in that order | 96.71% | 23.03 mm³ |
+
+The 2 mm tool reaches chamber walls that the short tool's padded holder
+keeps it away from. The short tool reaches into the passage. Of 700 mm³
+of projected stock, the first tool covers 609.29 mm³. The second covers
+only **67.69 mm³ more**. Their common volume is not counted twice. If a
+smaller cutter also keeps its holder clear, its footprint contains every
+larger cutter's footprint: adding a rougher cannot improve final reach.
+
+* This mode needs one recognized, unobstructed pocket, no other recognized
+  features or unsupported inward cylinders. It models a straight prism from
+  the imported floor to the envelope plane, excluding islands. Each cutter
+  gets credit only for its **full-depth** footprint, never the holder's
+  volume. The residual is not a measurement of physical stock after a CAM
+  operation: shallower passes, stepped mouths, existing voids, fixtures,
+  cutting order feasibility and tool motion are not simulated.
+* A passing **trial** means that the sweep and all its entries were
+  measured. Only `discovery.status` says whether the combined requirements
+  passed. `single_entry:true` excludes tools with disconnected center
+  regions. A holder-limited miss can be inconclusive. Entry checks share
+  the existing 24-route budget. `suggested` rechecks selected entries only.
+* `stages` lists eligible tools in supplied order. `plan` is the first
+  passing subset with the fewest tools, breaking ties by zero-based input
+  index. Each list starts from the original stock. `new_mm3` counts the
+  additional volume covered at that stage, `fraction` is cumulative, and
+  `residual_mm2` and `residual_mm3` are the remaining floor and prism.
+* The worker extrudes line/arc sweeps and fragments the prism into disjoint
+  `stock_cells` grouped by tool membership (`mask` bit *i* = tool *i*).
+  It also subtracts each multi-tool subset from a fresh copy (`stock_checks`,
+  at most 11). The verifier checks volume balance, each tool's analytical
+  area times depth, disk nesting and every subset residual. Both Boolean
+  operations use OpenCASCADE. An ambiguous partition is `unverified`.
+* `explore` reports the selected indices per setting, peak residual volume
+  and count of distinct tool indices used across settings. `promote`
+  remeasures the screen. [Redesign](session.md#automatic-pocket-redesign)
+  checks for a passing tooling choice before changing geometry. These
+  public screens do not change hidden acceptance criteria.
+
+`"$PYTHON" -B -m ops.stages_sweep --seed 67373` checks six approach sides,
+varying depth, nested and complementary footprints, entry and volume vetoes.
+
 ### Redesign from a missed boundary
 
 The [session redesign action](session.md#automatic-pocket-redesign) uses

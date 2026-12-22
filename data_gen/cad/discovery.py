@@ -7,7 +7,7 @@ import gmsh
 
 from .. import privacy
 from ..program import number
-from . import bores, finishing, milling, pockets, reach
+from . import bores, finishing, milling, pockets, reach, stages
 
 EPS = bores.EPS
 TOOL = milling.FIELDS - {"id", "from", "tip_mm"}
@@ -17,6 +17,8 @@ def contract(query):
     if not isinstance(query, dict) or set(query) - {
         "minimum_floor_fraction",
         "single_entry",
+        "staged",
+        "maximum_residual_mm3",
     } != {"tools"}:
         raise ValueError("expected a tool list")
     if (
@@ -28,6 +30,18 @@ def contract(query):
         type(query["single_entry"]) is not bool or "minimum_floor_fraction" not in query
     ):
         raise ValueError("single_entry requires a floor coverage query")
+    if "staged" in query and (
+        type(query["staged"]) is not bool or "minimum_floor_fraction" not in query
+    ):
+        raise ValueError("staged requires a floor coverage query")
+    if "maximum_residual_mm3" in query:
+        limit = query["maximum_residual_mm3"]
+        if (
+            not query.get("staged")
+            or type(limit) not in (int, float)
+            or not 0 <= limit <= 1e12
+        ):
+            raise ValueError("invalid staged residual limit")
     tools = query["tools"]
     if not isinstance(tools, list) or not 1 <= len(tools) <= 4:
         raise ValueError("expected 1..4 tools")
@@ -177,7 +191,7 @@ def _trial(facts, feature, side, tool, bounds, steps):
         return {**row, "status": "unverified"}
 
 
-def _coverage(trial, contours, tool, query, feature, side):
+def _coverage(trial, contours, tool, query, feature, side, *, collect=None):
     if trial["status"] != "pass":
         return
     trial["centerline_clear"] = True
@@ -187,7 +201,7 @@ def _coverage(trial, contours, tool, query, feature, side):
         tool["holder_radius_mm"] + tool["holder_clearance_mm"] if holder else radius
     )
     try:
-        result = reach.measure(contours, radius, clearance)
+        result = reach.measure(contours, radius, clearance, collect=collect)
     except (ValueError, ArithmeticError):
         trial.update(status="unverified", coverage_unresolved=True)
         return
@@ -209,6 +223,10 @@ def _coverage(trial, contours, tool, query, feature, side):
     trial["coverage"] = result
     result["holder_limited"] = holder
     result["clearance_radius_mm"] = clearance
+    # In staged mode an individual pass qualifies a sweep, not the union.
+    # Check every entry even if this tool alone would miss the target.
+    if query.get("staged"):
+        return
     if result["fraction"] < query["minimum_floor_fraction"]:
         trial["insufficient_coverage"] = True
     if query.get("single_entry") and result["center_components"] != 1:
@@ -244,6 +262,9 @@ def inspect(query, facts, bounds, steps):
         return {"status": "fail", "sealed_cavities": facts["shells"] - 1}
     found, skipped = features(bounds, steps)
     result = {"total": len(found), "unsupported_cylinders": skipped}
+    staged = query.get("staged", False)
+    if staged and (skipped or len(found) != 1 or not found[0][1]):
+        return {**result, "status": "unverified", "needs_single_floor": True}
     count = sum(len(f["tips"]) for f, _ in found) * len(tools)
     if not count or count > 24:
         return {**result, "status": "unverified", "requested_routes": count}
@@ -261,12 +282,24 @@ def inspect(query, facts, bounds, steps):
             and "minimum_floor_fraction" in query
             and not feature["obstruction_mm3"]
         ):
-            for trial, tool in zip(feature["trials"], tools, strict=True):
+            footprints = {}
+            for i, (trial, tool) in enumerate(
+                zip(feature["trials"], tools, strict=True)
+            ):
                 for side, route in trial.items():
-                    _coverage(route, contours, tool, query, feature, side)
+                    swept = [] if staged else None
+                    _coverage(
+                        route, contours, tool, query, feature, side, collect=swept
+                    )
                     remaining = _verify_entries(
                         route, tool, side, facts, bounds, steps, remaining
                     )
+                    if staged and route["status"] == "pass":
+                        footprints[i] = swept
+            if footprints:
+                (floor_side,) = feature["tips"]
+                depth = feature["trials"][0][floor_side]["depth_mm"]
+                result.update(stages.partition(contours, footprints, depth))
     if "minimum_floor_fraction" in query:
         result["floor_count"] = sum(contours is not None for _, contours in found)
         result["routes_budgeted"] = 24 - remaining
@@ -404,6 +437,16 @@ def feedback(report, tools, bounds, program, *, query=None):
             and "floor_area_mm2" in feature
             and not feature.get("obstruction_mm3")
         ):
+            if query.get("staged"):
+                if row["total"] != 1 or row["unsupported_cylinders"]:
+                    return {"status": "unverified"}
+                try:
+                    result = stages.plan(row, query, bounds, _checked_coverage)
+                    if result["status"] == "pass":
+                        milling.contract(result["suggested"], {}, bounds)
+                    return {**row, **result}
+                except (ValueError, TypeError, KeyError, IndexError, ArithmeticError):
+                    return {"status": "unverified"}
             for tool, trial in zip(tools, feature["trials"], strict=True):
                 for side, result in trial.items():
                     if result["status"] == "pass" and not _checked_coverage(
