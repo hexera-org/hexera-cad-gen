@@ -839,6 +839,29 @@ With the example's 7.5 mm holder radius, a 0.8 mm move adds and removes
 the opposite wall. The score measures geometry change, not functional
 equivalence or machining cost.
 
+### Split holder relief
+
+Build the same branching pocket and send [cavity-split.json](../examples/cavity-split.json).
+Set `split:true` inside `relocate` to authorize changing **both** features in
+one revision. Use at most 16 fixed windows in total. Without this option,
+widening and relocation remain alternatives. This mode cannot be combined
+with `rounding_windows`.
+
+After tooling, the planner compares single-feature candidates and three
+splits of the worst sampled shortfall plus 0.05 mm. The opening takes
+3/8, 4/8 or 5/8 and the seat takes the rest. A verified partial widening
+must fit `change_windows` and preserve the lower geometry. If it still
+fails on the same wall and child, the planner tests the complementary
+translation against `relocate.windows`. The final design must pass the
+full tree and public checks at every sampled setting. Its direct STEP
+difference must fit the union and agree with the separate changes in the
+two axial layers. `relief_trial` links each split to its widening report.
+
+Here each feature is limited to 0.50 mm and the initial holder margin is
+−0.75 mm. A 0.30 mm widening plus a 0.50 mm translation leaves 0.05 mm
+margin and changes 136.8 mm³. This is a bounded comparison, not a continuous
+optimizer; a failed search does not prove that no feasible split exists.
+
 ### Coordinated cavity repair
 
 Build the same branching pocket, then send

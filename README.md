@@ -32,6 +32,7 @@ with protected interfaces and explicit corner windows.
 For a blocked holder, [branching cavity relief](docs/session.md#branching-cavity-holder-relief)
 can widen one authorized mouth wall without moving the lower pockets.
 If a seat is movable, [compare translating it with widening the opening](docs/session.md#comparing-seat-relocation-with-widening).
+When neither move fits alone, [split clearance between both features](docs/session.md#split-holder-relief).
 For a blocked holder and excess corner stock together, [coordinate both edits](docs/session.md#coordinated-cavity-repair)
 with separate removal and addition windows.
 

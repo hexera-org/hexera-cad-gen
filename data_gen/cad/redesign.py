@@ -244,7 +244,7 @@ def _holder_wall(outer, child, issue, tool, to_local):
     return matches[0] if len(matches) == 1 else None
 
 
-def _relieve(shape, failed):
+def _relieve(shape, failed, *, partial=False):
     walls = {f.get("wall") for f in failed}
     if None in walls or len(walls) != 1 or len({f["side"] for f in failed}) != 1:
         return
@@ -252,8 +252,10 @@ def _relieve(shape, failed):
     deficit = max(-f["defect"]["clearance_mm"] for f in failed)
     outer = _contours(shape)[0]
     edge = outer[j]
-    for allowance in (0.05, 0.25, 0.5):
-        offset = round(deficit + allowance, 9)
+    offsets = [round(deficit + allowance, 9) for allowance in (0.05, 0.25, 0.5)]
+    if partial:
+        offsets = [round(offsets[0] * share / 8, 9) for share in (3, 4, 5)]
+    for offset in offsets:
         candidate = shape.copy()
         for k in (j, (j + 1) % len(outer)):
             start = sketch.header(shape) + 1 + 2 * k
@@ -665,13 +667,15 @@ def run(previous, action, public, root, contract, confirm):
     )
     joint = "rounding_windows" in action
     relocate = "relocate" in action
+    split = False
     if relocate:
         request = action["relocate"]
         if (
             not relief
             or joint
             or not isinstance(request, dict)
-            or set(request) != {"id", "windows"}
+            or set(request) - {"split"} != {"id", "windows"}
+            or type(request.get("split", False)) is not bool
         ):
             raise ValueError(
                 "relocation requires separate holder relief and seat windows"
@@ -687,6 +691,14 @@ def run(previous, action, public, root, contract, confirm):
         seat_policy = edits.policy(
             {"windows": request["windows"], "minimum_change_mm3": 1e-8}
         )
+        split = request.get("split", False)
+        if split:
+            combined = edits.policy(
+                {
+                    "windows": action["change_windows"] + request["windows"],
+                    "minimum_change_mm3": 1e-8,
+                }
+            )
     if joint:
         if not relief or "maximum_remnant_mm3" not in query:
             raise ValueError(
@@ -714,12 +726,13 @@ def run(previous, action, public, root, contract, confirm):
         raise ValueError("protect material and void")
     originals = []
     # Each relief worker owns a separate list. Read only after the first pool joins.
-    intermediates = {j: [] for j in range(1, 4)}
+    intermediates = {}
 
     def evaluate(item):
         index, details, program = item
         parent = details.get("relief_trial")
         move = details if "relocated" in details else None
+        partial = details.get("partial", False)
         intermediate = joint and index and not parent
         folder = root / f"branch-{index}"
         folder.mkdir(mode=0o700)
@@ -752,7 +765,11 @@ def run(previous, action, public, root, contract, confirm):
                     originals.append((solid, row, floor, selection))
                     continue
                 if floor["status"] != "pass" and not (
-                    intermediate and floor.get("corners")
+                    intermediate
+                    and floor.get("corners")
+                    or partial
+                    and floor.get("wall") == details["wall"]
+                    and floor["defect"]["level"] == details["level"]
                 ):
                     trial.update(status="fail", failed=["floor_access"])
                     return trial
@@ -771,13 +788,30 @@ def run(previous, action, public, root, contract, confirm):
                     )
                 ):
                     raise ValueError("changed floor selection")
-                if tree:
-                    strip = _tree_unchanged(
-                        original["discovery"], row["discovery"], move, public["bounds"]
-                    )
-                setting = folder / case["id"]
                 if parent:
                     middle, midrow, removed = intermediates[parent][i]
+                if tree:
+                    strip = _tree_unchanged(
+                        (midrow if parent and move else original)["discovery"],
+                        row["discovery"],
+                        move,
+                        public["bounds"],
+                    )
+                setting = folder / case["id"]
+                if parent and move:
+                    seat_folder = setting / "translation"
+                    seat_folder.mkdir(mode=0o700)
+                    translation = repair.difference(
+                        middle, solid, midrow, row, seat_policy, seat_folder
+                    )
+                    if translation["status"] != "pass":
+                        trial.update(
+                            status=translation["status"], failed=["relocate.windows"]
+                        )
+                        return trial
+                    floor["wall_removed_mm3"] = removed
+                    floor["seat_removed_mm3"] = translation["removed"]["volume_mm3"]
+                elif parent:
                     corner_folder = setting / "rounding"
                     corner_folder.mkdir(mode=0o700)
                     addition = repair.difference(
@@ -794,7 +828,7 @@ def run(previous, action, public, root, contract, confirm):
                     solid,
                     original,
                     row,
-                    seat_policy if move else combined if parent else policy,
+                    combined if parent else seat_policy if move else policy,
                     setting,
                 )
                 floor.update(
@@ -805,10 +839,30 @@ def run(previous, action, public, root, contract, confirm):
                 if diff["status"] != "pass":
                     trial.update(
                         status=diff["status"],
-                        failed=["relocate.windows" if move else "change_windows"],
+                        failed=[
+                            "combined_windows"
+                            if parent
+                            else "relocate.windows"
+                            if move
+                            else "change_windows"
+                        ],
                     )
                     return trial
-                if parent:
+                if parent and move:
+                    # The two edits occupy different axial layers. Their
+                    # measured contributions must survive without cancellation.
+                    for side, expected in (
+                        ("added", strip),
+                        ("removed", strip + removed),
+                    ):
+                        if not math.isclose(
+                            diff[side]["volume_mm3"],
+                            expected,
+                            rel_tol=1e-8,
+                            abs_tol=1e-7,
+                        ):
+                            raise ValueError("inconsistent split relief")
+                elif parent:
                     # Rounding can restore part of the removed strip. The same
                     # overlap must disappear from both direct difference terms.
                     restored = removed - floor["removed_mm3"]
@@ -820,7 +874,7 @@ def run(previous, action, public, root, contract, confirm):
                     floor["restored_mm3"] = max(0.0, restored)
                 if move:
                     for side in ("added", "removed"):
-                        part = diff[side]
+                        part = (translation if parent else diff)[side]
                         if (
                             type(part["pieces"]) is not int
                             or part["pieces"] != 1
@@ -844,7 +898,7 @@ def run(previous, action, public, root, contract, confirm):
                         )
                     ):
                         raise ValueError("unexpected wall relief")
-                    if intermediate:
+                    if intermediate or partial:
                         intermediates[index].append((solid, row, floor["removed_mm3"]))
                 elif tree:
                     gain = addition if parent else diff
@@ -922,8 +976,20 @@ def run(previous, action, public, root, contract, confirm):
     if not jobs:
         feedback["no_proposal"] = True
         return previous, feedback
+    split_moves = {}
     if relocate:
         try:
+            offsets = [d for _, d, _ in jobs]
+            partials = list(_relieve(shape, failed, partial=True)) if split else []
+            remaining = [
+                {
+                    **d,
+                    "extension_mm": round(
+                        offsets[0]["extension_mm"] - d["extension_mm"], 9
+                    ),
+                }
+                for d, _ in partials
+            ]
             moves = list(
                 _seat_moves(
                     previous,
@@ -932,15 +998,50 @@ def run(previous, action, public, root, contract, confirm):
                     originals,
                     grid,
                     public["bounds"],
-                    [d for _, d, _ in jobs],
+                    offsets + remaining,
                 )
             )
-            for details, program in moves:
+            for details, program in moves[: len(offsets)]:
                 jobs.append((len(jobs) + 1, details, program))
+            for (details, candidate), move_job in zip(
+                partials, moves[len(offsets) :], strict=True
+            ):
+                index = len(jobs) + 1
+                split_moves[index] = move_job
+                jobs.append(
+                    (
+                        index,
+                        {**details, "partial": True, "level": move_job[0]["level"]},
+                        repair.patch(previous, [{**source, "shape": candidate}]),
+                    )
+                )
         except (ValueError, KeyError, IndexError, TypeError, ArithmeticError):
             feedback["relocation_unverified"] = True
+    intermediates.update({j: [] for j, _, _ in jobs})
     with ThreadPoolExecutor(max_workers=min(3, len(jobs))) as pool:
         trials = list(pool.map(evaluate, jobs))
+    if split_moves:
+        followups = []
+        for parent, (details, moved) in split_moves.items():
+            trial = trials[parent - 1]
+            if trial["status"] != "fail" or len(intermediates[parent]) != len(grid):
+                continue
+            trial["failed"] = ["floor_access"]
+            program = repair.patch(moved, [jobs[parent - 1][2][source_index]])
+            followups.append(
+                (
+                    len(jobs) + len(followups) + 1,
+                    {
+                        **details,
+                        "relief_trial": parent,
+                        "extension_mm": trial["extension_mm"],
+                    },
+                    program,
+                )
+            )
+        with ThreadPoolExecutor(max_workers=3) as pool:
+            trials.extend(pool.map(evaluate, followups))
+        jobs.extend(followups)
     if joint:
         followups = []
         for trial, (_, _, widened) in zip(trials, jobs, strict=True):
