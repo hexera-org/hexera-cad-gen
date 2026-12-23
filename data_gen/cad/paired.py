@@ -83,12 +83,24 @@ def targets(first, second):
 def compare(before, after):
     a, b = [viewport.inspect(step, extended=True)[0] for step in (before, after)]
     queries = targets(a, b)
+    return _render(before, after, [a["step_sha256"], b["step_sha256"]], queries)
+
+
+def overlay(first, second, queries):
+    """Display two co-registered solids, highlighting shared pixels, not certifying fit."""
+    with TemporaryDirectory() as tmp:
+        a, b = Path(tmp) / "a.step", Path(tmp) / "b.step"
+        a.write_bytes(first)
+        b.write_bytes(second)
+        hashes = [sha256(raw).hexdigest() for raw in (first, second)]
+        return _render(a, b, hashes, queries, assembly=True)
+
+
+def _render(before, after, hashes, queries, *, assembly=False):
     offset = 0
 
     def sample():
-        return sections(before, a["step_sha256"], queries), sections(
-            after, b["step_sha256"], queries
-        )
+        return sections(before, hashes[0], queries), sections(after, hashes[1], queries)
 
     try:
         first, second = sample()
@@ -108,10 +120,12 @@ def compare(before, after):
             for q in queries
         ]
         first, second = sample()
-    # Same frame, same raster convention. Red = added; cyan = removed.
-    pixels = slices.PALETTE[
-        np.where(first, np.where(second, 1, 3), np.where(second, 2, 0))
-    ]
+    if assembly:
+        # Navy = first, cyan = second, red = both.
+        labels = np.where(first, np.where(second, 2, 1), np.where(second, 3, 0))
+    else:
+        labels = np.where(first, np.where(second, 1, 3), np.where(second, 2, 0))
+    pixels = slices.PALETTE[labels]
     sheet = (
         np.vstack(
             [
@@ -128,11 +142,16 @@ def compare(before, after):
         .repeat(2, axis=1)
     )
     image = slices.png(sheet)
-    return {
+    report = {
         "queries": queries,
         "retry_offset_pixels": offset,
-        "step_sha256": [a["step_sha256"], b["step_sha256"]],
+        "step_sha256": hashes,
         "png_sha256": sha256(image).hexdigest(),
+    }
+    if assembly:
+        return {**report, "shared_pixels": int((first & second).sum())}, image
+    return {
+        **report,
         "added_pixels": int((second & ~first).sum()),
         "removed_pixels": int((first & ~second).sum()),
         "status": "difference_observed" if (first != second).any() else "inconclusive",

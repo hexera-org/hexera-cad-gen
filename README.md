@@ -8,7 +8,10 @@ Hexera does not configure analyses, generate meshes, or run solvers here.
 
 See [engineering review workflows](docs/engineering.md) for vision packets,
 requirements-to-measurement plans, static assembly fit, private reusable
-recipes and the mechanical inspection diagnostics.
+recipes and the mechanical inspection diagnostics. Use
+[`cad-assembly`](docs/engineering.md#static-assembly-checks-across-parameter-settings)
+to check all pairs of co-registered component families and verify a scoped
+replacement across their joint parameter grid.
 
 ## Generate from scratch
 

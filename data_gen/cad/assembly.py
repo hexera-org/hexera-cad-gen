@@ -1,0 +1,209 @@
+"""Replay-gated static fit of co-registered component families, not motion or engagement."""
+
+from itertools import combinations, product
+from math import comb, prod
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from ..program import identifier, number
+from ..run import write
+from ..strict import key, loads
+from . import attachment, competition, corpus, critic, edits, fit, paired, recipes
+
+SCHEMA = "data-gen/assembly/1"
+MAX_SETTINGS = 64
+MAX_PAIRS = 192
+
+
+def _grid(axes):
+    """Join by shared names, never zip independent session row numbers."""
+    merged = {}
+    for params in axes:
+        for name, axis in params.items():
+            if name in merged and (
+                key(axis[0]) != key(merged[name][0])
+                or set(map(key, axis)) != set(map(key, merged[name]))
+            ):
+                raise ValueError("incompatible shared parameter")
+            merged[name] = [axis[0], *sorted(axis[1:])]
+    size = prod(map(len, merged.values()))
+    if size > MAX_SETTINGS or size * comb(len(axes), 2) > MAX_PAIRS:
+        raise ValueError("assembly grid too large")
+    names = sorted(merged)
+    return [
+        dict(zip(names, values, strict=True))
+        for values in product(*(merged[n] for n in names))
+    ]
+
+
+class Component:
+    def __init__(self, folder):
+        result, history, self.candidate = corpus._verify(folder)
+        self.axes = history["source"]["axes"]
+        self.index = {key(row["values"]): i for i, row in enumerate(self.candidate[1])}
+        self.binding = {
+            k: result[k]
+            for k in ("design_id", "evaluation_id", "evidence_id", "step_sha256")
+        }
+        self.binding["reviewed"] = "reviews" in result
+        self.binding["review_variants"] = result.get("review_variants", False)
+
+    def solid(self, values):
+        local = {name: values[name] for name in self.axes}
+        return competition._solid(self.candidate, self.index[key(local)])
+
+
+def _queries(sections):
+    if len(sections) > 3:
+        raise ValueError("at most three section centers")
+    result = []
+    for x, y, z, width in sections:
+        if number(width) < 0.01:
+            raise ValueError("invalid section width")
+        result.append({"focus_mm": [number(v) for v in (x, y, z)], "width_mm": width})
+    return result
+
+
+def _measure(parts, grid, minimum, queries, folder, stage):
+    rows = []
+    for values in grid:
+        solids = {name: item.solid(values) for name, item in parts.items()}
+        for a, b in combinations(sorted(parts), 2):
+            left, right = solids[a], solids[b]
+            result = fit.check_bytes(left, right, minimum)
+            if (
+                result["step_sha256"]
+                != [attachment.digest(left), attachment.digest(right)]
+                or result["minimum_mm"] != minimum
+            ):
+                raise ValueError("unbound assembly measurement")
+            row = {**result, "values": values, "parts": [a, b]}
+            if queries:
+                report, image = paired.overlay(left, right, queries)
+                if report["step_sha256"] != result["step_sha256"] or report[
+                    "png_sha256"
+                ] != attachment.digest(image):
+                    raise ValueError("unbound assembly image")
+                filename = f"{stage}-{len(rows)}.png"
+                (folder / filename).write_bytes(image)
+                row["sections"] = {"image": filename, **report}
+            rows.append(row)
+    return rows
+
+
+def _changes(original, revised, rule):
+    if original.binding["evaluation_id"] != revised.binding["evaluation_id"] or any(
+        original.binding[k] and not revised.binding[k]
+        for k in ("reviewed", "review_variants")
+    ):
+        raise ValueError("replacement changed the task or dropped visual review")
+    changes = []
+    for values in _grid([original.axes]):
+        before, after = original.solid(values), revised.solid(values)
+        result = edits.compare(before, after, rule)
+        edits._validate(result, rule)
+        if result["before_sha256"] != attachment.digest(before) or result[
+            "after_sha256"
+        ] != attachment.digest(after):
+            raise ValueError("unbound assembly repair")
+        changes.append({**result, "values": values})
+    return changes
+
+
+def _status(rows):
+    states = {row["status"] for row in rows}
+    if states == {"clear"}:
+        return "clear"
+    if not states or states - {"clear", "interference", "insufficient_clearance"}:
+        return "unverified"
+    return "rejected"
+
+
+def _evaluate(parts, grid, minimum, queries, folder, replace, rule):
+    audit = {
+        "schema": SCHEMA,
+        "minimum_mm": minimum,
+        "components": {name: item.binding for name, item in parts.items()},
+        "settings": len(grid),
+        "manufacturing_qualified": False,
+    }
+    before = _measure(parts, grid, minimum, queries, folder, "original")
+    audit.update(original=before, status=_status(before))
+    if replace is None:
+        return audit
+    name, path = replace
+    if audit["status"] != "rejected" or not any(
+        name in r["parts"] and r["status"] != "clear" for r in before
+    ):
+        raise ValueError("no confirmed fit failure for the selected part")
+    replacement = Component(path)
+    changes = _changes(parts[name], replacement, rule)
+    after = _measure(
+        {**parts, name: replacement}, grid, minimum, queries, folder, "revised"
+    )
+    status = _status(after)
+    if any(r["status"] == "unverified" for r in changes):
+        status = "unverified"
+    elif status == "clear" and any(r["status"] != "pass" for r in changes):
+        status = "rejected"
+    audit.update(
+        replaced=name,
+        replacement=replacement.binding,
+        scope=rule,
+        changes=changes,
+        revised=after,
+        status=status,
+    )
+    return audit
+
+
+def run(
+    root, components, minimum, *, replace=None, scope=None, sections=(), replay=False
+):
+    """Operator-only: no component source, private gauges or paths in the receipt."""
+    if not 2 <= len(components) <= 4 or number(minimum) < 0:
+        raise ValueError("expected 2..4 parts and nonnegative minimum clearance")
+    paths = {identifier(name): folder for name, folder in components}
+    if len(paths) != len(components):
+        raise ValueError("duplicate component")
+    if (replace is None) != (scope is None) or (
+        replace is not None and replace[0] not in paths
+    ):
+        raise ValueError("one named replacement and a bounded repair scope required")
+    rule = critic.RepairScope(scope).rule if scope is not None else None
+    queries = _queries(sections)
+    sources = list(paths.values())
+    if replace is not None:
+        sources.append(replace[1])
+    if any(root.resolve().is_relative_to(source.resolve()) for source in sources):
+        raise ValueError("keep assembly outputs outside component sessions")
+    if replay:
+        recipes.private(root)
+        saved = loads(critic._artifact(root, "audit.json"))
+    elif root.exists() or root.is_symlink():
+        raise ValueError("expected a new assembly directory")
+    parts = {name: Component(folder) for name, folder in paths.items()}
+    grid = _grid([item.axes for item in parts.values()])
+    # Leave no accepted receipt on interruption. Replay writes only to scratch.
+    with TemporaryDirectory(dir=root.parent) as tmp:
+        folder = Path(tmp)
+        audit = _evaluate(parts, grid, minimum, queries, folder, replace, rule)
+        if replay:
+            if key(audit) != key(saved):
+                raise ValueError("assembly replay mismatch")
+            for path in folder.iterdir():
+                if critic._artifact(root, path.name) != path.read_bytes():
+                    raise ValueError("changed assembly image")
+        else:
+            write(folder / "audit.json", audit)
+            folder.rename(root)
+    rows = audit.get("revised", audit["original"])
+    return {
+        "status": audit["status"],
+        "audit_id": key(audit),
+        "replayed": replay,
+        "settings": len(grid),
+        "pairs_checked": len(rows),
+        "nonclear_pairs": sum(row["status"] != "clear" for row in rows),
+        "manufacturing_qualified": False,
+    }

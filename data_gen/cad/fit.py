@@ -9,17 +9,23 @@ from tempfile import TemporaryDirectory
 from ..isolation import ENV, kernel
 from ..program import number
 from ..strict import loads
-from . import edits
+from . import attachment, edits
 
 
 def check(first, second, minimum):
+    return check_bytes(edits._step(first), edits._step(second), minimum)
+
+
+def check_bytes(first, second, minimum):
+    """Measure the same immutable STEP bytes whose digests enter the audit."""
     if number(minimum) < 0:
         raise ValueError("negative clearance")
     with TemporaryDirectory() as tmp:
         root = Path(tmp)
         hashes = []
-        for name, source in [("a", first), ("b", second)]:
-            raw = edits._step(source)
+        for name, raw in [("a", first), ("b", second)]:
+            if not isinstance(raw, bytes) or not 0 < len(raw) <= attachment.LIMIT:
+                raise ValueError("invalid fit input")
             hashes.append(sha256(raw).hexdigest())
             (root / f"{name}.step").write_bytes(raw)
         subprocess.run(
@@ -37,22 +43,38 @@ def check(first, second, minimum):
     distance = result["distance_mm"]
     overlap = result["overlap_mm3"]
     if overlap is None:
+        if (
+            set(result) != {"distance_mm", "overlap_mm3", "witness"}
+            or distance is not None
+        ):
+            raise ValueError("inconsistent fallback evidence")
         proof = result["witness"]
         if proof is not None and not (
-            len(proof["witness_center_mm"]) == 3
-            and all(map(math.isfinite, proof["witness_center_mm"]))
+            isinstance(proof, dict)
+            and set(proof) == {"witness_center_mm", "witness_width_mm", "witness_mm3"}
+            and _point(proof["witness_center_mm"])
+            and type(proof["witness_width_mm"]) in (float, int)
+            and type(proof["witness_mm3"]) in (float, int)
             and proof["witness_width_mm"] > 0
+            and proof["witness_mm3"] > 0
             and math.isclose(
                 proof["witness_width_mm"] ** 3, proof["witness_mm3"], rel_tol=1e-7
             )
         ):
             raise ValueError("invalid clash witness")
         status = "interference" if proof else "unverified"
-    elif not all(
+    elif set(result) != {"distance_mm", "overlap_mm3", "nearest_mm"} or not all(
         type(v) in (float, int) and math.isfinite(v) and v >= 0
         for v in (overlap, distance)
     ):
         raise ValueError("invalid fit evidence")
+    elif (
+        not isinstance(result["nearest_mm"], list)
+        or len(result["nearest_mm"]) != 2
+        or not all(map(_point, result["nearest_mm"]))
+        or not math.isclose(math.dist(*result["nearest_mm"]), distance, abs_tol=1e-6)
+    ):
+        raise ValueError("inconsistent fit distance")
     elif overlap > 0:
         status = "interference"
     elif distance <= 1e-6:
@@ -68,3 +90,11 @@ def check(first, second, minimum):
         "step_sha256": hashes,
         "manufacturing_qualified": False,
     }
+
+
+def _point(point):
+    return (
+        isinstance(point, list)
+        and len(point) == 3
+        and all(type(v) in (float, int) and math.isfinite(v) for v in point)
+    )

@@ -88,6 +88,58 @@ raster contour, retry once with both models shifted by the same quarter-pixel
 offset in all three coordinates; the report records the actual plane centers.
 These tools do not infer intended changes or register arbitrary frames.
 
+### Static assembly checks across parameter settings
+
+Use `cad-assembly` with **two to four passing component sessions** in a
+common mm coordinate system. Supply the `session` directory of a completed
+`cad-review`, not its parent or just the nominal STEP. Example:
+
+```sh
+./data-gen cad-assembly /private/baseline \
+  --part housing /private/housing/session --part insert /private/insert/session \
+  --minimum-mm 0.3 --section 22 10 10 34
+```
+
+The operator keeps the inputs and output private. Each session must pass
+corpus replay, including the hidden engineering checks. Equal parameter names
+link components: the nominal value and set of values must match exactly
+(including JSON number representation). Other axes vary independently. Fixed
+components participate at every setting. Components and axes are ordered by
+name, with nominal first and the remaining axis values sorted. The limit is
+64 combined settings and 192 pair checks per assembly version. No sampling.
+
+The command writes `audit.json` in a new, owner-only directory. `original`
+contains every unordered pair at each setting, with the actual STEP digests,
+distance and overlap evidence. A global minimum applies to all pairs. Only
+`clear` exits zero. Interference or insufficient clearance rejects the fit;
+contact or an inconclusive measurement prevents clearance. Invalid inputs or
+worker errors can stop the command without producing an audit.
+
+Optionally supply up to three `--section X Y Z WIDTH` requests in mm. Each
+pair gets a PNG: one row per center, columns normal to X, Y and Z. Navy is
+the first named part in that row's `parts` list, cyan the second, red their
+shared pixels. White is empty. These slices can miss clashes. The fit decision
+uses the solids, not pixel counts. Do not share private sections with an
+external reviewer without separate authorization.
+
+To check a proposed correction, repeat the baseline command with a **new**
+output directory and add `--replace insert /private/corrected/session
+--repair-scope /private/scope.json`. The selected part must have a confirmed
+fit failure. Its replacement must pass a separate session on the same task
+without dropping prior visual or variant review requirements. The
+[repair scope](viewport.md#protect-material-outside-a-repair) limits net
+changes at each local parameter setting. `changes` records the comparisons;
+`revised` records all pairs again, including the unchanged components. Clear
+pair distances cannot override a failed scope. The command neither edits
+source sessions nor exports or promotes an assembly automatically.
+
+To verify an existing audit, repeat its command and directory with `--replay`.
+This reruns the component, fit and optional locality checks and compares the
+audit and requested PNGs. Keep the returned `audit_id` separately if you need
+to identify a specific run. This is a static separation test, not proof of
+engagement, intended positioning, sealing, collision-free motion, tolerances
+under load or manufacturing qualification.
+
 ## Resumable offline design review
 
 `cad-review` takes a private task and an editable feature array. No running

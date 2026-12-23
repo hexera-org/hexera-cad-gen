@@ -77,6 +77,29 @@ def main(argv=None):
     fit.add_argument("first", type=Path)
     fit.add_argument("second", type=Path)
     fit.add_argument("--minimum-mm", type=float, required=True)
+    assembly = commands.add_parser(
+        "cad-assembly",
+        help="replay component sessions and check all static fits across their shared grid",
+    )
+    assembly.add_argument("directory", type=Path)
+    assembly.add_argument(
+        "--part", nargs=2, metavar=("NAME", "SESSION"), action="append", required=True
+    )
+    assembly.add_argument("--minimum-mm", type=float, required=True)
+    assembly.add_argument("--replace", nargs=2, metavar=("NAME", "NEW_SESSION"))
+    assembly.add_argument("--repair-scope", type=Path)
+    assembly.add_argument(
+        "--section",
+        nargs=4,
+        type=float,
+        metavar=("X", "Y", "Z", "WIDTH"),
+        action="append",
+    )
+    assembly.add_argument(
+        "--replay",
+        action="store_true",
+        help="verify an existing audit against the supplied sessions",
+    )
     paired = commands.add_parser(
         "cad-section-diff", help="local material-change sections in a common frame"
     )
@@ -300,6 +323,20 @@ def main(argv=None):
             result, image = compare(caller / args.before, caller / args.after)
             with (caller / args.image).open("xb") as stream:
                 stream.write(image)
+        elif args.command == "cad-assembly":
+            from data_gen.cad import assembly
+
+            result = assembly.run(
+                caller / args.directory,
+                [(name, caller / path) for name, path in args.part],
+                args.minimum_mm,
+                replace=(args.replace[0], caller / args.replace[1])
+                if args.replace
+                else None,
+                scope=_input(caller / args.repair_scope) if args.repair_scope else None,
+                sections=args.section or [],
+                replay=args.replay,
+            )
         elif args.command == "cad-fit":
             from data_gen.cad.fit import check
 
@@ -445,7 +482,7 @@ def main(argv=None):
             result["status"]
             not in ("awaiting_author", "awaiting_reviewer", "passed_checks")
         )
-    if args.command == "cad-fit":
+    if args.command in ("cad-fit", "cad-assembly"):
         return int(result["status"] != "clear")
     if args.command == "cad-plan":
         return int(result["status"] not in ("planned", "sampled"))
