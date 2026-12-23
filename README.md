@@ -29,6 +29,8 @@ the cutting orders for pockets sharing a concave or curved opening. Set
 `roughing_radius_mm` to compare bulk removal and finishing within each layer.
 If no cutter meets the individual remnant limit, try [scoped mouth rounding](docs/session.md#branching-cavity-mouth-rounding)
 with protected interfaces and explicit corner windows.
+For a blocked holder, [branching cavity relief](docs/session.md#branching-cavity-holder-relief)
+can widen one authorized mouth wall without moving the lower pockets.
 
 ```sh
 ./data-gen cad-session examples/goal.txt /private/new-run --from-goal \

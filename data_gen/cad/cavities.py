@@ -456,7 +456,12 @@ def plan(row, query, bounds, facts):
             tool["holder_radius_mm"] + tool["holder_clearance_mm"]
         )
         if margin < EPS:
-            return {"level": i, "holder_level": j, "clearance_mm": margin}, None
+            return {
+                "level": i,
+                "holder_level": j,
+                "tool_index": a,
+                "clearance_mm": margin,
+            }, None
         return None, {"level": j, "clearance_mm": margin}
 
     @cache

@@ -207,7 +207,64 @@ def _matches(loops, shape, floor, axis, measured):
     return not pending
 
 
-def _tree_floor(shape, report, bounds, query):
+def _holder_wall(outer, child, issue, tool, to_local):
+    """Explain a measured holder deficit by one finite, straight flank."""
+    ring = cavities._decode(child["contours_uv"])[0]
+    if (
+        child["parent"] != 0
+        or len(ring) != 4
+        or any(
+            e.bulge or abs(e.unit @ ring[j - 1].unit) > 1e-9 for j, e in enumerate(ring)
+        )
+    ):
+        return None
+    points = np.array([to_local(e.a) for e in ring])
+    required = (
+        tool["holder_radius_mm"]
+        + tool["holder_clearance_mm"]
+        - tool["cutter_radius_mm"]
+    )
+    matches = []
+    for j, e in enumerate(outer):
+        if any(
+            abs(e.unit @ outer[k].unit) > 1e-9 for k in (j - 1, (j + 1) % len(outer))
+        ):
+            continue
+        along = (points - e.a) @ e.unit
+        gaps = (points - e.a) @ e.left
+        gap = float(min(gaps))
+        if (
+            min(along) > 0
+            and max(along) < e.length
+            and gap > 0
+            and np.count_nonzero(abs(gaps - gap) < 1e-7) == 2
+            and abs(gap - required - issue["clearance_mm"]) < 1e-7
+        ):
+            matches.append(j)
+    return matches[0] if len(matches) == 1 else None
+
+
+def _relieve(shape, failed):
+    walls = {f.get("wall") for f in failed}
+    if None in walls or len(walls) != 1 or len({f["side"] for f in failed}) != 1:
+        return
+    (j,) = walls
+    deficit = max(-f["defect"]["clearance_mm"] for f in failed)
+    outer = _contours(shape)[0]
+    edge = outer[j]
+    for allowance in (0.05, 0.25, 0.5):
+        offset = round(deficit + allowance, 9)
+        candidate = shape.copy()
+        for k in (j, (j + 1) % len(outer)):
+            start = sketch.header(shape) + 1 + 2 * k
+            candidate[start : start + 2] = (outer[k].a - offset * edge.left).tolist()
+        yield (
+            {"wall": j, "extension_mm": offset, "length_mm": float(edge.length)},
+            candidate,
+        )
+
+
+def _tree_floor(shape, report, bounds, query, relief=False):
     """Bind the named cut to the entire measured opening, including islands."""
     if report["status"] not in ("pass", "fail"):
         raise ValueError("unverified tree")
@@ -243,12 +300,32 @@ def _tree_floor(shape, report, bounds, query):
         "islands": mouth["islands"],
     }
     if report["status"] == "pass":
+        if relief:
+            result["holder_margins"] = [
+                {"child": p["level"], "tool_index": p["tool_index"], **margin}
+                for p in report["plan"]
+                for margin in p["holder_margins"]
+            ]
         return {
             **result,
             **report["summary"],
             "tools": [p["tool_index"] for p in report["plan"]],
         }
     defect = report["defect"]
+    if relief:
+        result["defect"] = defect
+        if defect.get("holder_level") == 0 and defect["clearance_mm"] <= 0:
+            result["wall"] = _holder_wall(
+                loops[0],
+                nodes[defect["level"]],
+                defect,
+                query["tools"][defect["tool_index"]],
+                lambda p: (
+                    frame[:, :2].T
+                    @ (basis @ p + normal * (plane - mouth["depth_mm"]) - shape[1:4])
+                ),
+            )
+        return result
     result["corners"] = []
     if "layers" not in defect:
         return {**result, "defect": defect}
@@ -336,7 +413,7 @@ def _tree_unchanged(before, after):
             raise ValueError("changed protected cavity boundary")
 
 
-def _floor(case, row, source_index):
+def _floor(case, row, source_index, relief=False):
     """Bind the measured floor or tree mouth to the edited cut at this setting."""
     query = case["discover_access"]
     report = discovery.feedback(
@@ -349,7 +426,11 @@ def _floor(case, row, source_index):
     )
     if query.get("cavity_tree"):
         return _tree_floor(
-            case["steps"][source_index]["shape"], report, case["spec"]["bounds"], query
+            case["steps"][source_index]["shape"],
+            report,
+            case["spec"]["bounds"],
+            query,
+            relief,
         )
     if query.get("stepped"):
         if report["status"] not in ("pass", "fail"):
@@ -492,7 +573,12 @@ def run(previous, action, public, root, contract, confirm):
         raise ValueError("cannot freeze parametric outline")
     query = discovery.contract(action["discover_access"])
     tree = query.get("cavity_tree", False)
-    if tree and "maximum_remnant_mm3" not in query:
+    relief = action.get("holder_relief", False)
+    if type(relief) is not bool or (
+        relief and (not tree or not query.get("residual_map") or shape[0] == "box")
+    ):
+        raise ValueError("holder relief needs a mapped tree and polygon mouth")
+    if tree and not relief and "maximum_remnant_mm3" not in query:
         raise ValueError("tree redesign needs a mapped remnant limit")
     stack = query.get("stepped", False)
     if stack and shape[0] != "box":
@@ -505,7 +591,7 @@ def run(previous, action, public, root, contract, confirm):
         {
             "windows": action["change_windows"],
             "minimum_change_mm3": 1e-8,
-            "mode": "remove" if stack else "add" if tree else "either",
+            "mode": "remove" if stack or relief else "add" if tree else "either",
         }
     )
     grid = repair.settings(public["parameters"])
@@ -543,7 +629,7 @@ def run(previous, action, public, root, contract, confirm):
                 elif not explore.consistent(nominal, selection):
                     trial["selection_changed"] = True
                     return trial
-                floor = _floor(case, row, pos)
+                floor = _floor(case, row, pos, relief)
                 trial["settings"].append(floor)
                 signatures.add(measurement_key(row["facts"]))
                 if not index:
@@ -575,7 +661,22 @@ def run(previous, action, public, root, contract, confirm):
                 if diff["status"] != "pass":
                     trial.update(status=diff["status"], failed=["change_windows"])
                     return trial
-                if tree:
+                if relief:
+                    pieces = diff["removed"]["pieces"]
+                    expected = (
+                        details["length_mm"]
+                        * details["extension_mm"]
+                        * floor["depth_mm"]
+                    )
+                    if (
+                        type(pieces) is not int
+                        or pieces != 1
+                        or not math.isclose(
+                            floor["removed_mm3"], expected, rel_tol=1e-8, abs_tol=1e-7
+                        )
+                    ):
+                        raise ValueError("unexpected wall relief")
+                elif tree:
                     pieces = diff["added"]["pieces"]
                     if type(pieces) is not int or pieces != len(details["corners"]):
                         raise ValueError("unexpected corner count")
@@ -623,7 +724,9 @@ def run(previous, action, public, root, contract, confirm):
     if len(originals) != len(grid) or baseline["status"] != "fail":
         return previous, feedback
     failed = [f for _, _, f, _ in originals if f["status"] == "fail"]
-    if tree:
+    if relief:
+        candidates = _relieve(shape, failed)
+    elif tree:
         candidates = _round_mouth(shape, failed, query["tools"])
     elif stack:
         candidates = stepped.widen(shape, failed, query["tools"])

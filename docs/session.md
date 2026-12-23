@@ -232,7 +232,7 @@ sessions of `--candidates`. For example, for a 30 × 20 × 6 envelope with
   each final region must meet the cap and `peak_remnant_mm3` records the
   largest across settings. Promotion rechecks the full tree. Compare
   complete programs using `explore`; [mouth rounding](#branching-cavity-mouth-rounding)
-  is the only automatic tree edit. The rectangular `stepped` mode remains separate.
+  and [holder relief](#branching-cavity-holder-relief) are separate automatic edits.
 * Results in `feedback.candidates` are zero-based and in input order. The
   overall `pass` means **at least one** passed. Only programs with confirmed
   STEP reports, all checks passing across the sample, consistent finish and
@@ -794,6 +794,26 @@ lower contours, depths and dependencies, and compares the STEP difference
 against the authorized windows, number of added pieces and analytical added volume. It minimizes
 the worst then total changed volume among passing trials. Review `selected`
 and `trials`; `submit` is still separate.
+
+### Branching cavity holder relief
+
+Build [branching-pocket.json](../examples/branching-pocket.json)'s program
+with its stated bounds, then send [cavity-relief.json](../examples/cavity-relief.json).
+This action uses an 8 mm radius holder on the fine cutter. It opts into
+**removal only** with `holder_relief:true` on `redesign`, not inside
+`discover_access`. Require `staged:true`, `cavity_tree:true`, `residual_map:true`
+and a floor threshold. A remnant cap is optional and never authorizes rounding
+in this mode. A passing tool assignment keeps the original design.
+
+Target a literal `profile` or `profile3d` mouth. The reported holder shortfall
+must match a single straight wall with perpendicular neighbors opposite a
+rectangular direct child. All failed samples must implicate the same source
+edge (`wall`, zero-based). Hexera moves the entire edge outward by the worst
+deficit plus 0.05, 0.25 or 0.5 mm. It checks the full tree again, preserves
+lower boundaries and islands, and requires a single removed piece matching
+the expected strip volume inside the authorized windows. Protect required
+lands with material gauges. Inspect `holder_margins` on passing settings.
+Use `explore` for alternatives that move a pocket or need multiple wall edits.
 
 ### Relieving a stepped opening
 
