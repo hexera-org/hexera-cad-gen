@@ -278,9 +278,30 @@ class ViewportTests(unittest.TestCase):
         for mode in ("left", "right", "above", "below", "normals"):
             self.assertIn("flat_tone", panels[mode]["warnings"])
         self.assertGreater(panels["depth"]["tone_range"], 150)
+        _, studio = viewport.inspect(
+            self.root / "preview/part.step", {"direction": [0, 0, 1]}
+        )
+        # The central row crosses two pocket boundaries as well as the silhouette.
+        row = zlib.decompress(studio[41:-16])[160 * 964 : 161 * 964]
+        self.assertEqual(row.count(bytes([26, 46, 66])), 4)
         self.assertAlmostEqual(
             panels["depth"]["depth_range_px"] * report["width_mm"] / 321, 0.02, places=5
         )
+
+    def test_split_sloped_plane_has_no_false_step(self):
+        import numpy as np
+
+        from data_gen.cad.view_worker import step_edges
+
+        face = np.array([[1, 2], [3, 4]])
+        depth = np.array([[0.0, 0.5], [0.25, 0.75]])
+        normals = np.tile([-0.5, -0.25, 1.0], (2, 2, 1))
+        normals /= np.linalg.norm(normals, axis=2)[:, :, None]
+        for axis in (0, 1):
+            self.assertFalse(step_edges(face, depth, normals, axis).any())
+        depth[1, 1] += 0.05
+        for axis in (0, 1):
+            self.assertEqual(step_edges(face, depth, normals, axis).sum(), 1)
 
     def test_equal_legacy_shading_has_alternative_evidence(self):
         import numpy as np

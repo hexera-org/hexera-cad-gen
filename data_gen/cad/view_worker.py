@@ -303,6 +303,24 @@ def project(tris, owners, direction, focus, width, options, vertices):
     return basis, normals, depth, face, cropped, shading
 
 
+def step_edges(face, depth, normals, axis):
+    # Neighboring parallel faces can have identical color despite a shallow
+    # recess. Measure separation normal to the tangent plane, not raw delta Z:
+    # a continuous, tilted plane split into CAD faces must not acquire a seam.
+    lo, hi = (slice(None, -1), slice(1, None))
+    tags = face.swapaxes(0, axis)
+    changed = (tags[lo] != tags[hi]) & (tags[lo] > 0) & (tags[hi] > 0)
+    result = np.zeros_like(changed)
+    if changed.any():
+        z = depth.swapaxes(0, axis)
+        delta = z[hi][changed] - z[lo][changed]
+        n = normals.swapaxes(0, axis)
+        a, b = n[lo][changed], n[hi][changed]
+        aligned = np.linalg.norm(a - b, axis=1) < 1e-5
+        result[changed] = aligned & (np.abs(a[:, 1 - axis] + delta * a[:, 2]) > 0.01)
+    return result.swapaxes(0, axis)
+
+
 def panel(projection, mode, edges):
     basis, normals, depth, face, cropped, shading = projection
     side = len(depth)
@@ -318,6 +336,7 @@ def panel(projection, mode, edges):
                 np.linalg.norm(np.diff(normals, axis=axis), axis=2) > 0.12
             )
             cuts = np.abs(np.diff(np.where(visible, depth, 0), axis=axis)) > 6
+            cuts |= step_edges(face, depth, normals, axis)
             line = np.pad(
                 sharp | cuts, ((0, 1), (0, 0)) if axis == 0 else ((0, 0), (0, 1))
             )

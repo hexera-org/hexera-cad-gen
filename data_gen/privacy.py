@@ -6,6 +6,14 @@ from urllib.parse import unquote
 from .ledger import Halt
 
 FIELDS = {
+    "reviewer": {
+        "instructions",
+        "brief",
+        "parameters",
+        "spec",
+        "images",
+        "can_request_view",
+    },
     "requirements": {"instructions", "brief", "parameters"},
     "author": {
         "instructions",

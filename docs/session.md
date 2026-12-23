@@ -2,6 +2,8 @@
 
 See [offline STEP views and localization audits](viewport.md) for optional
 author-directed cameras, visual feedback and external quality screening.
+For a single supplied offline task, `--reviewer ABSOLUTE_SCRIPT` adds a
+[separate visual review before hidden checks](viewport.md#independent-offline-reviewer).
 
 ## From a goal to a design
 

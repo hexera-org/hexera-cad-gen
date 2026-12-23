@@ -65,6 +65,11 @@ def main(argv=None):
     session.add_argument("directory", type=Path)
     session.add_argument("--author", required=True)
     session.add_argument(
+        "--reviewer",
+        type=Path,
+        help="absolute path to a separate offline Python visual reviewer",
+    )
+    session.add_argument(
         "--require-visual-sample",
         action="store_true",
         help="require a current sampled nominal overview before offline submission",

@@ -21,6 +21,7 @@ from . import (
     batch,
     bores,
     brep,
+    critic,
     cubics,
     discovery,
     edits,
@@ -764,6 +765,7 @@ def evaluate(
     origin_id=None,
     challenge_edits=False,
     progress=None,
+    reviewed_geometry=None,
 ):
     seen = set()
     manifest = []
@@ -805,6 +807,11 @@ def evaluate(
         except (ValueError, TypeError, KeyError, IndexError, ArithmeticError, OSError):
             return {"status": "unverified", "checked": i + 1}
         if not i:
+            if (
+                reviewed_geometry is not None
+                and row["step_sha256"] != reviewed_geometry
+            ):
+                return {"status": "unverified", "checked": 1, "stage": "review_replay"}
             nominal, first = step, case
             if progress is not None:
                 progress["nominal"] = True
@@ -937,7 +944,17 @@ def evaluate(
     }
 
 
-def run(task, root, propose, identity, turns=10, *, origin=None, candidate=None):
+def run(
+    task,
+    root,
+    propose,
+    identity,
+    turns=10,
+    *,
+    origin=None,
+    candidate=None,
+    reviewer=None,
+):
     task = deepcopy(task)
     grid, spec = validate(task)
     record, program = draft(
@@ -949,6 +966,7 @@ def run(task, root, propose, identity, turns=10, *, origin=None, candidate=None)
         task=task,
         origin=origin,
         candidate=candidate,
+        reviewer=reviewer,
     )
     if program is None:
         return record
@@ -956,7 +974,16 @@ def run(task, root, propose, identity, turns=10, *, origin=None, candidate=None)
 
 
 def draft(
-    public, root, propose, identity, turns, *, task=None, origin=None, candidate=None
+    public,
+    root,
+    propose,
+    identity,
+    turns,
+    *,
+    task=None,
+    origin=None,
+    candidate=None,
+    reviewer=None,
 ):
     """Public authoring only. Blind runs supply no task until all drafts close."""
     validate_public(public)
@@ -1005,6 +1032,15 @@ def draft(
         )
     if require_sample:
         instructions += " Submit only after a sampled nominal overview on this revision. Unavailable or incomplete views block submission."
+    if reviewer is not None:
+        if candidate is not None or origin is not None or task is None:
+            raise ValueError("review requires a single supplied task")
+        record["reviews"] = []
+        instructions += (
+            " Submission triggers independent nominal image review. Reserve turns to repair or restore and resubmit. "
+            "feedback.review is an advisory visual suspicion; verify before editing. Pixels are panel-local x,y. "
+            "Change the design before resubmitting. Three reviews maximum."
+        )
     if candidate is not None:
         index, count = candidate
         record["candidate_index"] = index
@@ -1058,6 +1094,40 @@ def draft(
                     == {k: v[0] for k, v in public["parameters"].items()}
                 ):
                     return save(status="visual_sample_required"), None
+                if reviewer is not None:
+                    rounds = record["reviews"]
+                    if len(rounds) >= critic.ROUNDS or any(
+                        r["program_id"] == key(program) for r in rounds
+                    ):
+                        return save(status="review_blocked"), None
+                    review = {
+                        "turn": turn,
+                        "revision": active,
+                        "program_id": key(program),
+                        "values": {k: v[0] for k, v in public["parameters"].items()},
+                        "adapter_sha256": reviewer.digest,
+                    }
+                    rounds.append(review)
+                    finding = critic.review(
+                        public,
+                        folder / "review",
+                        reviewer,
+                        review,
+                        lambda target, values, program=program: measure(
+                            program, public["bounds"], values, [], target
+                        ),
+                        rounds[:-1],
+                    )
+                    write(folder / "review.json", review)
+                    save()
+                    if finding is not None:
+                        feedback = {"status": "suspected", "review": finding}
+                        write(folder / "observation.json", feedback)
+                        if turn == turns or len(rounds) == critic.ROUNDS:
+                            return save(status="review_blocked"), None
+                        continue
+                    if review["status"] != "no_issue_observed":
+                        return save(status="review_unverified"), None
                 break
             base = program
             restored = None
@@ -1247,6 +1317,14 @@ def adjudicate(
 ):
     if record["status"] != "submitted" or key(program) != record["program_id"]:
         raise ValueError("changed submission")
+    reviewed_geometry = None
+    if "reviews" in record:
+        try:
+            reviewed_geometry = critic.confirmed(root, record, program, grid[0])
+        except (ValueError, KeyError, TypeError, IndexError, OSError):
+            record.update(status="review_unverified")
+            write(root / "result.json", record)
+            return record
     if "evaluation_id" not in record:
         write(root / "task.json", task)
         record["evaluation_id"] = key(task)
@@ -1263,6 +1341,7 @@ def adjudicate(
             origin_id=record.get("origin_id"),
             challenge_edits=challenge_edits,
             progress=progress,
+            reviewed_geometry=reviewed_geometry,
         )
     except (ValueError, TypeError, OverflowError):
         result = {"status": "invalid_submission"}
@@ -1357,9 +1436,20 @@ def dispatch(args, caller):
         return author.adapter(argv, req, 120)
 
     offline.require_visual_sample = args.require_visual_sample
-    offline.visual_feedback = args.visual_feedback or args.require_visual_sample
+    offline.visual_feedback = (
+        args.visual_feedback or args.require_visual_sample or args.reviewer is not None
+    )
     if offline.visual_feedback and (from_goal or args.candidates != 1):
         raise ValueError("visual feedback requires one offline task")
+    if args.reviewer is not None:
+        return run(
+            data,
+            directory,
+            offline,
+            args.author,
+            args.turns,
+            reviewer=critic.Reviewer(args.reviewer, path, argv),
+        )
     if from_goal:
         from .invention import generate
 

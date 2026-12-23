@@ -72,6 +72,10 @@ digests. Unavailable or truncated cases make the command exit nonzero.
 
 This is a software depth buffer over a Gmsh surface mesh, not a CAD drawing.
 Dark outlines are estimated from depth and normal changes, not exact edges.
+Parallel visible faces separated along the surface normal by over 0.01 pixel
+pitch also receive an outline. This can expose an otherwise flat-looking
+pocket without adding a seam to a continuous tilted plane. It cannot reveal a
+hidden underside or measure the step. Compare opposite views and depth.
 Fine details may be invisible; zoom alone does not refine the mesh. Inputs
 over 32 MiB, more than 50,000 entities, more than 100,000 triangles or workers
 exceeding 40 seconds are unsupported. If the requested fine mesh exceeds
@@ -101,6 +105,75 @@ overview of the active revision at the first value of each public parameter.
 Otherwise submission stops with `visual_sample_required`. Request the overview
 again after a detail view or edit. A part with internal faces may never meet
 this strict exterior-only policy. It cannot certify suitability for manufacturing.
+
+## Independent offline reviewer
+
+`cad-session TASK NEW_DIRECTORY --author NAME --reviewer ABSOLUTE_SCRIPT
+--turns 8 --command ABSOLUTE_EXECUTABLE ...` enables the author camera tools
+and a separate submission gate. Supply a trusted standalone Python reviewer
+(up to 1 MiB) distinct from the task and author files. The script is frozen
+at launch. Each call gets a new offline sandbox with the pinned runtime and
+review script only, 120 seconds, and at most 4096 bytes of JSON output.
+Do not store tasks or answers in shared runtimes. No network, paid dispatch,
+other starts or generated briefs. Process separation does not imply different
+models, and no vision model is bundled.
+
+On `submit`, rebuild the nominal geometry with no private gauges. Send the
+reviewer one JSON object via stdin: `instructions`, public `brief`, `parameters`,
+`spec` (bounds and nominal values), `images`, and `can_request_view`. Images
+contain `png_hex`, pose, panel order, coverage and status, not the program,
+author feedback, analytic defect predictions, private checks or their results.
+Decode PNG bytes and pass them as images, not text. The first image is `full`.
+The reviewer can return one camera request, for example:
+
+```json
+{"camera":{"direction":[0,0,1],"mode":"compare","detail":true}}
+```
+
+The next request contains both images. A direction is mandatory for the extra
+view; `extended` is not allowed. Final responses have exactly one of these forms:
+
+```json
+{"verdict":"suspected","code":"missing","image":0,"panel":"top","pixel":[160,160]}
+```
+
+```json
+{"verdict":"no_issue_observed"}
+```
+
+```json
+{"verdict":"unverified"}
+```
+
+Allowed codes: `missing`, `unexpected`, `misplaced`, `wrong_size`, `blocked`,
+`thin`, `other`. The zero-based pixel is local to the named panel. Only a
+validated suspicion and its camera frame go back to the author in `feedback.review`.
+The author can measure, edit or restore an earlier revision, then submit again.
+Each submission consumes one author turn. Allow up to three review rounds
+(at most six additional reviewer calls). Repeated programs and identical
+nominal STEP payloads cannot buy another verdict. No automatic edits.
+
+Empty images, a downgraded detail mesh, malformed replies and adapter failures
+block release. A reviewer cannot clear an incomplete overview, even with a
+closeup. This deliberately excludes many internally complex designs. Review
+only covers nominal geometry; hidden checks still cover the entire grid.
+Each submission turn stores private `review.json`, the rebuilt preview, PNGs
+and reports under `review/`. `result.json` records `reviews` separately from
+author-requested `visual_evidence`. The final review must match the active
+revision, images, raw STEP and the independently rebuilt nominal STEP (ignoring
+only exporter time) before release. This is neither a manufacturing sign-off
+nor proof that the adapter actually interpreted the pixels.
+
+### Shuffled visibility diagnostic
+
+From the checkout run the pinned `python -B -m ops.visual_trials generate NEW_DIR`.
+Read the public brief and studio sheet only. Record a row-major JSON list of
+12 class names or `uncertain` in `first.json`. Then add the depth and underside
+sheets and record `second.json`. Keep `private.json` away from reviewers and
+run `python -B -m ops.visual_trials score NEW_DIR` only after both predictions
+are fixed. This is a manual protocol, not access control. It repeats each of
+six shallow-pocket variants twice, not 12 independent designs. It measures
+visibility, not industrial defect accuracy.
 
 ## External localization audit
 
