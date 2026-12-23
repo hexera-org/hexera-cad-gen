@@ -27,9 +27,12 @@ class ViewportTests(unittest.TestCase):
             {"edges": 1},
             {"filename": "output"},
             {"mode": "unknown"},
+            {"mode": "compare"},
             {"detail": True},
             {"preset": "axis", "direction": [1, 0, 0]},
             {"cutaway": 1},
+            {"extended": 1},
+            {"cad_normals": True},
         ]:
             with self.subTest(query=query), self.assertRaises(ValueError):
                 viewport.camera(query)
@@ -171,6 +174,13 @@ class ViewportTests(unittest.TestCase):
         session.measure([STOCK, cavity], TASK["public"]["bounds"], {}, [], self.root)
         step = self.root / "preview/part.step"
         report, _ = viewport.inspect(step, {})
+        deep, _ = viewport.inspect(step, {"extended": True})
+        self.assertEqual(report["mesh_sha256"], deep["mesh_sha256"])
+        self.assertEqual(deep["extended"]["inner_shell_count"], 1)
+        hit = deep["extended"]["review"][0]
+        self.assertEqual(hit["kind"], "inner_shell")
+        for x, y in zip(hit["point_mm"], [15, 10, 3], strict=True):
+            self.assertAlmostEqual(x, y)
         self.assertEqual(report["coverage"]["total_faces"], 12)
         for item in report["coverage"]["followups"]:
             viewport.camera(item["camera"])
@@ -197,6 +207,80 @@ class ViewportTests(unittest.TestCase):
             step, {"direction": [0, 0, 1], "focus_mm": [100, 100, 0]}
         )
         self.assertIn("empty", missed["views"]["custom"]["warnings"])
+
+    def test_extended_wall_checks_material_not_open_slots(self):
+        for name, cut, expected in [
+            ("pocket", ["box", 5, 5, 0.2, 10, 10, 7], "fail"),
+            ("slot", ["box", 5, 5, 3, 10, 0.2, 4], "pass"),
+        ]:
+            with self.subTest(name=name):
+                root = self.root / name
+                root.mkdir()
+                session.measure(
+                    [STOCK, {"id": name, "op": "cut", "shape": cut}],
+                    TASK["public"]["bounds"],
+                    {},
+                    [],
+                    root,
+                )
+                step = root / "preview/part.step"
+                baseline, _ = viewport.inspect(step)
+                deep, _ = viewport.inspect(step, extended=True)
+                self.assertEqual(deep["findings"], baseline["findings"])
+                checks = deep["extended"]
+                self.assertEqual(checks["inner_shell_count"], 0)
+                self.assertEqual(checks["wall_screen"]["status"], expected)
+                if expected == "fail":
+                    self.assertAlmostEqual(checks["review"][0]["measured_mm"], 0.2)
+                    self.assertAlmostEqual(checks["review"][0]["point_mm"][2], 0.1)
+
+    def test_adjacent_hits_can_be_distinct(self):
+        from data_gen.cad.view_worker import nearby, review_queue
+
+        hits = [
+            {"point_mm": [x, 0, 0], "relative_size": 0.0005}
+            for x in (0, 0.001, 0.12, 0.23)
+        ]
+        self.assertEqual(nearby(hits, hits[:1], 100), hits[2:])
+        duplicate = {"kind": "thin_material", "point_mm": [1e-6, 0, 0]}
+        self.assertEqual(review_queue([duplicate, *hits]), [duplicate, *hits[1:]])
+
+    def test_cad_normals_do_not_change_coverage_or_depth(self):
+        cylinder = {"id": "shaft", "op": "add", "shape": ["z", 15, 10, 0, 6, 6]}
+        session.measure([cylinder], TASK["public"]["bounds"], {}, [], self.root)
+        step = self.root / "preview/part.step"
+        camera = {"direction": [0, 1, 0], "edges": False}
+        raw, faceted = viewport.inspect(step, camera)
+        cad, shaded = viewport.inspect(step, {**camera, "cad_normals": True})
+        self.assertNotEqual(faceted, shaded)
+        for field in ("mesh_sha256", "coverage"):
+            self.assertEqual(raw[field], cad[field])
+        images = [
+            viewport.inspect(step, {**camera, "mode": "depth", "cad_normals": flag})[1]
+            for flag in (True, False)
+        ]
+        self.assertEqual(*images)
+
+    def test_shallow_floor_needs_depth_not_relighting(self):
+        recess = {"id": "groove", "op": "cut", "shape": ["box", 10, 5, 5.98, 10, 10, 1]}
+        session.measure([STOCK, recess], TASK["public"]["bounds"], {}, [], self.root)
+        report, image = viewport.inspect(
+            self.root / "preview/part.step", {"direction": [0, 0, 1], "mode": "compare"}
+        )
+        self.assertEqual(int.from_bytes(image[16:20], "big"), 963)
+        self.assertEqual(int.from_bytes(image[20:24], "big"), 642)
+        panels = report["views"]
+        self.assertEqual(len({p["visible_pixels"] for p in panels.values()}), 1)
+        self.assertEqual(
+            report["panel_order"],
+            ["left", "right", "normals", "above", "below", "depth"],
+        )
+        for mode in ("left", "right", "above", "below", "normals"):
+            self.assertIn("flat_tone", panels[mode]["warnings"])
+        self.assertGreater(panels["depth"]["tone_range"], 150)
+        self.assertAlmostEqual(
+            panels["depth"]["depth_range_px"] * report["width_mm"] / 321, 0.02, places=5
+        )
 
     def test_equal_legacy_shading_has_alternative_evidence(self):
         import numpy as np
@@ -274,7 +358,9 @@ class ViewportTests(unittest.TestCase):
         def scan(path, *, expected):
             self.assertEqual(hashlib.sha256(path.read_bytes()).hexdigest(), expected)
             return {
-                "findings": [{"point_mm": [0] * 3}] if expected == sample else []
+                "findings": [{"kind": "small_face", "point_mm": [0] * 3}]
+                if expected == sample
+                else []
             }, None
 
         with patch.object(defect_audit, "inspect", scan):
@@ -290,3 +376,29 @@ class ViewportTests(unittest.TestCase):
             self.assertEqual(result["controls_flagged"], 0)
             with self.assertRaises(ValueError):
                 defect_audit.run(manifest, dataset / "output")
+
+        def extended_scan(path, *, expected, extended):
+            self.assertTrue(extended)
+            raw, _ = scan(path, expected=expected)
+            raw["extended"] = {
+                "inner_shell_count": 0,
+                "wall_screen": {"status": "unverified"},
+                "review": [
+                    {"kind": "inner_shell", "point_mm": [2, 0, 0]},
+                    *raw["findings"],
+                ],
+                "nearby": [],
+                "remaining_small_hits": 0,
+                "shells_truncated": False,
+            }
+            return raw, None
+
+        with patch.object(defect_audit, "inspect", extended_scan):
+            extended = defect_audit.run(manifest, self.root / "extended", extended=True)
+            self.assertEqual(extended["unverified_files"], 2)
+            self.assertEqual(
+                extended["review_budgets"]["1"], {"localized": 0, "findings": 1}
+            )
+            self.assertEqual(
+                extended["review_budgets"]["3"], {"localized": 1, "findings": 2}
+            )

@@ -51,7 +51,7 @@ def new_points(candidate, reference):
     ]
 
 
-def run(manifest, out):
+def run(manifest, out, *, extended=False):
     root = manifest.resolve(strict=True).parents[2]
     if out.resolve().is_relative_to(root):
         raise ValueError("keep audit outside dataset")
@@ -75,10 +75,29 @@ def run(manifest, out):
             inputs[digest] = path
     out.mkdir(mode=0o700)
     predictions = {}
+    unverified = 0
+    truncated = 0
+    budgets = (1, 3, 5, 8)
+    workload = Counter()
+    localized = Counter()
     with (out / "predictions.jsonl").open("x") as stream:
         for digest, path in sorted(inputs.items()):
-            report, _ = inspect(path, expected=digest)
+            report, _ = inspect(
+                path, expected=digest, **({"extended": True} if extended else {})
+            )
             predictions[digest] = report["findings"]
+            if extended:
+                extra = report["extended"]
+                predictions[digest] = extra["review"]
+                unverified += int(
+                    extra["inner_shell_count"] is None
+                    or extra["wall_screen"]["status"] == "unverified"
+                )
+                truncated += int(
+                    extra["shells_truncated"]
+                    or bool(extra["remaining_small_hits"])
+                    or bool(extra["nearby"])
+                )
             print(json.dumps(report, allow_nan=False), file=stream, flush=True)
     # All predictions closed before reading any answer records.
     totals = Counter()
@@ -113,6 +132,11 @@ def run(manifest, out):
         points = [f["point_mm"] for f in candidate]
         paired = new_points(candidate, reference)
         matched = match(points, regions)
+        if extended:
+            for budget in budgets:
+                top = points[:budget]
+                localized[budget] += len(match(top, regions))
+                workload[budget] += len(top)
         for i, label in enumerate(labels):
             kind = label["causal_edit"]["operator"]
             totals[kind] += 1
@@ -128,6 +152,19 @@ def run(manifest, out):
             }
         )
     summary = {
+        **(
+            {
+                "extended": True,
+                "unverified_files": unverified,
+                "files_with_omissions": truncated,
+                "review_budgets": {
+                    str(n): {"localized": localized[n], "findings": workload[n]}
+                    for n in budgets
+                },
+            }
+            if extended
+            else {}
+        ),
         "manifest_sha256": hashlib.sha256(raw).hexdigest(),
         "cases": len(rows),
         "flagged": sum(bool(r["findings"]) for r in rows),

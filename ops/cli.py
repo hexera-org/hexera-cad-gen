@@ -26,6 +26,11 @@ def main(argv=None):
     )
     audit.add_argument("manifest", type=Path)
     audit.add_argument("directory", type=Path)
+    audit.add_argument(
+        "--extended",
+        action="store_true",
+        help="prioritize enclosed shells and material walls; retain nearby hits separately",
+    )
     bench = commands.add_parser(
         "cad-benchmark", help="freeze or run a blind external evaluation"
     )
@@ -173,7 +178,9 @@ def main(argv=None):
         elif args.command == "cad-defect-audit":
             from data_gen.cad import defect_audit
 
-            result = defect_audit.run(caller / args.manifest, caller / args.directory)
+            result = defect_audit.run(
+                caller / args.manifest, caller / args.directory, extended=args.extended
+            )
         elif args.command in ("cad-session", "cad-probe", "cad-openai"):
             from data_gen.cad.session import dispatch
 

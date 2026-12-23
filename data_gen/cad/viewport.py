@@ -41,6 +41,7 @@ PRESETS = {
     "full": {**VIEWS, **OBLIQUE},
 }
 MODES = (
+    "compare",
     "studio",
     "legacy",
     "left",
@@ -51,9 +52,12 @@ MODES = (
     "depth",
     "faces",
 )
+COMPARISON = ("left", "right", "normals", "above", "below", "depth")
 
 
 def layout(options):
+    if options.get("mode") == "compare":
+        return dict.fromkeys(COMPARISON, options["direction"]), 3
     if "direction" in options:
         return {"custom": options["direction"]}, 1
     name = options.get("preset", "legacy")
@@ -70,6 +74,8 @@ def camera(options):
         "mode",
         "detail",
         "cutaway",
+        "extended",
+        "cad_normals",
     }:
         raise ValueError("invalid camera")
 
@@ -91,9 +97,17 @@ def camera(options):
         options.get("mode", "studio") not in MODES
         or options.get("preset", "legacy") not in tuple(PRESETS)
         or ("direction" in options and "preset" in options)
-        or any(type(options.get(k, False)) is not bool for k in ("detail", "cutaway"))
+        or any(
+            type(options.get(k, False)) is not bool
+            for k in ("detail", "cutaway", "extended", "cad_normals")
+        )
         or (
-            (options.get("detail") or options.get("cutaway"))
+            (
+                options.get("detail")
+                or options.get("cutaway")
+                or options.get("mode") == "compare"
+                or options.get("cad_normals")
+            )
             and "direction" not in options
         )
     ):
@@ -107,10 +121,11 @@ def camera(options):
     return options
 
 
-def inspect(step, options=None, *, expected=None):
+def inspect(step, options=None, *, expected=None, extended=False):
     """No camera means topology scan only. No names, sibling files or labels mounted."""
     if options is not None:
         camera(options)
+        extended = options.get("extended", extended)
     if not step.is_file() or not 0 < step.stat().st_size <= 32 * 1024**2:
         raise ValueError("invalid STEP size")
     raw = step.read_bytes()
@@ -122,7 +137,12 @@ def inspect(step, options=None, *, expected=None):
         (root / "input.step").write_bytes(raw)
         try:
             subprocess.run(
-                kernel(root, "cad.view_worker", json.dumps(options, allow_nan=False)),
+                kernel(
+                    root,
+                    "cad.view_worker",
+                    json.dumps(options, allow_nan=False),
+                    *(["extended"] if extended else []),
+                ),
                 env=ENV,
                 stdout=subprocess.DEVNULL,
                 stderr=subprocess.DEVNULL,
@@ -135,6 +155,8 @@ def inspect(step, options=None, *, expected=None):
         if path.is_symlink() or not path.is_file() or path.stat().st_size > 65536:
             raise ValueError("invalid inspection result")
         report = loads(path.read_bytes())
+        if extended and "extended" not in report:
+            raise ValueError("missing extended inspection")
         report["step_sha256"] = digest
         if options is None:
             return report, None

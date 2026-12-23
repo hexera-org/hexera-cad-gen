@@ -7,6 +7,7 @@ credentials are required. Choose new output paths in a private directory.
 ./data-gen cad-view /private/part.step /private/sheet.png
 ./data-gen cad-view /private/part.step /private/detail.png --camera '{"direction":[1,-1,1],"focus_mm":[15,10,3],"zoom":3,"edges":false}'
 ./data-gen cad-view /private/part.step /private/full.png --camera '{"preset":"full"}'
+./data-gen cad-view /private/part.step /private/compare.png --camera '{"direction":[0,0,1],"mode":"compare"}'
 ./data-gen cad-view /private/part.step /private/cut.png --camera '{"direction":[1,1,-1],"mode":"depth","cutaway":true,"detail":true}'
 ```
 
@@ -34,6 +35,18 @@ left/right/above/below in image coordinates, `normals` (camera-facing triangle
 normals in RGB), `depth` (nearer is brighter, normalized per panel) or `faces`
 (categorical colors that can repeat). Compare opposite grazing lights at the
 same pose with edges off for shallow features. A dark line is not proof of a cut.
+
+`mode: "compare"` requires a direction. It reuses one projection for six
+panels (left, right, normals; above, below, depth) with outlines off by default.
+This counts as one pose, not a multi-view overview. Parallel recess floors can
+look identical to stock even under all four lights. Compare depth as well;
+its full contrast can represent a tiny change. Multiply `depth_range_px` by
+`width_mm / side` for the visible mesh depth span, not a wall measurement.
+
+For curved parts, try `"cad_normals":true` with a direction. This interpolates
+CAD normals within a face for lighting only. It never averages across CAD face
+boundaries or changes depth, silhouettes, outlines or coverage. Compare with
+the default raw facets before interpreting a shading artifact as a defect.
 
 ## What the coverage numbers mean
 
@@ -112,3 +125,26 @@ reference files, not certified good designs. Separately, `paired_*` removes
 same-kind findings within 0.00001 mm of a reference finding, assuming a shared
 frame. This comparison is not blind; coincident edits could be suppressed.
 Neither mode establishes manufacturing suitability or visual critic accuracy.
+
+### Optional extended screen
+
+Use `--extended` on `cad-defect-audit` or `"extended":true` in a camera.
+The unmodified baseline stays in `findings`. `extended.review` prioritizes up to
+four enclosed shell bounding-box centers per file, then the first verified
+thin material interval, then baseline locations. It merges locations within
+0.00001 mm so coincident evidence cannot stand for two defects. The separate
+`nearby` list revisits up to four small features using half the smaller local
+feature size as a spacing limit, capped at the baseline spacing. It is not
+included in the primary score. `files_with_omissions` counts files with hits
+outside the primary queue, including clustered hits. `review_budgets` reports
+both one-to-one localization and the number of candidate points reviewed at
+each per-design limit. Those limits are not universal guarantees.
+
+The wall screen checks a single body's planar, cylindrical, toroidal and conical
+supports below 0.5 mm. It tests opposing normals and intervening solid material,
+not merely face separation. It stops on the first witness, not necessarily the
+thinnest wall. Other supports can be skipped; check `other_faces`. Multi-solid
+wall checks and kernel failures are unverified. An ambiguous shell result has
+`inner_shell_count:null`, not zero. Enclosed shells may be intentional and a
+box center need not lie in a void. These signals are independent of the visual
+sampling status and do not replace the task-specific engineering requirements.

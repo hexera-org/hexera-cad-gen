@@ -8,10 +8,107 @@ from pathlib import Path
 import gmsh
 import numpy as np
 
+from . import walls
 from .viewport import SIDE, camera, layout
 
 
-def screen(span):
+def nearby(hits, selected, span):
+    """Keep baseline order. Revisit skipped hits using the smaller local scale."""
+    extra = []
+    for hit in hits:
+        if all(
+            np.linalg.norm(np.subtract(hit["point_mm"], old["point_mm"]))
+            > span * min(0.004, 0.5 * hit["relative_size"], 0.5 * old["relative_size"])
+            for old in selected + extra
+        ):
+            extra.append(hit)
+            if len(extra) == 4:
+                break
+    return extra
+
+
+def inner_shells(bodies):
+    """Find shells strictly enclosed by a larger shell's box, independent of tag order."""
+    m = gmsh.model
+    hits = []
+    for _, tag in bodies:
+        _, groups = m.occ.getSurfaceLoops(tag)
+        if not groups:
+            raise ValueError("missing shell")
+        if len(groups) == 1:
+            continue
+        boxes = []
+        for group in groups:
+            bounds = np.array([m.getBoundingBox(2, abs(int(f))) for f in group])
+            boxes.append((bounds[:, :3].min(axis=0), bounds[:, 3:].max(axis=0)))
+        outer = max(boxes, key=lambda box: np.linalg.norm(box[1] - box[0]))
+        for box in boxes:
+            if box is outer:
+                continue
+            lo, hi = box
+            if not (np.all(lo > outer[0]) and np.all(hi < outer[1])):
+                raise ValueError("ambiguous shell nesting")
+            hits.append(
+                {
+                    "kind": "inner_shell",
+                    "point_mm": ((lo + hi) / 2).tolist(),
+                    "extent_mm": (hi - lo).tolist(),
+                }
+            )
+    return hits
+
+
+def review_queue(items):
+    """Keep a single witness per location, in priority order."""
+    queue = []
+    for item in items:
+        if all(
+            np.linalg.norm(np.subtract(item["point_mm"], old["point_mm"])) > 1e-5
+            for old in queue
+        ):
+            queue.append(item)
+    return queue
+
+
+def extended_screen(bodies, span, hits, selected):
+    extra = []
+    try:
+        shells = inner_shells(bodies)
+        extra.extend(shells[:4])
+        shell_count = len(shells)
+    except Exception:  # noqa: BLE001 - OCC errors must not imply zero cavities
+        shell_count = None
+    wall = {"status": "unverified"}
+    if len(bodies) == 1:
+        try:
+            wall = walls.screen(bends=True, cones=True)
+        except Exception:  # noqa: BLE001 - keep failed kernel evidence unverified
+            wall = {"status": "unverified"}
+    if wall["status"] == "fail":
+        extra.append(
+            {
+                "kind": "thin_material",
+                "point_mm": np.mean([wall["from_mm"], wall["to_mm"]], axis=0).tolist(),
+                "measured_mm": wall["measured_mm"],
+            }
+        )
+    local = nearby(hits, selected, span)
+    review = review_queue(extra + selected)
+    expanded = review_queue(review + local)
+    return {
+        "inner_shell_count": shell_count,
+        "wall_screen": wall,
+        "review": review,
+        "nearby": expanded[len(review) :],
+        "remaining_small_hits": len(hits)
+        - sum(
+            f["kind"] in ("small_body", "small_face", "short_edge") for f in expanded
+        ),
+        "shells_truncated": shell_count is not None and shell_count > 4,
+    }
+
+
+def screen(span, extended=False):
     # Relative feature size, not an absolute manufacturing tolerance.
     hits = []
     for dim, kind, threshold in [
@@ -34,7 +131,8 @@ def screen(span):
                     }
                 )
     selected = []
-    for hit in sorted(hits, key=lambda h: h["rank"]):
+    hits.sort(key=lambda h: h["rank"])
+    for hit in hits:
         if all(
             np.linalg.norm(np.subtract(hit["point_mm"], old["point_mm"])) > span * 0.004
             for old in selected
@@ -46,6 +144,15 @@ def screen(span):
         "findings": selected,
         "raw_hits": len(hits),
         "omitted_hits": len(hits) - len(selected),
+        **(
+            {
+                "extended": extended_screen(
+                    gmsh.model.getEntities(3), span, hits, selected
+                )
+            }
+            if extended
+            else {}
+        ),
     }
 
 
@@ -79,6 +186,28 @@ def triangles(span, detail):
     return xyz.reshape(-1, 3)[index].reshape(-1, 3, 3), owners
 
 
+def surface_normals(owners):
+    """Reparametrize shared nodes separately on each trimmed CAD face."""
+    m = gmsh.model
+    values = np.zeros((len(owners), 3, 3))
+    tags, starts, counts = np.unique(owners, return_index=True, return_counts=True)
+    for tag, start, count in zip(tags, starts, counts, strict=True):
+        tag = int(tag)
+        if m.getType(2, tag) == "Plane":
+            continue
+        nodes, _, uv = m.mesh.getNodes(2, tag, includeBoundary=True)
+        elements = m.mesh.getElementsByType(2, tag)[1]
+        order = nodes.argsort()
+        idx = order[np.searchsorted(nodes[order], elements)]
+        if len(uv) != 2 * len(nodes) or not np.array_equal(nodes[idx], elements):
+            raise ValueError("invalid face parameters")
+        normals = m.getNormal(tag, uv).reshape(-1, 3)[idx].reshape(-1, 3, 3)
+        if not np.isfinite(normals).all():
+            raise ValueError("invalid CAD normal")
+        values[start : start + count] = normals
+    return values
+
+
 def colors(normals, depth, face, mode):
     if mode == "normals":
         return ((normals + 1) * 127.5).astype(np.uint8)
@@ -109,7 +238,7 @@ def colors(normals, depth, face, mode):
     return (shade[:, :, None] * [136, 194, 232]).astype(np.uint8)
 
 
-def render(tris, owners, direction, focus, width, options):
+def project(tris, owners, direction, focus, width, options, vertices):
     side = 641 if options.get("detail") else SIDE
     eye = np.array(direction, dtype=float)
     eye /= np.linalg.norm(eye)
@@ -124,6 +253,9 @@ def render(tris, owners, direction, focus, width, options):
     ]
     depth = np.full((side, side), -np.inf)
     normals = np.zeros((side, side, 3))
+    shading = normals if vertices is None else np.zeros_like(normals)
+    if vertices is not None:
+        vertices = vertices @ basis.T
     face = np.zeros((side, side), dtype=np.int64)
     cut = options.get("cutaway", False)
     # Cull before the Python loop, especially for magnified details.
@@ -152,14 +284,35 @@ def render(tris, owners, direction, focus, width, options):
             mask &= z <= 0
         tile[mask] = z[mask]
         face[y:Y, x:X][mask] = tag
-        normals[y:Y, x:X][mask] = n * np.sign(n[2]) / np.linalg.norm(n)
+        flat = n * np.sign(n[2]) / np.linalg.norm(n)
+        normals[y:Y, x:X][mask] = flat
+        if vertices is not None and mask.any():
+            # Keep the facet normal at singularities and large normal changes.
+            dots = vertices[i] @ flat
+            if np.all(dots > 0.94) or np.all(dots < -0.94):
+                base, b, c = vertices[i] * np.sign(dots[0])
+                interpolated = (
+                    base + s[mask, None] * (b - base) + t[mask, None] * (c - base)
+                )
+                interpolated /= np.linalg.norm(interpolated, axis=1)[:, None]
+                interpolated[interpolated[:, 2] < 0] = flat
+                shading[y:Y, x:X][mask] = interpolated
+            else:
+                shading[y:Y, x:X][mask] = flat
+    cropped = bool(np.any((pts[:, :, :2] < -0.5) | (pts[:, :, :2] > side - 0.5)))
+    return basis, normals, depth, face, cropped, shading
+
+
+def panel(projection, mode, edges):
+    basis, normals, depth, face, cropped, shading = projection
+    side = len(depth)
     visible = np.isfinite(depth)
-    rgb = colors(normals, depth, face, options.get("mode", "studio"))
+    rgb = colors(shading, depth, face, mode)
     rgb[~visible] = [245, 248, 252]
     tones = rgb[visible].astype(float).mean(axis=1)
     contrast = float(np.ptp(tones)) if tones.size else 0.0
     interior = visible.copy()
-    if options.get("edges", True):
+    if edges:
         for axis in (0, 1):
             sharp = (np.diff(face, axis=axis) != 0) & (
                 np.linalg.norm(np.diff(normals, axis=axis), axis=2) > 0.12
@@ -177,7 +330,7 @@ def render(tris, owners, direction, focus, width, options):
     warnings = []
     if count < side**2 * 0.01:
         warnings.append("low_occupancy" if count else "empty")
-    if np.any((pts[:, :, :2] < -0.5) | (pts[:, :, :2] > side - 0.5)):
+    if cropped:
         warnings.append("cropped")
     if count and not resolved:
         warnings.append("no_resolved_face")
@@ -187,6 +340,8 @@ def render(tris, owners, direction, focus, width, options):
         rgb,
         {
             "basis": basis.tolist(),
+            "mode": mode,
+            "depth_range_px": float(np.ptp(depth[visible])) if count else None,
             "visible_pixels": count,
             "interior_pixels": int(interior.sum()),
             "tone_range": round(contrast, 3),
@@ -238,7 +393,7 @@ def tessellate(span, detail):
         return (*triangles(span, False), True)
 
 
-def main(options):
+def main(options, extended=False):
     gmsh.initialize(["inspect"], readConfigFiles=False)
     gmsh.option.setNumber("General.Terminal", 0)
     gmsh.option.setString("Geometry.OCCTargetUnit", "MM")
@@ -252,7 +407,7 @@ def main(options):
     span = np.linalg.norm(hi - lo)
     if not 1e-5 < span <= 1e8:
         raise ValueError("invalid extent")
-    facts = {"bounds_mm": bounds, "solids": len(bodies), **screen(span)}
+    facts = {"bounds_mm": bounds, "solids": len(bodies), **screen(span, extended)}
     if options is not None:
         camera(options)
         tris, owners, limited = tessellate(span, options.get("detail", False))
@@ -274,9 +429,18 @@ def main(options):
             detail_limited=limited,
             mesh_sha256=hashlib.sha256(tris.tobytes() + owners.tobytes()).hexdigest(),
         )
+        compare = facts["mode"] == "compare"
+        vertices = surface_normals(owners) if options.get("cad_normals") else None
+        projection = None
         for name, direction in views.items():
-            image, pose, visible, adequate = render(
-                tris, owners, direction, focus, width, options
+            if not compare or projection is None:
+                projection = project(
+                    tris, owners, direction, focus, width, options, vertices
+                )
+            image, pose, visible, adequate = panel(
+                projection,
+                name if compare else facts["mode"],
+                options.get("edges", not compare),
             )
             seen.update(visible)
             resolved.update(adequate)
@@ -310,4 +474,4 @@ def main(options):
 
 
 if __name__ == "__main__":
-    main(json.loads(sys.argv[1]))
+    main(json.loads(sys.argv[1]), sys.argv[2:] == ["extended"])

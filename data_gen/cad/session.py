@@ -995,6 +995,9 @@ def draft(
             " Add camera:{} to build, inspect or edit to receive feedback.viewport.png_hex "
             "(PNG bytes in hex, see panel_order). Prefer preset:full for six sides and eight diagonals. "
             "Modes: studio, left, right, above, below, normals, faces, depth. Check warnings and coverage; sampled does not prove correctness. "
+            "Request extended:true for inner shells, a thin-material screen and nearby small features. These are advisory. "
+            "On one direction, mode:compare shows four lighting directions, normals and depth together. "
+            "Compare cad_normals:true against raw shading on curves. "
             "For one view optionally use detail:true or cutaway:true (remove surfaces nearer than focus). Example: "
             'camera:{"direction":[1,-1,1],"focus_mm":[10,5,2],"zoom":3}. '
             "Review proportions and unexpected features, then confirm with measurements before editing. "
@@ -1178,7 +1181,7 @@ def draft(
                         evidence.update(
                             step_sha256=report["step_sha256"],
                             png_sha256=report["png_sha256"],
-                            overview=len(report["views"]) > 1,
+                            overview="direction" not in options,
                         )
                     record["visual_evidence"] = evidence
                 elif restored is not None or active == turn:
