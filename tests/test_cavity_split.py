@@ -56,6 +56,83 @@ class SplitTests(unittest.TestCase):
         self.assertEqual(program, self.base)
         self.assertEqual((row["selected"], len(row["trials"])), (0, 7))
 
+    def test_adaptive_asymmetric_windows(self):
+        self.action = loads((EXAMPLES / "cavity-adaptive.json").read_bytes())
+        program, row = self.act()
+        self.assertEqual(
+            row["allocation"],
+            {
+                "target_mm": 0.8,
+                "wall_limit_mm": 0.17,
+                "seat_limit_mm": 0.65,
+                "extensions_mm": [0.15, 0.16, 0.17],
+            },
+        )
+        self.assertEqual(row["selected"], 10)
+        self.assertAlmostEqual(program[1]["shape"][6], 3.85)
+        self.assertAlmostEqual(program[2]["shape"][1], 10.65)
+        for trial, score in zip(row["trials"][10:], (126, 126.72, 127.44), strict=True):
+            self.assertAlmostEqual(trial["score"][0], score)
+            f = trial["settings"][0]
+            self.assertEqual(f["outside_mm3"], 0)
+            self.assertAlmostEqual(
+                min(m["clearance_mm"] for m in f["holder_margins"]), 0.05
+            )
+
+    def test_adaptive_intersects_settings_and_both_seat_faces(self):
+        self.public["parameters"] = {"width": [14, 14.2]}
+        self.base[2]["shape"][4] = "=width"
+        self.move["adaptive"] = True
+        program, row = self.act()
+        self.assertEqual(row["allocation"]["seat_limit_mm"], 0.3)
+        self.assertEqual(row["allocation"]["extensions_mm"], [0.5])
+        self.assertEqual(row["selected"], 8)
+        self.assertEqual(program[2]["shape"][4], "=width")
+
+    def test_adaptive_insufficient_combined_reach(self):
+        self.move["adaptive"] = True
+        self.move["windows"][0][4] = 0.29
+        program, row = self.act()
+        self.assertEqual(row["allocation"]["extensions_mm"], [])
+        self.assertEqual(len(row["trials"]), 7)
+        self.assertEqual(program, self.base)
+
+    def test_window_reach_respects_gaps_and_tiled_faces(self):
+        windows = [
+            ["box", 1, 0, 0, 1, 2, 1],
+            ["box", 0, 0, 0, 1, 1, 1],
+            ["box", 0, 1, 0, 1, 1, 1],
+        ]
+
+        def reach():
+            return redesign._window_reach(windows, [2, 0, 0], [2, 2, 1], 0, -1, 2)
+
+        self.assertEqual(reach(), 2)
+        windows[-1][4] = 0.9
+        self.assertEqual(reach(), 1)
+        windows[0][5] = 1.99
+        self.assertEqual(reach(), 0)
+
+    def test_open_ends_exclude_single_feature_moves(self):
+        self.assertEqual(redesign._allocations(0.8, 1, 1), [0.2, 0.4, 0.6])
+        self.assertEqual(redesign._allocations(0.8, 0, 1), [])
+        self.assertEqual(redesign._allocations(0.8, 1, 0), [])
+
+    def test_adaptive_rejects_nonbox_windows(self):
+        self.move.update(adaptive=True, windows=[["sphere", 10, 12, 6, 1]])
+        with self.assertRaisesRegex(ValueError, "box windows"):
+            self.act()
+
+    def test_adaptive_requires_boolean_and_split(self):
+        for adaptive, split in [(1, True), (True, False)]:
+            self.move.update(adaptive=adaptive, split=split)
+            with (
+                patch.object(redesign, "attempt") as worker,
+                self.assertRaises(ValueError),
+            ):
+                self.act()
+            worker.assert_not_called()
+
     def test_narrow_seat_windows_change_winner(self):
         for window in self.move["windows"]:
             window[4] = 0.41

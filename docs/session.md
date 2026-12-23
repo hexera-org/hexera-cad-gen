@@ -862,6 +862,32 @@ Here each feature is limited to 0.50 mm and the initial holder margin is
 margin and changes 136.8 mm³. This is a bounded comparison, not a continuous
 optimizer; a failed search does not prove that no feasible split exists.
 
+### Adaptive split holder relief
+
+Build [the branching pocket](../examples/branching-pocket.json) and send
+[cavity-adaptive.json](../examples/cavity-adaptive.json). Set both `split:true`
+and `adaptive:true` inside `relocate`. This replaces the three fixed fractions
+with up to three window-based proposals. Both window lists must use boxes.
+
+At each sampled setting, the planner measures how far the entire mouth wall
+can move outward and both seat faces can move inward in their respective
+window unions. Adjacent boxes can cover a face together. A gap stops the
+travel. The smallest limits across settings determine the common interval:
+for target correction `T`, widening `w` must satisfy `0 < w < T`,
+`w <= wall_limit` and `T - w <= seat_limit`.
+
+The planner tries the interval endpoints and midpoint, replacing a zero-share
+endpoint with the nearest quarter point and dropping duplicates. Single-feature
+trials still run separately. The `allocation` report records `target_mm`,
+`wall_limit_mm`, `seat_limit_mm` and the proposed `extensions_mm`. An empty
+list means no shared proposal at this target, not that the part is impossible
+to machine. The same independent STEP and access checks decide which trials pass.
+
+Here the mouth can widen 0.17 mm and the seat can move 0.65 mm. For a 0.80 mm
+target the fixed fractions all exceed the mouth limit. The adaptive search
+tests 0.15, 0.16 and 0.17 mm. The 0.15 mm widening and 0.65 mm seat shift
+change 126 mm³ and leave 0.05 mm of holder clearance.
+
 ### Coordinated cavity repair
 
 Build the same branching pocket, then send

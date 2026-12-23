@@ -3,7 +3,7 @@
 import math
 import subprocess
 from concurrent.futures import ThreadPoolExecutor
-from itertools import combinations, product
+from itertools import combinations, pairwise, product
 
 import numpy as np
 
@@ -244,7 +244,7 @@ def _holder_wall(outer, child, issue, tool, to_local):
     return matches[0] if len(matches) == 1 else None
 
 
-def _relieve(shape, failed, *, partial=False):
+def _relieve(shape, failed, *, offsets=None):
     walls = {f.get("wall") for f in failed}
     if None in walls or len(walls) != 1 or len({f["side"] for f in failed}) != 1:
         return
@@ -252,9 +252,8 @@ def _relieve(shape, failed, *, partial=False):
     deficit = max(-f["defect"]["clearance_mm"] for f in failed)
     outer = _contours(shape)[0]
     edge = outer[j]
-    offsets = [round(deficit + allowance, 9) for allowance in (0.05, 0.25, 0.5)]
-    if partial:
-        offsets = [round(offsets[0] * share / 8, 9) for share in (3, 4, 5)]
+    if offsets is None:
+        offsets = [round(deficit + allowance, 9) for allowance in (0.05, 0.25, 0.5)]
     for offset in offsets:
         candidate = shape.copy()
         for k in (j, (j + 1) % len(outer)):
@@ -398,11 +397,51 @@ def _round_mouth(shape, failed, tools):
         yield {"round_mm": r, "corners": vertices}, candidate
 
 
-def _seat_moves(previous, seat, mouth_index, originals, grid, bounds, offsets):
+def _window_reach(windows, low, high, axis, sign, start):
+    """Distance a rectangular face can sweep inside a union of boxes."""
+    boxes = [(w[1:4], [w[i] + w[i + 3] for i in (1, 2, 3)]) for w in windows]
+    # Window membership is constant inside each tile of the transverse face.
+    tiles = []
+    for j in range(3):
+        if j == axis:
+            continue
+        cuts = sorted(
+            {low[j], high[j]}
+            | {p[j] for box in boxes for p in box if low[j] < p[j] < high[j]}
+        )
+        tiles.append([(j, a, b) for a, b in pairwise(cuts)])
+    limit = math.inf
+    for tile in product(*tiles):
+        spans = []
+        for lo, hi in boxes:
+            if all(lo[j] <= a + 1e-9 and hi[j] >= b - 1e-9 for j, a, b in tile):
+                spans.append(sorted(sign * (p[axis] - start) for p in (lo, hi)))
+        reach = 0.0
+        for a, b in sorted(spans):
+            if a > reach + 1e-9:
+                break
+            reach = max(reach, b)
+        limit = min(limit, reach)
+    return round(float(limit), 9)
+
+
+def _allocations(total, wall_limit, seat_limit):
+    # Zero shares belong to the single-feature search. Use quarter points
+    # for open ends rather than generating no-op edits.
+    lo = max(0.0, round(total - seat_limit, 9))
+    hi = min(total, wall_limit)
+    if lo > hi:
+        return []
+    quarter = (hi - lo) / 4
+    points = (lo or quarter, (lo + hi) / 2, hi if hi < total else hi - quarter)
+    return sorted({round(p, 9) for p in points if 0 < round(p, 9) < total})
+
+
+def _seat_binding(previous, seat, mouth_index, originals, grid, bounds, wall, windows):
     """Bind a movable box to the blocked leaf and a unique inward world axis."""
     failed = [f for _, _, f, _ in originals if f["status"] == "fail"]
     (level,) = {f["defect"]["level"] for f in failed}
-    wall = offsets[0]["wall"]
+    wall_limit = seat_limit = math.inf
     directions = set()
     seat_index = previous.index(seat)
     for values, (_, row, floor, _) in zip(grid, originals, strict=True):
@@ -434,10 +473,44 @@ def _seat_moves(previous, seat, mouth_index, originals, grid, bounds, offsets):
             )
         ):
             raise ValueError("expected the blocked rectangular leaf")
-        inward = sketch.frame(mouth)[:, :2] @ _contours(mouth)[0][wall].left
+        frame = sketch.frame(mouth)[:, :2]
+        edge = _contours(mouth)[0][wall]
+        inward = frame @ edge.left
         (direction,) = [j for j in axes if abs(inward[j]) > 1 - 1e-12]
-        directions.add((direction, 1 if inward[direction] > 0 else -1))
+        sign = 1 if inward[direction] > 0 else -1
+        directions.add((direction, sign))
+        if windows:
+            wall_boxes, seat_boxes = windows
+            a, b = (mouth[1:4] + frame @ p for p in (edge.a, edge.b))
+            # Only the material below the mouth floor moves with the seat.
+            a[axis] = floor["floor_mm"]
+            b[axis] = normal[axis] * plane
+            low[axis], high[axis] = sorted(
+                (a[axis], normal[axis] * (plane - child["depth_mm"]))
+            )
+            wall_limit = min(
+                wall_limit,
+                _window_reach(
+                    wall_boxes,
+                    np.minimum(a, b),
+                    np.maximum(a, b),
+                    direction,
+                    -sign,
+                    a[direction],
+                ),
+            )
+            for face in (low, high):
+                seat_limit = min(
+                    seat_limit,
+                    _window_reach(
+                        seat_boxes, low, high, direction, sign, face[direction]
+                    ),
+                )
     ((direction, sign),) = directions
+    return level, direction, sign, wall_limit, seat_limit
+
+
+def _seat_moves(previous, seat, level, direction, sign, offsets):
     for offset in offsets:
         delta = sign * offset["extension_mm"]
         shape = seat["shape"].copy()
@@ -668,14 +741,16 @@ def run(previous, action, public, root, contract, confirm):
     joint = "rounding_windows" in action
     relocate = "relocate" in action
     split = False
+    adaptive_windows = None
     if relocate:
         request = action["relocate"]
         if (
             not relief
             or joint
             or not isinstance(request, dict)
-            or set(request) - {"split"} != {"id", "windows"}
+            or set(request) - {"split", "adaptive"} != {"id", "windows"}
             or type(request.get("split", False)) is not bool
+            or type(request.get("adaptive", False)) is not bool
         ):
             raise ValueError(
                 "relocation requires separate holder relief and seat windows"
@@ -692,6 +767,12 @@ def run(previous, action, public, root, contract, confirm):
             {"windows": request["windows"], "minimum_change_mm3": 1e-8}
         )
         split = request.get("split", False)
+        if request.get("adaptive"):
+            adaptive_windows = policy["windows"], seat_policy["windows"]
+            if not split or any(
+                w[0] != "box" for group in adaptive_windows for w in group
+            ):
+                raise ValueError("adaptive relocation requires split and box windows")
         if split:
             combined = edits.policy(
                 {
@@ -980,13 +1061,33 @@ def run(previous, action, public, root, contract, confirm):
     if relocate:
         try:
             offsets = [d for _, d, _ in jobs]
-            partials = list(_relieve(shape, failed, partial=True)) if split else []
+            level, direction, sign, wall_limit, seat_limit = _seat_binding(
+                previous,
+                seat,
+                source_index,
+                originals,
+                grid,
+                public["bounds"],
+                offsets[0]["wall"],
+                adaptive_windows,
+            )
+            total = offsets[0]["extension_mm"]
+            shares = []
+            if adaptive_windows:
+                shares = _allocations(total, wall_limit, seat_limit)
+                feedback["allocation"] = {
+                    "target_mm": total,
+                    "wall_limit_mm": wall_limit,
+                    "seat_limit_mm": seat_limit,
+                    "extensions_mm": shares,
+                }
+            elif split:
+                shares = [round(total * share / 8, 9) for share in (3, 4, 5)]
+            partials = list(_relieve(shape, failed, offsets=shares))
             remaining = [
                 {
                     **d,
-                    "extension_mm": round(
-                        offsets[0]["extension_mm"] - d["extension_mm"], 9
-                    ),
+                    "extension_mm": round(total - d["extension_mm"], 9),
                 }
                 for d, _ in partials
             ]
@@ -994,10 +1095,9 @@ def run(previous, action, public, root, contract, confirm):
                 _seat_moves(
                     previous,
                     seat,
-                    source_index,
-                    originals,
-                    grid,
-                    public["bounds"],
+                    level,
+                    direction,
+                    sign,
                     offsets + remaining,
                 )
             )

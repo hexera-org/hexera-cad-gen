@@ -1,9 +1,10 @@
-# data-gen · editable engineering CAD
+# Hexera CAD Generation
 
-Generate parametric CAD, inspect the actual exported STEP geometry, and hand
-off design intent and measured facts. This repository does not configure
-analyses, generate meshes or run solvers. Physical performance and manufacturing
-qualification are outside the scope of a CAD pass.
+Hexera generates editable parametric parts from design goals, checks the
+exported STEP geometry, and repairs manufacturing issues within limits you
+set. The `data-gen` CLI preserves the editable source alongside measured
+results. These checks do not certify manufacturability or physical performance;
+Hexera does not configure analyses, generate meshes, or run solvers here.
 
 ## Generate from scratch
 
@@ -33,6 +34,7 @@ For a blocked holder, [branching cavity relief](docs/session.md#branching-cavity
 can widen one authorized mouth wall without moving the lower pockets.
 If a seat is movable, [compare translating it with widening the opening](docs/session.md#comparing-seat-relocation-with-widening).
 When neither move fits alone, [split clearance between both features](docs/session.md#split-holder-relief).
+For unequal limits, [adapt the split to the permitted windows](docs/session.md#adaptive-split-holder-relief).
 For a blocked holder and excess corner stock together, [coordinate both edits](docs/session.md#coordinated-cavity-repair)
 with separate removal and addition windows.
 
