@@ -988,14 +988,20 @@ def draft(
 
     instructions = TOOLS
     visual = getattr(propose, "visual_feedback", False) is True
+    require_sample = getattr(propose, "require_visual_sample", False) is True
     if visual:
+        record["visual_evidence"] = {"status": "not_inspected"}
         instructions += (
             " Add camera:{} to build, inspect or edit to receive feedback.viewport.png_hex "
-            "(PNG bytes in hex, front right top then iso rear bottom). For one view use "
+            "(PNG bytes in hex, see panel_order). Prefer preset:full for six sides and eight diagonals. "
+            "Modes: studio, left, right, above, below, normals, faces, depth. Check warnings and coverage; sampled does not prove correctness. "
+            "For one view optionally use detail:true or cutaway:true (remove surfaces nearer than focus). Example: "
             'camera:{"direction":[1,-1,1],"focus_mm":[10,5,2],"zoom":3}. '
             "Review proportions and unexpected features, then confirm with measurements before editing. "
             "Small topology findings are advisory, not defects. Reserve one call for submit."
         )
+    if require_sample:
+        instructions += " Submit only after a sampled nominal overview on this revision. Unavailable or incomplete views block submission."
     if candidate is not None:
         index, count = candidate
         record["candidate_index"] = index
@@ -1039,6 +1045,16 @@ def draft(
             action = propose(deepcopy(request))
             write(folder / "action.json", action)
             if action == {"tool": "submit"} and program:
+                evidence = record.get("visual_evidence", {})
+                if require_sample and not (
+                    evidence.get("status") == "sampled"
+                    and evidence.get("revision") == active
+                    and evidence.get("program_id") == key(program)
+                    and evidence.get("overview")
+                    and evidence.get("values")
+                    == {k: v[0] for k, v in public["parameters"].items()}
+                ):
+                    return save(status="visual_sample_required"), None
                 break
             base = program
             restored = None
@@ -1149,6 +1165,27 @@ def draft(
                     }
                 )
                 active = turn
+            if visual:
+                if "viewport" in feedback:
+                    evidence = {
+                        "turn": turn,
+                        "revision": active,
+                        "program_id": key(program),
+                        "values": feedback.get("values", {}),
+                        "status": feedback["viewport"]["status"],
+                    }
+                    if evidence["status"] != "unavailable":
+                        evidence.update(
+                            step_sha256=report["step_sha256"],
+                            png_sha256=report["png_sha256"],
+                            overview=len(report["views"]) > 1,
+                        )
+                    record["visual_evidence"] = evidence
+                elif restored is not None or active == turn:
+                    record["visual_evidence"] = {
+                        "status": "reinspection_required",
+                        "revision": active,
+                    }
         except FeatureError as exc:
             feedback = {
                 "invalid_action": True,
@@ -1316,8 +1353,9 @@ def dispatch(args, caller):
     def offline(req):
         return author.adapter(argv, req, 120)
 
-    offline.visual_feedback = args.visual_feedback
-    if args.visual_feedback and (from_goal or args.candidates != 1):
+    offline.require_visual_sample = args.require_visual_sample
+    offline.visual_feedback = args.visual_feedback or args.require_visual_sample
+    if offline.visual_feedback and (from_goal or args.candidates != 1):
         raise ValueError("visual feedback requires one offline task")
     if from_goal:
         from .invention import generate

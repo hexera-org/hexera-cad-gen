@@ -6,6 +6,8 @@ credentials are required. Choose new output paths in a private directory.
 ```sh
 ./data-gen cad-view /private/part.step /private/sheet.png
 ./data-gen cad-view /private/part.step /private/detail.png --camera '{"direction":[1,-1,1],"focus_mm":[15,10,3],"zoom":3,"edges":false}'
+./data-gen cad-view /private/part.step /private/full.png --camera '{"preset":"full"}'
+./data-gen cad-view /private/part.step /private/cut.png --camera '{"direction":[1,1,-1],"mode":"depth","cutaway":true,"detail":true}'
 ```
 
 The first command writes a 3 by 2 contact sheet (front, right, top; isometric,
@@ -16,13 +18,53 @@ bounding box midpoint. Width is 1.05 times the 3D diagonal divided by `zoom`
 basis (right, down, toward camera), width, focus and covered pixel counts.
 Pixel coordinates relative to the panel center (160, 160) scale by
 width / 321. Zero covered pixels means the panel missed the part. Camera
-focus does not clip occluding material; request sections for hidden features.
+focus alone does not clip occluding material. With `cutaway:true` only mesh
+fragments on the far side of the focus plane normal to `direction` remain.
+This is an uncapped display clip, NOT a measured intersection or material
+map. Confirm with STEP sections and probes. `detail:true` requests a 641-square
+image (center 320, pitch width / 641) and finer curvature tessellation.
+Both options require a single direction, mutually exclusive with `preset`.
+
+`preset` selects `legacy` (default layout), `axis` (front/right/top then
+left/back/bottom), `oblique` (eight diagonals from above and below) or `full`
+(six sides plus the eight diagonals, two rows of seven). See `panel_order`
+for row-major order. For critical reviews prefer full, not just the six sides.
+`mode` selects studio shading (default), legacy lighting, grazing light from
+left/right/above/below in image coordinates, `normals` (camera-facing triangle
+normals in RGB), `depth` (nearer is brighter, normalized per panel) or `faces`
+(categorical colors that can repeat). Compare opposite grazing lights at the
+same pose with edges off for shallow features. A dark line is not proof of a cut.
+
+## What the coverage numbers mean
+
+`coverage` counts STEP-local faces that win the depth test. `resolved_faces`
+requires at least 16 non-outline pixels with absolute view-normal cosine >=0.25
+in one panel. Weak faces appeared but did not reach that threshold. Unseen
+faces can be occluded, internal, out of frame or too small. Up to 512 IDs per
+list are returned, with explicit truncation. `followups` suggests up to three
+closeups aimed at triangles of unresolved faces. These can still be occluded;
+try an opposite direction or a section. Never compare face IDs across edits.
+
+Warnings include empty or <1% occupancy, cropped mesh, no resolved face, and
+flat tone (pre-outline mean RGB range below 10 levels, normal for a flat plate).
+Only flat tone alone is advisory. A cutaway, other warnings or unresolved faces
+produce `incomplete`. `sampled` means only that the sampling checks passed:
+one patch is not a whole face, and this does not establish defect recognition.
+`omitted_hits` counts clustered or budget-limited topology hits, not defects.
+
+Run `python -B -m ops.view_sweep /private/new-sweep /private/parts/*.step`
+in the pinned environment to compare camera layouts with the same studio
+lighting. Only combine results on identical STEP, triangle and face-order
+digests. Unavailable or truncated cases make the command exit nonzero.
 
 This is a software depth buffer over a Gmsh surface mesh, not a CAD drawing.
 Dark outlines are estimated from depth and normal changes, not exact edges.
-Fine details may be invisible; zoom does not improve mesh resolution. Inputs
+Fine details may be invisible; zoom alone does not refine the mesh. Inputs
 over 32 MiB, more than 50,000 entities, more than 100,000 triangles or workers
-exceeding 40 seconds are unsupported. A failed view is never a clean result.
+exceeding 40 seconds are unsupported. If the requested fine mesh exceeds
+100,000 triangles, the worker tries once at standard mesh density, retaining
+641 pixels. `detail_limited` flags this downgrade and forces `incomplete`.
+A failed view is never a clean result.
 
 ## Author feedback
 
@@ -35,7 +77,17 @@ representation as text. The turn retains `view.png` and `view.json`. If
 the observations, check measurements and request an edit or restore before
 submitting. This protocol supplies evidence, not an automatic vision model.
 No paid transfer, batch images, generated briefs or competing starts in this
-mode. Existing hidden checks and release criteria are unchanged.
+mode. `visual_evidence` records the latest request's assignment, revision and
+preview digests when available. Editing without a fresh view marks the evidence
+`reinspection_required`. This is advisory, not approval of all parameter settings
+or of the final annotated export. Existing hidden checks and release criteria are unchanged.
+
+For an additional offline submission gate use `--require-visual-sample` (implies
+`--visual-feedback`). The latest camera request must be a `sampled` multi-view
+overview of the active revision at the first value of each public parameter.
+Otherwise submission stops with `visual_sample_required`. Request the overview
+again after a detail view or edit. A part with internal faces may never meet
+this strict exterior-only policy. It cannot certify suitability for manufacturing.
 
 ## External localization audit
 

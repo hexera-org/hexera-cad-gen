@@ -26,6 +26,10 @@ class ViewportTests(unittest.TestCase):
             {"direction": [0] * 3},
             {"edges": 1},
             {"filename": "output"},
+            {"mode": "unknown"},
+            {"detail": True},
+            {"preset": "axis", "direction": [1, 0, 0]},
+            {"cutaway": 1},
         ]:
             with self.subTest(query=query), self.assertRaises(ValueError):
                 viewport.camera(query)
@@ -53,6 +57,8 @@ class ViewportTests(unittest.TestCase):
         folder = self.root / "design"
         result = session.run(TASK, folder, author, "control", 3)
         self.assertEqual(result["status"], "passed_checks")
+        self.assertEqual(result["visual_evidence"]["revision"], 2)
+        self.assertEqual(result["visual_evidence"]["status"], "incomplete")
         for i in (1, 2):
             turn = folder / f"turn-{i}"
             view = requests[i]["feedback"]["viewport"]
@@ -94,6 +100,120 @@ class ViewportTests(unittest.TestCase):
             self.root / "preview/part.step", {"direction": [0, -1, 0]}
         )
         self.assertGreater(report["views"]["custom"]["visible_pixels"], 200)
+        self.assertIn("low_occupancy", report["views"]["custom"]["warnings"])
+        self.assertEqual(report["status"], "incomplete")
+
+    def test_stale_preview_after_unseen_edit(self):
+        actions = iter(
+            [
+                {"tool": "build", "program": [STOCK], "camera": {}},
+                {"tool": "edit", "steps": [HOLE]},
+                {"tool": "submit"},
+            ]
+        )
+
+        def propose(_):
+            return next(actions)
+
+        propose.visual_feedback = True
+        result = session.run(TASK, self.root / "revision", propose, "test", 3)
+        self.assertEqual(
+            result["visual_evidence"],
+            {"status": "reinspection_required", "revision": 2},
+        )
+
+    def test_sampling_policy(self):
+        for label, opts, expected in [
+            ("missing", {}, "visual_sample_required"),
+            (
+                "alternate",
+                {"camera": {"preset": "full"}, "values": {"radius": 3}},
+                "visual_sample_required",
+            ),
+            ("nominal", {"camera": {"preset": "full"}}, "passed_checks"),
+        ]:
+            with self.subTest(label=label):
+                actions = iter(
+                    [
+                        {"tool": "build", "program": [STOCK, HOLE], **opts},
+                        {"tool": "submit"},
+                    ]
+                )
+
+                def propose(_, actions=actions):
+                    return next(actions)
+
+                propose.require_visual_sample = True
+                propose.visual_feedback = True
+                result = session.run(TASK, self.root / label, propose, "control", 2)
+                self.assertEqual(
+                    result["status"], expected, result.get("visual_evidence")
+                )
+
+    def test_detail_fallback_is_bounded(self):
+        from data_gen.cad import view_worker
+
+        with (
+            patch.object(
+                view_worker,
+                "triangles",
+                side_effect=[view_worker.MeshBudgetExceeded(), ("mesh", "faces")],
+            ) as mesh,
+            patch.object(view_worker.gmsh.model.mesh, "clear") as clear,
+        ):
+            self.assertEqual(view_worker.tessellate(1, True), ("mesh", "faces", True))
+            clear.assert_called_once()
+            mesh.assert_called_with(1, False)
+            self.assertEqual(mesh.call_count, 2)
+
+    def test_hidden_void_and_arbitrary_cut_plane(self):
+        cavity = {"id": "void", "op": "cut", "shape": ["box", 10, 5, 1, 10, 10, 4]}
+        session.measure([STOCK, cavity], TASK["public"]["bounds"], {}, [], self.root)
+        step = self.root / "preview/part.step"
+        report, _ = viewport.inspect(step, {})
+        self.assertEqual(report["coverage"]["total_faces"], 12)
+        for item in report["coverage"]["followups"]:
+            viewport.camera(item["camera"])
+            self.assertIn(item["face"], report["coverage"]["unseen_ids"])
+        full, _ = viewport.inspect(step, {"preset": "full", "mode": "faces"})
+        self.assertEqual(len(full["panel_order"]), 14)
+        self.assertEqual(full["coverage"]["unseen_count"], 6)
+        self.assertEqual(full["mesh_sha256"], report["mesh_sha256"])
+        self.assertEqual(report["coverage"]["unseen_count"], 6)
+        self.assertEqual(report["status"], "incomplete")
+        diag, _ = viewport.inspect(step, {"preset": "oblique", "mode": "normals"})
+        self.assertEqual(len(diag["views"]), 8)
+        self.assertEqual(diag["coverage"]["unseen_count"], 6)
+        cut, _ = viewport.inspect(
+            step,
+            {"direction": [1, 1, 1], "mode": "depth", "detail": True, "cutaway": True},
+        )
+        self.assertEqual(cut["side"], 641)
+        self.assertTrue(
+            set(report["coverage"]["unseen_ids"]) - set(cut["coverage"]["unseen_ids"])
+        )
+        self.assertEqual(cut["status"], "incomplete")
+        missed, _ = viewport.inspect(
+            step, {"direction": [0, 0, 1], "focus_mm": [100, 100, 0]}
+        )
+        self.assertIn("empty", missed["views"]["custom"]["warnings"])
+
+    def test_equal_legacy_shading_has_alternative_evidence(self):
+        import numpy as np
+
+        from data_gen.cad.view_worker import colors
+
+        # Opposing shallow slopes perpendicular to the legacy light's XY projection.
+        z = 0.99**0.5
+        n = np.array([[[0.08, -0.06, z], [-0.08, 0.06, z]]])
+
+        def contrast(mode):
+            a, b = colors(n, None, None, mode)[0].astype(int)
+            return int((a - b)[2])
+
+        self.assertEqual(contrast("legacy"), 0)
+        self.assertGreater(contrast("right"), 15)
+        self.assertLess(contrast("left"), -15)
 
     def test_default_author_cannot_request_pixels(self):
         with self.assertRaises(ValueError):

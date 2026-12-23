@@ -12,7 +12,7 @@ from ..strict import loads
 
 # Sample the optical axis even for centered plates thinner than one pixel.
 SIDE = 321
-VIEWS = {
+LEGACY = {
     "front": [0, -1, 0],
     "right": [1, 0, 0],
     "top": [0, 0, 1],
@@ -20,6 +20,44 @@ VIEWS = {
     "rear": [-1, 1, 1],
     "bottom": [0, 0, -1],
 }
+VIEWS = {
+    "front": [0, -1, 0],
+    "right": [1, 0, 0],
+    "top": [0, 0, 1],
+    "left": [-1, 0, 0],
+    "back": [0, 1, 0],
+    "bottom": [0, 0, -1],
+}
+OBLIQUE = {
+    f"{zname}_{yname}_{xname}": [x, y, z]
+    for zname, z in [("upper", 1), ("lower", -1)]
+    for yname, y in [("front", -1), ("back", 1)]
+    for xname, x in [("left", -1), ("right", 1)]
+}
+PRESETS = {
+    "axis": VIEWS,
+    "legacy": LEGACY,
+    "oblique": OBLIQUE,
+    "full": {**VIEWS, **OBLIQUE},
+}
+MODES = (
+    "studio",
+    "legacy",
+    "left",
+    "right",
+    "above",
+    "below",
+    "normals",
+    "depth",
+    "faces",
+)
+
+
+def layout(options):
+    if "direction" in options:
+        return {"custom": options["direction"]}, 1
+    name = options.get("preset", "legacy")
+    return PRESETS[name], {"oblique": 4, "full": 7}.get(name, 3)
 
 
 def camera(options):
@@ -28,6 +66,10 @@ def camera(options):
         "focus_mm",
         "zoom",
         "edges",
+        "preset",
+        "mode",
+        "detail",
+        "cutaway",
     }:
         raise ValueError("invalid camera")
 
@@ -45,6 +87,17 @@ def camera(options):
             ):
                 raise ValueError("invalid camera vector")
     zoom = options.get("zoom", 1)
+    if (
+        options.get("mode", "studio") not in MODES
+        or options.get("preset", "legacy") not in tuple(PRESETS)
+        or ("direction" in options and "preset" in options)
+        or any(type(options.get(k, False)) is not bool for k in ("detail", "cutaway"))
+        or (
+            (options.get("detail") or options.get("cutaway"))
+            and "direction" not in options
+        )
+    ):
+        raise ValueError("invalid view mode")
     if (
         not scalar(zoom)
         or not 0.25 <= zoom <= 32
@@ -89,7 +142,15 @@ def inspect(step, options=None, *, expected=None):
 
         from .slices import png
 
-        shape = (SIDE, SIDE, 3) if "direction" in options else (SIDE * 2, SIDE * 3, 3)
+        views, cols = layout(options)
+        side = 641 if options.get("detail") else SIDE
+        shape = (side * (len(views) // cols), side * cols, 3)
+        if (
+            report.get("panel_order") != list(views)
+            or report.get("side") != side
+            or set(report.get("views", {})) != set(views)
+        ):
+            raise ValueError("unexpected view layout")
         pixels = root / "sheet.rgb"
         if (
             pixels.is_symlink()
