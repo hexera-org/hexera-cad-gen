@@ -1,0 +1,30 @@
+{
+  "tool":"redesign",
+  "id":"mouth",
+  "holder_relief":true,
+  "discover_access":{
+    "staged":true,
+    "cavity_tree":true,
+    "residual_map":true,
+    "minimum_floor_fraction":0.99,
+    "maximum_residual_mm3":30,
+    "maximum_remnant_mm3":1,
+    "tools":[
+      {"cutter_radius_mm":2,"stickout_mm":7,"holder_radius_mm":4,"holder_clearance_mm":0.25},
+      {"cutter_radius_mm":1,"stickout_mm":5.75,"holder_radius_mm":8,"holder_clearance_mm":0.25}
+    ]
+  },
+  "regions":[
+    {"id":"land","expect":"material","shape":["box",0,4,10,2,36,6]},
+    {"id":"seat_clearance","expect":"void","shape":["box",11,13,7,12,16,9]},
+    {"id":"slot_clearance","expect":"void","shape":["box",42,12,4,8,6,12]}
+  ],
+  "change_windows":[["box",2.4,4,10,1.6,36,6]],
+  "rounding_windows":[
+    ["box",2.4,4,10,2.7,2.4,6],
+    ["box",2.4,37.6,10,2.7,2.4,6],
+    ["box",57.6,4,10,2.4,2.4,6],
+    ["box",57.6,23.6,10,2.4,2.4,6],
+    ["box",29.6,37.6,10,2.4,2.4,6]
+  ]
+}

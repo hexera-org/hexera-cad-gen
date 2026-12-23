@@ -31,6 +31,8 @@ If no cutter meets the individual remnant limit, try [scoped mouth rounding](doc
 with protected interfaces and explicit corner windows.
 For a blocked holder, [branching cavity relief](docs/session.md#branching-cavity-holder-relief)
 can widen one authorized mouth wall without moving the lower pockets.
+For a blocked holder and excess corner stock together, [coordinate both edits](docs/session.md#coordinated-cavity-repair)
+with separate removal and addition windows.
 
 ```sh
 ./data-gen cad-session examples/goal.txt /private/new-run --from-goal \

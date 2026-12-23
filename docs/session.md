@@ -232,7 +232,8 @@ sessions of `--candidates`. For example, for a 30 × 20 × 6 envelope with
   each final region must meet the cap and `peak_remnant_mm3` records the
   largest across settings. Promotion rechecks the full tree. Compare
   complete programs using `explore`; [mouth rounding](#branching-cavity-mouth-rounding)
-  and [holder relief](#branching-cavity-holder-relief) are separate automatic edits.
+  and [holder relief](#branching-cavity-holder-relief) can also be
+  [coordinated](#coordinated-cavity-repair) with separate permissions.
 * Results in `feedback.candidates` are zero-based and in input order. The
   overall `pass` means **at least one** passed. Only programs with confirmed
   STEP reports, all checks passing across the sample, consistent finish and
@@ -802,8 +803,8 @@ with its stated bounds, then send [cavity-relief.json](../examples/cavity-relief
 This action uses an 8 mm radius holder on the fine cutter. It opts into
 **removal only** with `holder_relief:true` on `redesign`, not inside
 `discover_access`. Require `staged:true`, `cavity_tree:true`, `residual_map:true`
-and a floor threshold. A remnant cap is optional and never authorizes rounding
-in this mode. A passing tool assignment keeps the original design.
+and a floor threshold. A remnant cap alone never authorizes rounding.
+A passing tool assignment keeps the original design.
 
 Target a literal `profile` or `profile3d` mouth. The reported holder shortfall
 must match a single straight wall with perpendicular neighbors opposite a
@@ -814,6 +815,31 @@ lower boundaries and islands, and requires a single removed piece matching
 the expected strip volume inside the authorized windows. Protect required
 lands with material gauges. Inspect `holder_margins` on passing settings.
 Use `explore` for alternatives that move a pocket or need multiple wall edits.
+
+### Coordinated cavity repair
+
+Build the same branching pocket, then send
+[cavity-coordinated.json](../examples/cavity-coordinated.json). This adds
+`maximum_remnant_mm3:1` to the discovery query and `rounding_windows` to
+the action. Use at most 16 fixed windows in total. `change_windows` allow
+only the wall removal; `rounding_windows` allow only subsequent additions
+at corners of the **widened** mouth. The windows may overlap.
+
+After checking tooling, Hexera tries up to three wall offsets. Only a
+verified, in-scope widening with mapped over-limit mouth corners across
+the failed samples may seed up to three rounding trials. An intermediate
+that fails manufacturing cannot be selected. A passing widening needs no
+rounding. Each combined trial names its `relief_trial` and must pass the
+complete manufacturing screen and public checks at every sampled setting.
+
+Hexera compares the original and widened solids, the widened and rounded
+solids, and the original and final solids. The final comparison checks the
+union of both sets of windows and determines the score. In the example,
+1.30 mm relief removes 280.8 mm³ and 2.05 mm radii add 27.056 mm³ relative
+to that widening. Of this, `restored_mm3` is 10.402 mm³ inside the strip.
+The final difference is 270.398 mm³ removed and 16.654 mm³ added, with
+0.05 mm minimum holder margin and 0.858 mm³ largest projected remnant.
+These are geometric screening results, not a machining tolerance guarantee.
 
 ### Relieving a stepped opening
 

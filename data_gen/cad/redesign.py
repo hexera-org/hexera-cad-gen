@@ -594,6 +594,25 @@ def run(previous, action, public, root, contract, confirm):
             "mode": "remove" if stack or relief else "add" if tree else "either",
         }
     )
+    joint = "rounding_windows" in action
+    if joint:
+        if not relief or "maximum_remnant_mm3" not in query:
+            raise ValueError(
+                "coordinated repair requires holder relief and a remnant cap"
+            )
+        rounding = edits.policy(
+            {
+                "windows": action["rounding_windows"],
+                "mode": "add",
+                "minimum_change_mm3": 1e-8,
+            }
+        )
+        combined = edits.policy(
+            {
+                "windows": action["change_windows"] + action["rounding_windows"],
+                "minimum_change_mm3": 1e-8,
+            }
+        )
     grid = repair.settings(public["parameters"])
     specs = [contract(action, values, public["bounds"]) for values in grid]
     if any(
@@ -602,9 +621,13 @@ def run(previous, action, public, root, contract, confirm):
     ):
         raise ValueError("protect material and void")
     originals = []
+    # Each relief worker owns a separate list. Read only after the first pool joins.
+    intermediates = {j: [] for j in range(1, 4)}
 
     def evaluate(item):
         index, details, program = item
+        parent = details.get("relief_trial")
+        intermediate = joint and index and not parent
         folder = root / f"branch-{index}"
         folder.mkdir(mode=0o700)
         write(folder / "source.json", program)
@@ -629,29 +652,55 @@ def run(previous, action, public, root, contract, confirm):
                 elif not explore.consistent(nominal, selection):
                     trial["selection_changed"] = True
                     return trial
-                floor = _floor(case, row, pos, relief)
+                floor = _floor(case, row, pos, relief and not intermediate)
                 trial["settings"].append(floor)
                 signatures.add(measurement_key(row["facts"]))
                 if not index:
                     originals.append((solid, row, floor, selection))
                     continue
-                if floor["status"] != "pass":
+                if floor["status"] != "pass" and not (
+                    intermediate and floor.get("corners")
+                ):
                     trial.update(status="fail", failed=["floor_access"])
                     return trial
                 before, original, prior, original_selection = originals[i]
-                if not explore.consistent(original_selection, selection) or any(
-                    floor[k] != prior[k]
-                    for k in (
-                        "side",
-                        "floor_mm",
-                        "lower_levels" if stack else "islands",
+                # Re-imported planar tree floors can differ by a few ULPs.
+                interface = "lower_levels" if stack else "islands"
+                if (
+                    not explore.consistent(original_selection, selection)
+                    or floor["side"] != prior["side"]
+                    or floor[interface] != prior[interface]
+                    or not math.isclose(
+                        floor["floor_mm"],
+                        prior["floor_mm"],
+                        rel_tol=0,
+                        abs_tol=1e-9 if tree else 0,
                     )
                 ):
                     raise ValueError("changed floor selection")
                 if tree:
                     _tree_unchanged(original["discovery"], row["discovery"])
+                setting = folder / case["id"]
+                if parent:
+                    middle, midrow, removed = intermediates[parent][i]
+                    corner_folder = setting / "rounding"
+                    corner_folder.mkdir(mode=0o700)
+                    addition = repair.difference(
+                        middle, solid, midrow, row, rounding, corner_folder
+                    )
+                    if addition["status"] != "pass":
+                        trial.update(
+                            status=addition["status"], failed=["rounding_windows"]
+                        )
+                        return trial
+                    floor["rounding_added_mm3"] = addition["added"]["volume_mm3"]
                 diff = repair.difference(
-                    before, solid, original, row, policy, folder / case["id"]
+                    before,
+                    solid,
+                    original,
+                    row,
+                    combined if parent else policy,
+                    setting,
                 )
                 floor.update(
                     added_mm3=diff["added"]["volume_mm3"],
@@ -661,7 +710,17 @@ def run(previous, action, public, root, contract, confirm):
                 if diff["status"] != "pass":
                     trial.update(status=diff["status"], failed=["change_windows"])
                     return trial
-                if relief:
+                if parent:
+                    # Rounding can restore part of the removed strip. The same
+                    # overlap must disappear from both direct difference terms.
+                    restored = removed - floor["removed_mm3"]
+                    covered = floor["rounding_added_mm3"] - floor["added_mm3"]
+                    if min(restored, covered) < -1e-7 or not math.isclose(
+                        restored, covered, rel_tol=1e-8, abs_tol=1e-7
+                    ):
+                        raise ValueError("inconsistent relief and rounding overlap")
+                    floor["restored_mm3"] = max(0.0, restored)
+                if relief and not parent:
                     pieces = diff["removed"]["pieces"]
                     expected = (
                         details["length_mm"]
@@ -676,8 +735,11 @@ def run(previous, action, public, root, contract, confirm):
                         )
                     ):
                         raise ValueError("unexpected wall relief")
+                    if intermediate:
+                        intermediates[index].append((solid, row, floor["removed_mm3"]))
                 elif tree:
-                    pieces = diff["added"]["pieces"]
+                    gain = addition if parent else diff
+                    pieces = gain["added"]["pieces"]
                     if type(pieces) is not int or pieces != len(details["corners"]):
                         raise ValueError("unexpected corner count")
                     expected = (
@@ -687,7 +749,10 @@ def run(previous, action, public, root, contract, confirm):
                         * floor["depth_mm"]
                     )
                     if not math.isclose(
-                        floor["added_mm3"], expected, rel_tol=1e-8, abs_tol=1e-7
+                        gain["added"]["volume_mm3"],
+                        expected,
+                        rel_tol=1e-8,
+                        abs_tol=1e-7,
                     ):
                         raise ValueError("unexpected corner change")
             if len(signatures) != len(grid):
@@ -699,7 +764,7 @@ def run(previous, action, public, root, contract, confirm):
                 if all(f["status"] == "pass" for f in trial["settings"])
                 else "fail"
             )
-            if index:
+            if index and trial["status"] == "pass":
                 changes = [f["added_mm3"] + f["removed_mm3"] for f in trial["settings"]]
                 trial["score"] = [max(changes), math.fsum(changes)]
         except (
@@ -750,6 +815,29 @@ def run(previous, action, public, root, contract, confirm):
         return previous, feedback
     with ThreadPoolExecutor(max_workers=len(jobs)) as pool:
         trials = list(pool.map(evaluate, jobs))
+    if joint:
+        followups = []
+        for trial, (_, _, widened) in zip(trials, jobs, strict=True):
+            parent = trial["index"]
+            if trial["status"] != "fail" or len(intermediates[parent]) != len(grid):
+                continue
+            failed = [f for f in trial["settings"] if f["status"] == "fail"]
+            trial["failed"] = ["floor_access"]
+            for details, candidate in _round_mouth(
+                widened[source_index]["shape"], failed, query["tools"]
+            ):
+                program = repair.patch(widened, [{**source, "shape": candidate}])
+                followups.append(
+                    (
+                        len(jobs) + len(followups) + 1,
+                        {**details, "relief_trial": parent},
+                        program,
+                    )
+                )
+        if followups:
+            with ThreadPoolExecutor(max_workers=3) as pool:
+                trials.extend(pool.map(evaluate, followups))
+            jobs.extend(followups)
     feedback["trials"].extend(trials)
     passing = [t for t in trials if t["status"] == "pass"]
     if not passing:
