@@ -557,7 +557,7 @@ def _tree_unchanged(before, after, move=None, bounds=None):
     return volume
 
 
-def _floor(case, row, source_index, relief=False):
+def _floor(case, row, source_index, relief=False, map_corners=False):
     """Bind the measured floor or tree mouth to the edited cut at this setting."""
     query = case["discover_access"]
     report = discovery.feedback(
@@ -574,7 +574,7 @@ def _floor(case, row, source_index, relief=False):
             report,
             case["spec"]["bounds"],
             query,
-            relief,
+            relief and (not map_corners or report["status"] == "pass"),
         )
     if query.get("stepped"):
         if report["status"] not in ("pass", "fail"):
@@ -746,7 +746,6 @@ def run(previous, action, public, root, contract, confirm):
         request = action["relocate"]
         if (
             not relief
-            or joint
             or not isinstance(request, dict)
             or set(request) - {"split", "adaptive"} != {"id", "windows"}
             or type(request.get("split", False)) is not bool
@@ -767,6 +766,8 @@ def run(previous, action, public, root, contract, confirm):
             {"windows": request["windows"], "minimum_change_mm3": 1e-8}
         )
         split = request.get("split", False)
+        if joint and not request.get("adaptive"):
+            raise ValueError("rounding with relocation requires adaptive splitting")
         if request.get("adaptive"):
             adaptive_windows = policy["windows"], seat_policy["windows"]
             if not split or any(
@@ -774,7 +775,7 @@ def run(previous, action, public, root, contract, confirm):
             ):
                 raise ValueError("adaptive relocation requires split and box windows")
         if split:
-            combined = edits.policy(
+            split_policy = edits.policy(
                 {
                     "windows": action["change_windows"] + request["windows"],
                     "minimum_change_mm3": 1e-8,
@@ -794,7 +795,9 @@ def run(previous, action, public, root, contract, confirm):
         )
         combined = edits.policy(
             {
-                "windows": action["change_windows"] + action["rounding_windows"],
+                "windows": action["change_windows"]
+                + action["rounding_windows"]
+                + (request["windows"] if relocate else []),
                 "minimum_change_mm3": 1e-8,
             }
         )
@@ -806,7 +809,7 @@ def run(previous, action, public, root, contract, confirm):
     ):
         raise ValueError("protect material and void")
     originals = []
-    # Each relief worker owns a separate list. Read only after the first pool joins.
+    # Each worker owns its settings until the corresponding pool joins.
     intermediates = {}
 
     def evaluate(item):
@@ -814,7 +817,7 @@ def run(previous, action, public, root, contract, confirm):
         parent = details.get("relief_trial")
         move = details if "relocated" in details else None
         partial = details.get("partial", False)
-        intermediate = joint and index and not parent
+        intermediate = joint and index and not partial and "round_mm" not in details
         folder = root / f"branch-{index}"
         folder.mkdir(mode=0o700)
         write(folder / "source.json", program)
@@ -839,7 +842,7 @@ def run(previous, action, public, root, contract, confirm):
                 elif not explore.consistent(nominal, selection):
                     trial["selection_changed"] = True
                     return trial
-                floor = _floor(case, row, pos, relief and not intermediate)
+                floor = _floor(case, row, pos, relief, intermediate)
                 trial["settings"].append(floor)
                 signatures.add(measurement_key(row["facts"]))
                 if not index:
@@ -870,10 +873,11 @@ def run(previous, action, public, root, contract, confirm):
                 ):
                     raise ValueError("changed floor selection")
                 if parent:
-                    middle, midrow, removed = intermediates[parent][i]
+                    middle, midrow, prior_edit = intermediates[parent][i]
+                    removed = prior_edit["removed_mm3"]
                 if tree:
                     strip = _tree_unchanged(
-                        (midrow if parent and move else original)["discovery"],
+                        (midrow if parent else original)["discovery"],
                         row["discovery"],
                         move,
                         public["bounds"],
@@ -904,12 +908,15 @@ def run(previous, action, public, root, contract, confirm):
                         )
                         return trial
                     floor["rounding_added_mm3"] = addition["added"]["volume_mm3"]
+                scope = seat_policy if move else policy
+                if parent:
+                    scope = split_policy if move else combined
                 diff = repair.difference(
                     before,
                     solid,
                     original,
                     row,
-                    combined if parent else seat_policy if move else policy,
+                    scope,
                     setting,
                 )
                 floor.update(
@@ -947,12 +954,29 @@ def run(previous, action, public, root, contract, confirm):
                     # Rounding can restore part of the removed strip. The same
                     # overlap must disappear from both direct difference terms.
                     restored = removed - floor["removed_mm3"]
-                    covered = floor["rounding_added_mm3"] - floor["added_mm3"]
-                    if min(restored, covered) < -1e-7 or not math.isclose(
+                    seat_volume = prior_edit["added_mm3"]
+                    covered = (
+                        seat_volume + floor["rounding_added_mm3"] - floor["added_mm3"]
+                    )
+                    # Neither side of the lower translation can be cancelled
+                    # by an addition confined to the mouth layer.
+                    if min(
+                        restored,
+                        covered,
+                        floor["removed_mm3"] - seat_volume,
+                        floor["added_mm3"] - seat_volume,
+                    ) < -1e-7 or not math.isclose(
                         restored, covered, rel_tol=1e-8, abs_tol=1e-7
                     ):
                         raise ValueError("inconsistent relief and rounding overlap")
                     floor["restored_mm3"] = max(0.0, restored)
+                    if seat_volume:
+                        floor["seat_removed_mm3"] = prior_edit.get(
+                            "seat_removed_mm3", removed
+                        )
+                        floor["wall_removed_mm3"] = prior_edit.get(
+                            "wall_removed_mm3", 0.0
+                        )
                 if move:
                     for side in ("added", "removed"):
                         part = (translation if parent else diff)[side]
@@ -979,8 +1003,6 @@ def run(previous, action, public, root, contract, confirm):
                         )
                     ):
                         raise ValueError("unexpected wall relief")
-                    if intermediate or partial:
-                        intermediates[index].append((solid, row, floor["removed_mm3"]))
                 elif tree:
                     gain = addition if parent else diff
                     pieces = gain["added"]["pieces"]
@@ -999,6 +1021,8 @@ def run(previous, action, public, root, contract, confirm):
                         abs_tol=1e-7,
                     ):
                         raise ValueError("unexpected corner change")
+                if intermediate or partial:
+                    intermediates[index].append((solid, row, floor))
             if len(signatures) != len(grid):
                 trial["indistinguishable_edits"] = True
                 return trial
@@ -1139,6 +1163,7 @@ def run(previous, action, public, root, contract, confirm):
                     program,
                 )
             )
+        intermediates.update({j: [] for j, _, _ in followups})
         with ThreadPoolExecutor(max_workers=3) as pool:
             trials.extend(pool.map(evaluate, followups))
         jobs.extend(followups)
@@ -1146,6 +1171,8 @@ def run(previous, action, public, root, contract, confirm):
         followups = []
         for trial, (_, _, widened) in zip(trials, jobs, strict=True):
             parent = trial["index"]
+            if trial.get("partial"):
+                continue
             if trial["status"] != "fail" or len(intermediates[parent]) != len(grid):
                 continue
             failed = [f for f in trial["settings"] if f["status"] == "fail"]

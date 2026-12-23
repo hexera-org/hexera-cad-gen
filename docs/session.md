@@ -844,8 +844,8 @@ equivalence or machining cost.
 Build the same branching pocket and send [cavity-split.json](../examples/cavity-split.json).
 Set `split:true` inside `relocate` to authorize changing **both** features in
 one revision. Use at most 16 fixed windows in total. Without this option,
-widening and relocation remain alternatives. This mode cannot be combined
-with `rounding_windows`.
+widening and relocation remain alternatives. Combining relocation with
+`rounding_windows` requires [adaptive splitting](#adaptive-relief-with-corner-rounding).
 
 After tooling, the planner compares single-feature candidates and three
 splits of the worst sampled shortfall plus 0.05 mm. The opening takes
@@ -912,6 +912,29 @@ to that widening. Of this, `restored_mm3` is 10.402 mm³ inside the strip.
 The final difference is 270.398 mm³ removed and 16.654 mm³ added, with
 0.05 mm minimum holder margin and 0.858 mm³ largest projected remnant.
 These are geometric screening results, not a machining tolerance guarantee.
+
+### Adaptive relief with corner rounding
+
+Build [the branching pocket](../examples/branching-pocket.json), then send
+[cavity-compound.json](../examples/cavity-compound.json). This combines
+`relocate.split:true`, `relocate.adaptive:true`, a `maximum_remnant_mm3`
+limit and explicit `rounding_windows`. The 16-window limit applies across
+all three lists. Corner permissions cannot expand wall or seat travel.
+
+After tooling, a verified wall edit, seat translation or completed split
+can seed rounding if the remaining failures map to mouth corners. An
+unfinished split cannot. Follow `relief_trial` from the rounded result to
+the pre-rounding trial and, for a split, again to the partial widening.
+Rounding must preserve the parent's lower geometry and fit its own addition
+windows. Only the wall removal can overlap the corner additions. The direct
+original-to-final STEP comparison checks the combined windows and sets the
+score. Failed intermediates never become revisions.
+
+Here a 0.15 mm widening and 0.65 mm translation clear the holder but leave
+excess stock. Rounding five corners to 2.05 mm reduces the largest projected
+remnant to 0.858 mm³, below the 1 mm³ limit. The final change is 147.537 mm³,
+including both sides of the seat translation and excluding double-counted
+overlap at the mouth.
 
 ### Relieving a stepped opening
 

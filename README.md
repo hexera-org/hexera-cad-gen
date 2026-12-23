@@ -35,6 +35,7 @@ can widen one authorized mouth wall without moving the lower pockets.
 If a seat is movable, [compare translating it with widening the opening](docs/session.md#comparing-seat-relocation-with-widening).
 When neither move fits alone, [split clearance between both features](docs/session.md#split-holder-relief).
 For unequal limits, [adapt the split to the permitted windows](docs/session.md#adaptive-split-holder-relief).
+If the split leaves excess corner stock, [round the repaired opening](docs/session.md#adaptive-relief-with-corner-rounding) in the same revision.
 For a blocked holder and excess corner stock together, [coordinate both edits](docs/session.md#coordinated-cavity-repair)
 with separate removal and addition windows.
 
