@@ -17,6 +17,28 @@ def main(argv=None):
     parser = argparse.ArgumentParser(prog="data-gen", description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("test", help="run CAD regression tests")
+    review = commands.add_parser(
+        "cad-review",
+        help="pause and resume an operator-mediated visual review without network calls",
+    )
+    stages = review.add_subparsers(dest="operation", required=True)
+    start = stages.add_parser("start")
+    start.add_argument("task", type=Path)
+    start.add_argument("program", type=Path)
+    start.add_argument("directory", type=Path)
+    start.add_argument("--repair-scope", type=Path)
+    stages.add_parser(
+        "pending", help="recover the current ticket without rerunning CAD"
+    ).add_argument("directory", type=Path)
+    reply = stages.add_parser("reply")
+    reply.add_argument("directory", type=Path)
+    reply.add_argument("ticket")
+    reply.add_argument("answer", type=Path)
+    reply.add_argument(
+        "--response",
+        action="store_true",
+        help="read a bound Astra response instead of a manual decision",
+    )
     plan = commands.add_parser(
         "cad-plan",
         help="compile explicit engineering requirements, optionally measure a program",
@@ -231,7 +253,27 @@ def main(argv=None):
         )
     try:
         caller = Path(os.environ.get("DATA_GEN_CALLER", Path.cwd()))
-        if args.command == "cad-vision-packet":
+        if args.command == "cad-review":
+            from data_gen.cad import handoff
+
+            directory = caller / args.directory
+            if args.operation == "pending":
+                result = handoff.pending(directory)
+            elif args.operation == "start":
+                result = handoff.start(
+                    directory,
+                    _input(caller / args.task),
+                    _input(caller / args.program),
+                    _input(caller / args.repair_scope) if args.repair_scope else None,
+                )
+            else:
+                result = handoff.resume(
+                    directory,
+                    args.ticket,
+                    _input(caller / args.answer),
+                    api=args.response,
+                )
+        elif args.command == "cad-vision-packet":
             from data_gen.cad import astra
 
             body, result = astra.packet(
@@ -392,6 +434,11 @@ def main(argv=None):
         print(f"data-gen: CAD operation failed ({type(exc).__name__})", file=sys.stderr)
         return 1
     print(json.dumps(result, sort_keys=True))
+    if args.command == "cad-review":
+        return int(
+            result["status"]
+            not in ("awaiting_author", "awaiting_reviewer", "passed_checks")
+        )
     if args.command == "cad-fit":
         return int(result["status"] != "clear")
     if args.command == "cad-plan":

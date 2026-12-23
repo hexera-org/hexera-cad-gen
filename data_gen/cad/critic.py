@@ -173,6 +173,19 @@ def verdict(reply, images):
     return reply
 
 
+def validate_reply(reply, request):
+    if isinstance(reply, dict) and set(reply) == {"camera"}:
+        options = viewport.camera(reply["camera"])
+        if (
+            not request["can_request_view"]
+            or "direction" not in options
+            or "extended" in options
+        ):
+            raise ValueError("expected one detail pose")
+        return reply
+    return verdict(reply, request["images"])
+
+
 def public_image(report, png):
     image = {
         k: report[k]
@@ -251,13 +264,11 @@ def review(public, folder, reviewer, record, preview, previous):
             privacy.check_request("reviewer", request)
             record["views"][-1]["request_id"] = key(request)
             record["calls"] += 1
-            reply = reviewer(deepcopy(request))
-            if index == 0 and isinstance(reply, dict) and set(reply) == {"camera"}:
-                options = viewport.camera(reply["camera"])
-                if "direction" not in options or "extended" in options:
-                    return None
+            reply = validate_reply(reviewer(deepcopy(request)), request)
+            if "camera" in reply:
+                options = reply["camera"]
                 continue
-            result = verdict(reply, images)
+            result = reply
             record["decision"] = result
             if (
                 result["verdict"] == "no_issue_observed"

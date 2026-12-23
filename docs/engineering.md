@@ -88,6 +88,48 @@ raster contour, retry once with both models shifted by the same quarter-pixel
 offset in all three coordinates; the report records the actual plane centers.
 These tools do not infer intended changes or register arbitrary frames.
 
+## Resumable offline design review
+
+`cad-review` takes a private task and an editable feature array. No running
+server, inference calls or credentials are needed. The operator mediates the
+exchange. Use a **new private** directory outside the checkout and runtimes.
+
+```sh
+./data-gen cad-review start /private/task.json /private/program.json /private/run --repair-scope /private/scope.json
+./data-gen cad-review pending /private/run
+./data-gen cad-review reply /private/run "$TICKET" /private/answer.json
+```
+
+Use the ticket returned by the most recent command, not a previous round's
+ticket. Give only the indicated ticket directory to the indicated role, not
+the entire run. The run contains private acceptance data and author source.
+Keep the operator's copy immutable. `awaiting_reviewer` exposes the public
+brief, nominal settings, camera frames and PNGs, not the program or gauges.
+Use the [review verdict format](viewport.md#independent-offline-reviewer).
+A single detail camera is available per round. A suspected issue yields
+`awaiting_author` with the program and a localized visual finding; reply with
+`{"tool":"edit","steps":[...]}` or `{"tool":"build","program":[...]}` using
+the [session language](session.md). Submission is automatic after an edit.
+There are at most three reviews and two corrections. A paused run is never
+a passing result. `session/` appears only after a terminal decision and is
+the directory to use for corpus verification and recipe export.
+
+Reviewer packets include `astra.json`, an unsent request containing the
+actual overview and any requested detail. A separately authorized, metered
+host may return a complete response via `reply ... --response`. That route
+validates the model, ticket-specific metadata and response schema before
+replay. It is never used for author edits. Do not use a response from
+`cad-vision-packet` or another run. The CLI does not dispatch requests,
+authenticate the reviewer, or verify payment receipts.
+
+Each reply replays the bounded draft from the original program in a new
+private workspace, checking stable geometry and every previous request.
+It does not resend any inference. A stale ticket, changed packet or changed
+render blocks resume. Checksums detect accidental changes, not a malicious
+operator rewriting the whole history. The operator is responsible for
+separating roles. A manual acceptance cannot override incomplete sampling,
+the hidden grid checks or optional [repair scope](viewport.md#protect-material-outside-a-repair).
+
 ## Vision and diagnostics
 
 `data_gen.cad.astra.VisionReviewer` adapts the [critic protocol](viewport.md)

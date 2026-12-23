@@ -117,7 +117,12 @@ def _validate_image(raw, view):
         raise ValueError("invalid image rows")
 
 
-def body(request):
+def _metadata(request, ticket):
+    identity = key(request) if ticket is None else key([ticket, request])
+    return {"data_gen_request": identity}
+
+
+def body(request, *, ticket=None):
     privacy.check_request("reviewer", request)
     if (
         set(request) != privacy.FIELDS["reviewer"]
@@ -167,7 +172,7 @@ def body(request):
         "instructions": INSTRUCTIONS,
         "max_output_tokens": 1024,
         "service_tier": "default",
-        "metadata": {"data_gen_request": key(request)},
+        "metadata": _metadata(request, ticket),
         "text": {"format": {"type": "json_object"}},
         "input": [
             {
@@ -176,7 +181,10 @@ def body(request):
                     {
                         "type": "input_text",
                         "text": json.dumps(
-                            data, allow_nan=False, separators=(",", ":")
+                            data,
+                            allow_nan=False,
+                            separators=(",", ":"),
+                            sort_keys=ticket is not None,
                         ),
                     },
                     *images,
@@ -186,24 +194,14 @@ def body(request):
     }
 
 
-def answer(response, request):
+def answer(response, request, *, ticket=None):
     if (
         not isinstance(response, dict)
         or response.get("model") != MODEL
-        or response.get("metadata") != {"data_gen_request": key(request)}
+        or response.get("metadata") != _metadata(request, ticket)
     ):
         raise ValueError("unbound vision response")
-    reply = responses.message_json(response)
-    if (
-        isinstance(reply, dict)
-        and set(reply) == {"camera"}
-        and request["can_request_view"]
-    ):
-        options = viewport.camera(reply["camera"])
-        if "direction" not in options or "extended" in options:
-            raise ValueError("expected one detail pose")
-        return reply
-    return critic.verdict(reply, request["images"])
+    return critic.validate_reply(responses.message_json(response), request)
 
 
 class VisionReviewer:
