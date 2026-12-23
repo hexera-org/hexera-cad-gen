@@ -1,0 +1,4 @@
+[
+  {"id":"blank","op":"add","shape":["box",0,0,0,30,20,6]},
+  {"id":"bore","op":"cut","shape":["z",15,10,-1,8,"=diameter/2"]}
+]

@@ -173,6 +173,24 @@ def verdict(reply, images):
     return reply
 
 
+def public_image(report, png):
+    image = {
+        k: report[k]
+        for k in (
+            "panel_order",
+            "side",
+            "width_mm",
+            "focus_mm",
+            "camera",
+            "views",
+            "coverage",
+            "status",
+        )
+    }
+    image["png_hex"] = png.hex()
+    return image
+
+
 def review(public, folder, reviewer, record, preview, previous):
     """The preview callback has no private gauges. Never expose the source or previous rounds."""
     record.update(status="unverified", calls=0, views=[])
@@ -221,21 +239,7 @@ def review(public, folder, reviewer, record, preview, previous):
                 or report["detail_limited"]
             ):
                 return None
-            image = {
-                k: report[k]
-                for k in (
-                    "panel_order",
-                    "side",
-                    "width_mm",
-                    "focus_mm",
-                    "camera",
-                    "views",
-                    "coverage",
-                    "status",
-                )
-            }
-            image["png_hex"] = png.hex()
-            images.append(image)
+            images.append(public_image(report, png))
             request = {
                 "instructions": INSTRUCTIONS,
                 "brief": public["brief"],

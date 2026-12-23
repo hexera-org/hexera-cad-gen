@@ -1,0 +1,127 @@
+# Engineering review tools
+
+Use the pinned interpreter and a private output directory, outside shared
+runtimes. The tools are offline. None certifies manufacturing, structural
+strength, tolerances under load or motion through an assembly trajectory.
+
+## Measurement planning
+
+```sh
+./data-gen cad-plan examples/measure-plate.json --program examples/measure-program.json --task-out /private/planned.json
+```
+
+Provide public `brief`, `bounds` (min XYZ followed by max XYZ) and `parameters`.
+The planner compiles explicit sentences in mm independently of any program.
+This is controlled English, not an unrestricted prose interpreter. Separate
+sentences by period, newline or semicolon. The following are supported:
+
+* `Plate 30 x 20 x 6 mm` checks the supplied envelope dimensions, not stock fill.
+* `Through bore diameter $diameter mm along Z at (15,10) with center tolerance 0.02 mm and diameter tolerance 0.04 mm`.
+  Use a literal or parameter for diameter, and the two coordinates in XYZ order
+  skipping the bore axis. Enumerate all through bores on each tested axis. Both
+  rim positions, wall geometry, diameter, opening count and a guaranteed clear
+  core are checked. All driving dimensions must be exercised.
+* `Keep a clear passage diameter 3 mm from (15,10,6) to (15,10,0)` checks an
+  axial cylinder of empty space, not flow or connectivity beyond that segment.
+* `Keep material box 5 x 20 x 6 mm at (0,0,0)` and `Keep clearance box 1 x 1 x 1 mm at (15,10,0)` use minimum-corner XYZ and positive lengths.
+* `Minimum web 1 mm` tightens the existing [wall screen](quality.md).
+* `Minimum section area 90 mm2 at X=15 mm` measures net material area on
+  that plane. Area is summed across islands; this is not a load-path proof.
+* `Mill from zmax to (15,10,0) with cutter radius 1.5 mm, stickout 8 mm, holder radius 5 mm, clearance 0.25 mm` requests a [billet access check](milling.md).
+
+Unrecognized clauses or missing material/void requirements yield `incomplete`,
+with no task export. Invalid dimensions or conflicting envelope declarations
+are errors. A complete plan is a draft specification, not a passing design.
+Optional `--program` checks a feature array at every declared setting; inspect
+each setting's `attention` and numeric `checks`. A complete task can be written
+even for a failing program, for use in a new session. Review it before use.
+
+For free-form phrasing, `--planner ABSOLUTE_SCRIPT` invokes a trusted separate
+offline Python adapter with the public clauses only, using the same sandbox
+as the reviewer. Return `{"clauses":[["normalized sentence"],[]]}` with one
+list per clause and empty lists for ambiguous requirements. The translated
+proposal is checked against the grammar, bounds and grid. It remains
+`requires_review` even if all syntax checks pass: no automatic proof that
+meaning or units survived paraphrasing. Check the source-to-sentence mapping
+before compiling approved wording. No `--task-out` or `--program` in this mode.
+
+## Private recipes
+
+```sh
+./data-gen cad-recipe init /private/recipes
+./data-gen cad-recipe save /private/recipes /private/session --allow-source
+./data-gen cad-recipe list /private/recipes
+./data-gen cad-recipe reuse /private/recipes "$RECIPE_ID" /private/new-task.json /private/new-run
+```
+
+This is **not** the geometry corpus. Saving requires permission to retain
+editable source and replays the original passing session. Files are content
+addressed, versioned and exclusive (directory 0700, records 0600), not
+encrypted or signed. Do not share stores between untrusted users. A scoped
+repair also records the first program, changed positions, removed IDs and
+audit identity. Private gauges and model transcripts are not copied. Treat
+all feature names and source as sensitive. Reuse starts a fresh deterministic
+session on a task with matching envelope and parameter names, including new
+values. It does not inherit approvals, call an author or bypass private checks.
+
+## Fit and section comparisons
+
+```sh
+./data-gen cad-fit /private/shaft.step /private/nut.step --minimum-mm 0.1
+./data-gen cad-section-diff /private/reference.step /private/part.step /private/sections.png
+```
+
+Use co-registered STEP files in a shared physical frame. `cad-fit` checks
+one solid per file. It measures minimum distance, intersection and both
+residuals. `contact_or_unresolved`, `insufficient_clearance`, `interference`
+and `unverified` are not clear. On Boolean failure a local cube verified
+inside both parts can demonstrate interference, **not** total volume.
+A smooth pin can clear a nut without engaging any threads.
+
+`cad-section-diff` compares material at up to three centers chosen from
+differences in the extended inspection queues, then envelope samples. Columns
+are cuts normal to X, Y, Z. Navy is common material, white is empty, red is
+added and cyan removed. Each section uses 192 square samples displayed at 2x.
+No marked pixels is inconclusive, not equivalence. Use `cad-diff` for actual
+volume. Small-entity crops use the local characteristic length. On an open
+raster contour, retry once with both models shifted by the same quarter-pixel
+offset in all three coordinates; the report records the actual plane centers.
+These tools do not infer intended changes or register arbitrary frames.
+
+## Vision and diagnostics
+
+`data_gen.cad.astra.VisionReviewer` adapts the [critic protocol](viewport.md)
+to `gpt-6-astra` with real PNG image inputs. Its required host callback accepts
+a Responses body and returns the complete parsed response. The host must
+authorize data transfer, reserve budget, verify usage and settle receipts.
+There is **no** network transport or key handling in this module. Do not
+replace the offline sandbox with an unmetered client. `session.run` accepts
+the reviewer explicitly. Unit tests use injected replies, not model inference.
+
+`cad-vision-packet PUBLIC_JSON STEP NEW_FILE [--camera JSON]` writes a private,
+unsent request for an arbitrary part, optionally with a second detail view.
+Use only a nominal STEP corresponding to the supplied public specification;
+the command binds the file digest, not the truth of that correspondence.
+Review the export before any authorized transfer. It is not a release verdict.
+
+```sh
+python -B -m ops.mechanical_vision generate /private/vision
+python -B -m ops.mechanical_vision score /private/vision
+python -B -m ops.fit_trials /private/fit
+```
+
+Generation writes three shuffled rows per family, the views and briefs,
+one unsent request per row and private truth. Review only public sheets and
+briefs. Save `answers.json` mapping each family to three row-order labels:
+`keep`, a [critic code](viewport.md), or `uncertain`. Scoring checks signed
+material changes via both STEP differences against the control; labels are
+synthetic, not independent expert annotations. This is a manual diagnostic.
+For separate scoring of externally obtained responses, place one full JSON
+response next to each request with `.response.json` instead of `.request.json`,
+then use `score-responses` rather than `score`. The tool validates packet
+identity, model, reply binding and schema but cannot authenticate the sender
+or settle charges. It does not mix these scores with manual answers.
+The rectangular-tooth wheel, radial impeller and counterbored insert blank
+are illustrative. `fit_trials` separately builds helical external and internal
+profiles, reversed and smooth controls and a plain pin/sleeve assembly. The
+helices are interpolated triangular ridges, not standard production threads.

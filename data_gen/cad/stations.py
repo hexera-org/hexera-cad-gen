@@ -18,6 +18,23 @@ def contract(items, values):
     result = []
     for item in resolved:
         shape = item["shape"]
+        if shape and shape[0] == "minimum_area":
+            if (
+                set(item) != {"id", "shape"}
+                or len(shape) != 8
+                or math.hypot(*shape[4:7]) < 1e-8
+                or shape[7] <= 0
+            ):
+                raise ValueError("invalid minimum section")
+            direction = np.array(shape[4:7], float)
+            result.append(
+                {
+                    "center_mm": shape[1:4],
+                    "normal": (direction / np.linalg.norm(direction)).tolist(),
+                    "minimum_area_mm2": shape[7],
+                }
+            )
+            continue
         if (
             item.keys() != {"id", "shape", "area_tolerance_mm2", "center_tolerance_mm"}
             or len(shape) != 10
@@ -87,6 +104,21 @@ def _section(body, target, bounds):
 
 
 def _matches(target, row):
+    if "minimum_area_mm2" in target:
+        area = row.get("area_mm2")
+        return (
+            type(row["components"]) is int
+            and 1 <= row["components"] <= 32
+            and type(area) in (int, float)
+            and math.isfinite(area)
+            and area >= target["minimum_area_mm2"]
+            and len(row["center_mm"]) == 3
+            and all(math.isfinite(v) for v in row["center_mm"])
+            and abs(
+                np.subtract(row["center_mm"], target["center_mm"]) @ target["normal"]
+            )
+            <= 1e-6
+        )
     if type(row["components"]) is not int or row["components"] != target["components"]:
         return False
     point = row["center_mm"]

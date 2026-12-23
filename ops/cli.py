@@ -17,6 +17,59 @@ def main(argv=None):
     parser = argparse.ArgumentParser(prog="data-gen", description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("test", help="run CAD regression tests")
+    plan = commands.add_parser(
+        "cad-plan",
+        help="compile explicit engineering requirements, optionally measure a program",
+    )
+    plan.add_argument("public", type=Path)
+    plan.add_argument(
+        "--planner",
+        type=Path,
+        help="standalone offline Python translator for free-form briefs; proposal only",
+    )
+    packet = commands.add_parser(
+        "cad-vision-packet",
+        help="prepare an unsent Astra image request from a public brief and a STEP",
+    )
+    packet.add_argument("public", type=Path)
+    packet.add_argument("step", type=Path)
+    packet.add_argument("output", type=Path)
+    packet.add_argument("--camera", help="optional single extra camera JSON")
+    plan.add_argument(
+        "--program", type=Path, help="JSON feature array to assess at every setting"
+    )
+    plan.add_argument(
+        "--task-out",
+        type=Path,
+        help="write a complete plan as a new private session task",
+    )
+    fit = commands.add_parser(
+        "cad-fit",
+        help="static interference and minimum clearance of two co-registered STEP solids",
+    )
+    fit.add_argument("first", type=Path)
+    fit.add_argument("second", type=Path)
+    fit.add_argument("--minimum-mm", type=float, required=True)
+    paired = commands.add_parser(
+        "cad-section-diff", help="local material-change sections in a common frame"
+    )
+    paired.add_argument("before", type=Path)
+    paired.add_argument("after", type=Path)
+    paired.add_argument("image", type=Path)
+    recipe = commands.add_parser(
+        "cad-recipe", help="private opt-in editable recipe store, separate from corpus"
+    )
+    store = recipe.add_subparsers(dest="operation", required=True)
+    for operation in ("init", "save", "list", "reuse"):
+        action = store.add_parser(operation)
+        action.add_argument("store", type=Path)
+        if operation == "save":
+            action.add_argument("session", type=Path)
+            action.add_argument("--allow-source", action="store_true", required=True)
+        if operation == "reuse":
+            action.add_argument("identity")
+            action.add_argument("task", type=Path)
+            action.add_argument("directory", type=Path)
     view = commands.add_parser("cad-view", help="render a STEP file in isolation")
     view.add_argument("step", type=Path)
     view.add_argument("image", type=Path)
@@ -178,7 +231,86 @@ def main(argv=None):
         )
     try:
         caller = Path(os.environ.get("DATA_GEN_CALLER", Path.cwd()))
-        if args.command == "cad-view":
+        if args.command == "cad-vision-packet":
+            from data_gen.cad import astra
+
+            body, result = astra.packet(
+                _input(caller / args.public),
+                caller / args.step,
+                camera=loads(args.camera) if args.camera else None,
+            )
+            with os.fdopen(
+                os.open(
+                    caller / args.output, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600
+                ),
+                "w",
+            ) as stream:
+                json.dump(body, stream, allow_nan=False)
+        elif args.command == "cad-section-diff":
+            from data_gen.cad.paired import compare
+
+            result, image = compare(caller / args.before, caller / args.after)
+            with (caller / args.image).open("xb") as stream:
+                stream.write(image)
+        elif args.command == "cad-fit":
+            from data_gen.cad.fit import check
+
+            result = check(caller / args.first, caller / args.second, args.minimum_mm)
+        elif args.command == "cad-plan":
+            from data_gen.cad import planning
+
+            public = _input(caller / args.public)
+            if args.planner is not None:
+                from data_gen.cad.critic import Reviewer
+
+                if args.task_out is not None or args.program is not None:
+                    raise ValueError("review a translated proposal before compiling it")
+                planner = Reviewer(args.planner, caller / args.public, [])
+                result = planning.translate(
+                    public, lambda stage, request: planner({"stage": stage, **request})
+                )
+                result["adapter_sha256"] = planner.digest
+            else:
+                result = (
+                    planning.plan(public)
+                    if args.program is None
+                    else planning.assess(public, _input(caller / args.program))
+                )
+            if args.task_out and not result["unresolved"]:
+                target = caller / args.task_out
+                task = {
+                    "schema": "data-gen/task/1",
+                    "public": public,
+                    "private": result["checks"],
+                }
+                raw = json.dumps(task, allow_nan=False).encode()
+                if len(raw) > 65536:
+                    raise ValueError("oversized task")
+                with os.fdopen(
+                    os.open(target, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "wb"
+                ) as stream:
+                    stream.write(raw)
+        elif args.command == "cad-recipe":
+            from data_gen.cad import recipes
+
+            root = caller / args.store
+            if args.operation == "init":
+                root.mkdir(mode=0o700)
+                result = {"schema": recipes.SCHEMA}
+            elif args.operation == "save":
+                result = recipes.save(
+                    root, caller / args.session, allow_source=args.allow_source
+                )
+            elif args.operation == "list":
+                result = recipes.catalog(root)
+            else:
+                result = recipes.reuse(
+                    root,
+                    args.identity,
+                    _input(caller / args.task),
+                    caller / args.directory,
+                )
+        elif args.command == "cad-view":
             from data_gen.cad import viewport
 
             options = viewport.camera(loads(args.camera))
@@ -260,6 +392,12 @@ def main(argv=None):
         print(f"data-gen: CAD operation failed ({type(exc).__name__})", file=sys.stderr)
         return 1
     print(json.dumps(result, sort_keys=True))
+    if args.command == "cad-fit":
+        return int(result["status"] != "clear")
+    if args.command == "cad-plan":
+        return int(result["status"] not in ("planned", "sampled"))
+    if args.command == "cad-recipe" and args.operation == "reuse":
+        return int(result["status"] != "passed_checks")
     if args.command == "cad-benchmark" and args.operation == "run":
         return int(result["status"] != "complete")
     if args.command == "cad-diff":
@@ -268,6 +406,12 @@ def main(argv=None):
         args.command in ("cad-session", "cad-openai")
         and result["status"] != "passed_checks"
     )
+
+
+def _input(path):
+    if path.is_symlink() or not path.is_file() or not 0 < path.stat().st_size <= 65536:
+        raise ValueError("invalid JSON input")
+    return loads(path.read_bytes())
 
 
 if __name__ == "__main__":

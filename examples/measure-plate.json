@@ -1,0 +1,5 @@
+{
+  "brief":"Plate 30 x 20 x 6 mm. Through bore diameter $diameter mm along Z at (15,10) with center tolerance 0.02 mm and diameter tolerance 0.04 mm. Keep material box 5 x 20 x 6 mm at (0,0,0). Minimum web 1 mm. Mill from zmax to (15,10,0) with cutter radius 1.5 mm, stickout 8 mm, holder radius 5 mm, clearance 0.25 mm.",
+  "parameters":{"diameter":[4,6]},
+  "bounds":[0,0,0,30,20,6]
+}
