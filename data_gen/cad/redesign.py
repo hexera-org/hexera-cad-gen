@@ -11,7 +11,7 @@ from .. import arcs, privacy, sketch
 from ..cases import measurement_key
 from ..program import identifier
 from ..run import attempt, write
-from . import discovery, edits, explore, reach, repair, stepped
+from . import cavities, discovery, edits, explore, reach, repair, stepped
 from .language import lower
 
 
@@ -207,8 +207,137 @@ def _matches(loops, shape, floor, axis, measured):
     return not pending
 
 
+def _tree_floor(shape, report, bounds, query):
+    """Bind the named cut to the entire measured opening, including islands."""
+    if report["status"] not in ("pass", "fail"):
+        raise ValueError("unverified tree")
+    nodes = report["nodes"]
+    mouth = nodes[0]
+    side = report["side"]
+    normal, basis, plane = cavities._frame(side, bounds)
+    axis = "xyz".index(side[0])
+    floor = float(normal[axis] * (plane - mouth["depth_mm"]))
+    shape = _polygon(shape)
+    frame = sketch.frame(shape)
+    start = float(normal @ shape[1:4])
+    end = start + float(normal @ frame[:, 2]) * shape[4]
+    measured = cavities._decode(mouth["contours_uv"])
+    spans = [
+        [normal * (plane - mouth["depth_mm"]) + basis @ p for p in (e.a, e.mid, e.b)]
+        for ring in measured
+        for e in ring
+    ]
+    loops = _contours(shape)
+    if (
+        abs(abs(frame[axis, 2]) - 1) > 1e-10
+        or max(start, end) < plane - 1e-6
+        or abs(min(start, end) - plane + mouth["depth_mm"]) > 1e-6
+        or not _matches(loops, shape, floor, axis, spans)
+    ):
+        raise ValueError("expected the complete measured cavity mouth")
+    result = {
+        "status": report["status"],
+        "side": side,
+        "floor_mm": floor,
+        "depth_mm": mouth["depth_mm"],
+        "islands": mouth["islands"],
+    }
+    if report["status"] == "pass":
+        return {
+            **result,
+            **report["summary"],
+            "tools": [p["tool_index"] for p in report["plan"]],
+        }
+    defect = report["defect"]
+    result["corners"] = []
+    if "layers" not in defect:
+        return {**result, "defect": defect}
+    result["largest_remnant_mm3"] = defect["largest_remnant_mm3"]
+    limit = query["maximum_remnant_mm3"]
+    for layer in defect["layers"]:
+        for part in layer["remnants"]:
+            if part["volume_mm3"] <= limit:
+                continue
+            if layer["level"] != 0 or len(part["source_spans"]) != 2:
+                return {**result, "corners": []}
+            # Only a pair of consecutive outer spans can identify a corner.
+            ring = measured[0]
+            (index,) = [
+                j
+                for j in range(len(ring))
+                if sorted([[0, (j - 1) % len(ring)], [0, j]]) == part["source_spans"]
+            ]
+            (vertex,) = [
+                j
+                for j, e in enumerate(loops[0])
+                if math.dist(basis.T @ (shape[1:4] + frame[:, :2] @ e.a), ring[index].a)
+                <= 1e-6
+            ]
+            result["corners"].append(vertex)
+            result["tool_index"] = layer["tool_index"]
+    return result
+
+
+def _round_mouth(shape, failed, tools):
+    if not all(f["corners"] for f in failed) or len({f["side"] for f in failed}) != 1:
+        return
+    vertices = sorted({j for f in failed for j in f["corners"]})
+    radius = max(tools[f["tool_index"]]["cutter_radius_mm"] for f in failed)
+    for extra in (0.05, 0.25, 0.5):
+        r = radius + extra
+        if shape[0] == "box":
+            if vertices != list(range(4)):
+                return
+            candidate = _round_box(shape, r)
+        else:
+            loops = _contours(shape)
+            outer = loops[0]
+            points = []
+            for j, e in enumerate(outer):
+                if j not in vertices:
+                    points.append((*e.a, 0))
+                    continue
+                prev = outer[j - 1]
+                if (
+                    abs(prev.unit @ e.unit) > 1e-9
+                    or sketch.cross(prev.unit, e.unit) <= 0
+                ):
+                    return
+                points.extend(
+                    [
+                        (*(e.a - r * prev.unit), math.tan(math.pi / 8)),
+                        (*(e.a + r * e.unit), 0),
+                    ]
+                )
+            header = sketch.header(shape)
+            candidate = [
+                "arcprofile3d" if header == 11 else "arcprofile",
+                *shape[1:header],
+            ]
+            for ring in [points, *[[(*e.a, 0) for e in loop] for loop in loops[1:]]]:
+                candidate.extend([len(ring), *(float(v) for p in ring for v in p)])
+        yield {"round_mm": r, "corners": vertices}, candidate
+
+
+def _tree_unchanged(before, after):
+    # The mouth outer wire alone may change. Keep every child, floor and
+    # island fixed, even if the authorized volume includes another feature.
+    for i, (old, new) in enumerate(zip(before["nodes"], after["nodes"], strict=True)):
+        if (
+            old["parent"] != new["parent"]
+            or abs(old["depth_mm"] - new["depth_mm"]) > 1e-6
+        ):
+            raise ValueError("changed cavity dependency or depth")
+        start = 1 if i == 0 else 0
+        if not reach._same_boundary(
+            cavities._decode(old["contours"])[start:],
+            cavities._decode(new["contours"])[start:],
+        ):
+            raise ValueError("changed protected cavity boundary")
+
+
 def _floor(case, row, source_index):
-    """Bind the sole measured floor to the edited cut at this setting."""
+    """Bind the measured floor or tree mouth to the edited cut at this setting."""
     query = case["discover_access"]
     report = discovery.feedback(
         row["discovery"],
@@ -218,6 +347,10 @@ def _floor(case, row, source_index):
         query=query,
         facts=row["facts"],
     )
+    if query.get("cavity_tree"):
+        return _tree_floor(
+            case["steps"][source_index]["shape"], report, case["spec"]["bounds"], query
+        )
     if query.get("stepped"):
         if report["status"] not in ("pass", "fail"):
             raise ValueError("unverified stepped access")
@@ -358,8 +491,9 @@ def run(previous, action, public, root, contract, confirm):
     ):
         raise ValueError("cannot freeze parametric outline")
     query = discovery.contract(action["discover_access"])
-    if query.get("cavity_tree"):
-        raise ValueError("compare complete cavity trees with explore")
+    tree = query.get("cavity_tree", False)
+    if tree and "maximum_remnant_mm3" not in query:
+        raise ValueError("tree redesign needs a mapped remnant limit")
     stack = query.get("stepped", False)
     if stack and shape[0] != "box":
         raise ValueError("stepped relief requires a box mouth")
@@ -371,7 +505,7 @@ def run(previous, action, public, root, contract, confirm):
         {
             "windows": action["change_windows"],
             "minimum_change_mm3": 1e-8,
-            "mode": "remove" if stack else "either",
+            "mode": "remove" if stack else "add" if tree else "either",
         }
     )
     grid = repair.settings(public["parameters"])
@@ -428,6 +562,8 @@ def run(previous, action, public, root, contract, confirm):
                     )
                 ):
                     raise ValueError("changed floor selection")
+                if tree:
+                    _tree_unchanged(original["discovery"], row["discovery"])
                 diff = repair.difference(
                     before, solid, original, row, policy, folder / case["id"]
                 )
@@ -439,6 +575,20 @@ def run(previous, action, public, root, contract, confirm):
                 if diff["status"] != "pass":
                     trial.update(status=diff["status"], failed=["change_windows"])
                     return trial
+                if tree:
+                    pieces = diff["added"]["pieces"]
+                    if type(pieces) is not int or pieces != len(details["corners"]):
+                        raise ValueError("unexpected corner count")
+                    expected = (
+                        len(details["corners"])
+                        * (1 - math.pi / 4)
+                        * details["round_mm"] ** 2
+                        * floor["depth_mm"]
+                    )
+                    if not math.isclose(
+                        floor["added_mm3"], expected, rel_tol=1e-8, abs_tol=1e-7
+                    ):
+                        raise ValueError("unexpected corner change")
             if len(signatures) != len(grid):
                 trial["indistinguishable_edits"] = True
                 return trial
@@ -473,7 +623,9 @@ def run(previous, action, public, root, contract, confirm):
     if len(originals) != len(grid) or baseline["status"] != "fail":
         return previous, feedback
     failed = [f for _, _, f, _ in originals if f["status"] == "fail"]
-    if stack:
+    if tree:
+        candidates = _round_mouth(shape, failed, query["tools"])
+    elif stack:
         candidates = stepped.widen(shape, failed, query["tools"])
     else:
         defect = max(

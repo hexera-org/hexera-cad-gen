@@ -231,8 +231,8 @@ sessions of `--candidates`. For example, for a 30 × 20 × 6 envelope with
   or localize over-limit `floor_defect.layers`. With `maximum_remnant_mm3`,
   each final region must meet the cap and `peak_remnant_mm3` records the
   largest across settings. Promotion rechecks the full tree. Compare
-  complete programs using `explore`; automatic `redesign` does not modify
-  a cavity tree. The staged rectangular `stepped` mode remains separate.
+  complete programs using `explore`; [mouth rounding](#branching-cavity-mouth-rounding)
+  is the only automatic tree edit. The rectangular `stepped` mode remains separate.
 * Results in `feedback.candidates` are zero-based and in input order. The
   overall `pass` means **at least one** passed. Only programs with confirmed
   STEP reports, all checks passing across the sample, consistent finish and
@@ -771,6 +771,29 @@ change creates a revision, which you can inspect, edit or restore as usual.
   `trials` reports sampled fractions, entry counts, and measured changes
   when available. A failed branch can stop at its first failing setting.
   This advisory search does not replace the separate private evaluation.
+
+### Branching cavity mouth rounding
+
+Build the `program` from [corrective-tooling.json](../examples/corrective-tooling.json)
+with its bounds, then send [cavity-rounding.json](../examples/cavity-rounding.json)
+as a session action. The action tightens `maximum_remnant_mm3` to 1 and
+authorizes material **addition only** in five small windows. The original
+design is kept if tooling alone passes all sampled settings.
+
+Name the complete mouth cut, not a lower pocket. Use an XY box or a
+literal polygon (`profile` or `profile3d`); placement and depth expressions
+are retained. Each over-limit region must identify two adjacent outer spans
+at a convex right angle on that mouth. A lower-layer violation, holder-only
+failure or unmapped defect cannot authorize rounding. Keep critical voids
+and material protected with gauges, including any inside the windows.
+
+The planner tries radii 0.05, 0.25 and 0.5 mm above the largest implicated
+mouth cutter radius across failed samples. It reruns the complete tree,
+matches the edited cut to the imported mouth, checks unchanged islands and
+lower contours, depths and dependencies, and compares the STEP difference
+against the authorized windows, number of added pieces and analytical added volume. It minimizes
+the worst then total changed volume among passing trials. Review `selected`
+and `trials`; `submit` is still separate.
 
 ### Relieving a stepped opening
 

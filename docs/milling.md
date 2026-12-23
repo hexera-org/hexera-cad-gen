@@ -407,7 +407,11 @@ Nested sweeps and unique interior witnesses establish ownership; ambiguous
 evidence is unverified. If no clearance-checked assignment meets both caps,
 the diagnostic minimizes excess per-region volume then total residual.
 These are **whole-layer sweeps**, not individual corner toolpaths or a
-dimensional tolerance guarantee.
+dimensional tolerance guarantee. When the 1 mm³ cap rejects every tool in
+this example, [automatic mouth rounding](session.md#branching-cavity-mouth-rounding)
+can change the design within explicit corner windows. The selected 1.05 mm
+radius adds 7.098 mm³ of material, leaves the seat and slot unchanged and
+brings the largest projected remnant to 0.858 mm³.
 
 ### Redesign from a missed boundary
 

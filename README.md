@@ -27,6 +27,8 @@ mouth can be widened without changing the lower seat.
 For [branching cavities](docs/milling.md#branching-cavities), compare
 the cutting orders for pockets sharing a concave or curved opening. Set
 `roughing_radius_mm` to compare bulk removal and finishing within each layer.
+If no cutter meets the individual remnant limit, try [scoped mouth rounding](docs/session.md#branching-cavity-mouth-rounding)
+with protected interfaces and explicit corner windows.
 
 ```sh
 ./data-gen cad-session examples/goal.txt /private/new-run --from-goal \
