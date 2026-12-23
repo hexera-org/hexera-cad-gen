@@ -34,6 +34,42 @@ class CorpusTests(unittest.TestCase):
         case = list(alignment_sweep.cases(18327))[42]
         self.assertIsNone(alignment_sweep.check(case))
 
+    def test_empty_audit_and_limits(self):
+        report = corpus.audit(self.index)
+        self.assertEqual(report["exact_grids"], 0)
+        self.assertFalse(report["truncated"])
+        for limit in (-1, True, 65):
+            with self.assertRaises(ValueError):
+                corpus.audit(self.index, limit)
+
+    def test_audit_does_not_chain_pair_evidence(self):
+        for radius in (2, 3, 4):
+            task = deepcopy(TASK)
+            task["public"]["parameters"]["radius"] = [radius]
+            corpus.add(self.index, self.build(str(radius), [STOCK, HOLE], task))
+        with patch.object(corpus, "_compare") as compare:
+            report = corpus.audit(self.index, 0)
+            compare.assert_not_called()
+            self.assertEqual(report["unexamined_pairs"], 3)
+            self.assertTrue(report["truncated"])
+            compare.side_effect = [
+                {
+                    "left": "a",
+                    "right": "b",
+                    "relation": relation,
+                    "truncated": False,
+                    "same_topology": True,
+                    "same_architecture": True,
+                }
+                for relation in ("near_grid", "uncertain", "near_grid")
+            ]
+            report = corpus.audit(self.index)
+        self.assertEqual(report["relations"], {"near_grid": 2, "uncertain": 1})
+        self.assertEqual(report["unresolved_pairs"], 1)
+        self.assertEqual(report["exact_grids"], 3)
+        self.assertEqual(report["duplicate_groups"], [])
+        self.assertFalse(report["novelty_established"])
+
     def test_compare_reordered_grid_is_read_only(self):
         a = corpus.add(self.index, self.build("first", [STOCK, HOLE]))
         task = deepcopy(TASK)
@@ -47,6 +83,13 @@ class CorpusTests(unittest.TestCase):
         worker.assert_not_called()
         self.assertEqual(report["relation"], "same_step_grid")
         self.assertEqual(report["copy_matching"], [[0, 1], [1, 0]])
+        audit = corpus.audit(self.index)
+        first, second = sorted([a["design_id"], b["design_id"]])
+        self.assertEqual(
+            audit["duplicate_groups"], [{"representative": first, "copies": [second]}]
+        )
+        self.assertEqual(audit["duplicate_designs"], 1)
+        self.assertEqual(audit["compared_pairs"], 0)
         self.assertNotIn("secret_witness", json.dumps(report))
         self.assertEqual(before, corpus.stats(self.index))
 
@@ -63,6 +106,9 @@ class CorpusTests(unittest.TestCase):
         self.assertEqual(result["relation"], "incomplete")
         result = corpus.compare(self.index, a, b)
         self.assertEqual(result["relation"], "partial_overlap")
+        audit = corpus.audit(self.index)
+        self.assertEqual(audit["relations"], {"partial_overlap": 1})
+        self.assertEqual(audit["settings"], 3)
         self.assertEqual(result["copy_matching"], [[1, 0]])
         self.assertFalse(result["novelty_established"])
         with self.assertRaises(ValueError):
@@ -92,6 +138,8 @@ class CorpusTests(unittest.TestCase):
             db.execute("UPDATE solids SET step=?", (b"broken",))
         with self.assertRaisesRegex(ValueError, "corrupt stored"):
             corpus.compare(self.index, a, b)
+        with self.assertRaisesRegex(ValueError, "corrupt stored"):
+            corpus.audit(self.index, 0)
 
     def test_bounded_search_cannot_promote_a_truncated_result(self):
         folder = self.build("original", [STOCK, HOLE])

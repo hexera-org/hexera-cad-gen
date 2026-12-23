@@ -115,11 +115,22 @@ def main(argv=None):
         "cad-corpus", help="index verified session geometry and screen across runs"
     )
     actions = corpus.add_subparsers(dest="operation", required=True)
-    for action in ("init", "add", "stats", "show", "related", "neighbors", "compare"):
+    for action in (
+        "init",
+        "add",
+        "stats",
+        "show",
+        "related",
+        "neighbors",
+        "compare",
+        "audit",
+    ):
         sub = actions.add_parser(action)
         sub.add_argument("corpus", type=Path)
         if action == "add":
             sub.add_argument("session", type=Path)
+        elif action == "audit":
+            sub.add_argument("--pair-limit", type=int, default=8)
         elif action in ("show", "related", "neighbors", "compare"):
             sub.add_argument("identity")
             if action == "neighbors":
@@ -161,6 +172,8 @@ def main(argv=None):
                 result = index.add(root, caller / args.session)
             elif args.operation == "stats":
                 result = index.stats(root)
+            elif args.operation == "audit":
+                result = index.audit(root, args.pair_limit)
             elif args.operation == "related":
                 result = index.related(root, args.identity)
             elif args.operation == "neighbors":

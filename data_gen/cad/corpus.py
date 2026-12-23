@@ -3,7 +3,9 @@
 import math
 import sqlite3
 import subprocess
+from collections import Counter
 from contextlib import contextmanager
+from itertools import combinations, islice
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -517,46 +519,48 @@ def _matching(pairs, allowed):
 
 def compare(root, left, right):
     """Audit two sampled grids without mutating historical intake decisions."""
+    with database(root) as db:
+        return _compare(db, left, right)
+
+
+def _compare(db, left, right):
     if left == right:
         raise ValueError("compare two different design IDs")
     pairs = []
     pending = []
-    with database(root) as db:
-        first, a = _grid(db, left)
-        second, b = _grid(db, right)
-        for i, x in enumerate(a):
-            for j, y in enumerate(b):
-                if x["digest"] == y["digest"]:
-                    pairs.append(
-                        {"left": i, "right": j, "relation": "same_step", "iou": 1.0}
-                    )
-                else:
-                    distance = max(
-                        abs(x[k] - y[k]) for k in ("area", "low", "mid", "high")
-                    )
-                    pending.append((distance, i, j))
-        size = max(len(a), len(b))
-        same = _matching(pairs, {"same_step"})
-        # Complete digest coverage needs no speculative cross-alignments.
-        if len(same) == size:
-            pending.clear()
-        pending.sort()
-        for distance, i, j in pending[:MAX_ALIGNMENTS]:
-            metrics = _alignment(
-                _stored(db, a[i]["digest"]),
-                _stored(db, b[j]["digest"]),
-                a[i]["volume"],
-                b[j]["volume"],
-            )
-            pairs.append(
-                {
-                    "left": i,
-                    "right": j,
-                    "relation": _relation(metrics, distance),
-                    "distance": distance,
-                    **metrics,
-                }
-            )
+    first, a = _grid(db, left)
+    second, b = _grid(db, right)
+    for i, x in enumerate(a):
+        for j, y in enumerate(b):
+            if x["digest"] == y["digest"]:
+                pairs.append(
+                    {"left": i, "right": j, "relation": "same_step", "iou": 1.0}
+                )
+            else:
+                distance = max(abs(x[k] - y[k]) for k in ("area", "low", "mid", "high"))
+                pending.append((distance, i, j))
+    size = max(len(a), len(b))
+    same = _matching(pairs, {"same_step"})
+    # Complete digest coverage needs no speculative cross-alignments.
+    if len(same) == size:
+        pending.clear()
+    pending.sort()
+    for distance, i, j in pending[:MAX_ALIGNMENTS]:
+        metrics = _alignment(
+            _stored(db, a[i]["digest"]),
+            _stored(db, b[j]["digest"]),
+            a[i]["volume"],
+            b[j]["volume"],
+        )
+        pairs.append(
+            {
+                "left": i,
+                "right": j,
+                "relation": _relation(metrics, distance),
+                "distance": distance,
+                **metrics,
+            }
+        )
     copies = {"same_step", "aligned_copy"}
     exact = _matching(pairs, copies)
     close = _matching(pairs, copies | {"near_overlap"})
@@ -586,6 +590,66 @@ def compare(root, left, right):
         "close_matching": close,
         "pairs": pairs,
         "truncated": truncated,
+        "novelty_established": False,
+    }
+
+
+def audit(root, pair_limit=8):
+    """Count exact sampled grids; keep all other evidence pairwise."""
+    if type(pair_limit) is not int or not 0 <= pair_limit <= 64:
+        raise ValueError("expected a pair limit from 0 to 64")
+    groups = {}
+    settings = 0
+    with database(root) as db:
+        counts = db.execute("""SELECT count(*) AS designs,
+            count(distinct topology) AS topology_signatures,
+            count(distinct architecture) AS architecture_signatures FROM designs""").fetchone()
+        for (identity,) in db.execute("SELECT id FROM designs ORDER BY id"):
+            _, rows = _grid(db, identity)
+            settings += len(rows)
+            # Preserve multiplicity, not parameter names or traversal order.
+            signature = key(sorted(r["digest"] for r in rows))
+            groups.setdefault(signature, []).append(identity)
+        if settings != db.execute("SELECT count(*) FROM settings").fetchone()[0]:
+            raise ValueError("orphaned corpus settings")
+        representatives = [ids[0] for ids in groups.values()]
+        total = math.comb(len(representatives), 2)
+        pairs = []
+        for left, right in islice(combinations(representatives, 2), pair_limit):
+            result = _compare(db, left, right)
+            pairs.append(
+                {
+                    k: result[k]
+                    for k in (
+                        "left",
+                        "right",
+                        "relation",
+                        "truncated",
+                        "same_topology",
+                        "same_architecture",
+                    )
+                }
+            )
+    return {
+        "schema": "data-gen/diversity/1",
+        **dict(counts),
+        "settings": settings,
+        "exact_grids": len(groups),
+        "duplicate_designs": counts["designs"] - len(groups),
+        "duplicate_groups": [
+            {"representative": ids[0], "copies": ids[1:]}
+            for ids in groups.values()
+            if len(ids) > 1
+        ],
+        "representative_pairs": total,
+        "compared_pairs": len(pairs),
+        "unexamined_pairs": total - len(pairs),
+        "unresolved_pairs": sum(
+            p["relation"] in ("uncertain", "incomplete") for p in pairs
+        ),
+        "truncated": len(pairs) < total or any(p["truncated"] for p in pairs),
+        "relations": dict(Counter(p["relation"] for p in pairs)),
+        "pairs": pairs,
         "novelty_established": False,
     }
 

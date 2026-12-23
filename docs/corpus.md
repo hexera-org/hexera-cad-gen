@@ -72,6 +72,33 @@ The reports are historical: later inserts do not rewrite earlier decisions.
   changes outside the retrieval window can defeat this screen. A high overlap
   can hide a functional change. Keep related designs together for split review.
 
+## Audit corpus diversity
+
+```sh
+./data-gen cad-corpus audit /private/index --pair-limit 8
+```
+
+This read-only snapshot checks every indexed setting and its stored STEP
+digest. `exact_grids` counts distinct sorted lists of normalized STEP digests,
+preserving multiplicity. `duplicate_designs` counts additional designs in
+those groups. The lowest design ID represents each grid. Reordering settings
+does not create a new grid. The topology and architecture counts describe
+the original indexed designs, not just the representatives.
+
+The audit compares up to `--pair-limit` representative pairs (default 8,
+range 0–64) in lexicographic ID order. Use 0 for digest grouping only.
+This deterministic prefix is **not a statistical sample**. Each pair has
+the separate alignment budget described below. `unexamined_pairs` counts
+skipped representative pairs; `unresolved_pairs` counts attempted pairs
+classified uncertain or incomplete. `truncated` covers either budget.
+Use `compare` on a reported pair for its detailed evidence.
+
+Only identical digest grids are grouped. Aligned copies, near matches and
+partial overlaps remain pairwise evidence, never transitive clusters.
+Different STEP exports may still describe the same shape. This report
+cannot count independent inventions or measure generation yield: failed
+attempts are not in the index. Keep scripted controls out of production data.
+
 ## Compare two sampled designs
 
 ```sh

@@ -107,6 +107,7 @@ geometry across parameter settings. Use a new private directory:
 ./data-gen cad-corpus init /private/index
 ./data-gen cad-corpus add /private/index /private/new-run
 ./data-gen cad-corpus stats /private/index
+./data-gen cad-corpus audit /private/index --pair-limit 8
 ./data-gen cad-corpus compare /private/index "$LEFT_ID" "$RIGHT_ID"
 ```
 
@@ -114,6 +115,8 @@ For a competition, add individual `candidate-N` directories. For a live run,
 look under `design/`. Keep the original sessions: the index stores private
 geometry and descriptors, not a portable backup. `review` flags potential
 overlap or incomplete comparisons; `screened` is **not proof of novelty**.
+Use [audit](docs/corpus.md#audit-corpus-diversity) to count exact sampled
+grids and see which representative pairs still need review.
 Use [compare](docs/corpus.md#compare-two-sampled-designs) to distinguish
 a shared setting from a one-to-one match across two sampled designs.
 See [cross-run retrieval and exploration](docs/corpus.md) for limits and
