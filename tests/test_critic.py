@@ -5,7 +5,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
-from data_gen.cad import critic, session
+from data_gen.cad import corpus, critic, session
 from data_gen.strict import loads
 
 from .test_session import HOLE, STOCK, TASK
@@ -19,10 +19,97 @@ class CriticTests(unittest.TestCase):
         self.task = self.root / "task.json"
         self.task.write_text(json.dumps(TASK))
 
-    def reviewer(self, source):
+    def reviewer(self, source, **options):
         script = self.root / "critic.py"
         script.write_text(source)
-        return critic.Reviewer(script, self.task, [sys.executable])
+        return critic.Reviewer(script, self.task, [sys.executable], **options)
+
+    def test_repair_guard_checks_alternate_setting(self):
+        scope = critic.RepairScope(
+            {
+                "windows": [["box", 11, 6, -1, 8, 8, 8]],
+                "mode": "remove",
+                "minimum_change_mm3": 1,
+            }
+        )
+        for name, x, status in [
+            ("local", 4, "passed_checks"),
+            ("collateral", "=4+(radius-2)*2", "rejected"),
+        ]:
+            with self.subTest(name=name):
+                side = {"id": "side", "op": "cut", "shape": ["z", 4, 10, -1, 8, 1]}
+                moved = {**side, "shape": ["z", x, 10, -1, 8, 1]}
+                actions = iter(
+                    [
+                        {"tool": "build", "program": [STOCK, side]},
+                        {"tool": "submit"},
+                        {"tool": "edit", "steps": [moved, HOLE]},
+                        {"tool": "submit"},
+                    ]
+                )
+                reviewer = self.reviewer(
+                    """import json,sys
+r=json.load(sys.stdin)
+assert 'windows' not in json.dumps(r)
+if r['images'][0]['coverage']['total_faces']==7:
+    print(json.dumps({'verdict':'suspected','code':'missing','image':0,'panel':'top','pixel':[160,160]}))
+else:
+    print(json.dumps({'verdict':'no_issue_observed'}))""",
+                    repair_scope=scope,
+                )
+
+                def author(request, actions=actions):
+                    self.assertNotIn("repair_scope", request["feedback"])
+                    return next(actions)
+
+                root = self.root / name
+                result = session.run(
+                    TASK, root, author, "fixture", 4, reviewer=reviewer
+                )
+                self.assertEqual(result["status"], status, result)
+                checks = loads((root / "repair-checks/audit.json").read_bytes())[
+                    "checks"
+                ]
+                self.assertEqual(len(checks), 2)
+                self.assertEqual(checks[0]["outside_mm3"], 0)
+                if name == "collateral":
+                    self.assertEqual(result["stage"], "repair_scope")
+                    self.assertGreater(checks[1]["outside_mm3"], 0)
+                    self.assertFalse((root / "model.step").exists())
+                else:
+                    self.assertEqual(checks[1]["outside_mm3"], 0)
+                    evidence = loads((root / "evidence.json").read_bytes())
+                    self.assertEqual(
+                        evidence["repair_audit_id"], result["repair_audit_id"]
+                    )
+                    corpus._verify(root)
+                    audit = root / "repair-checks/audit.json"
+                    changed = loads(audit.read_bytes())
+                    changed["checks"].pop()
+                    audit.write_text(json.dumps(changed))
+                    with self.assertRaises(ValueError):
+                        corpus._verify(root)
+
+    def test_unbounded_repair_policy_rejected(self):
+        for rule in ({}, {"windows": []}, {"windows": [["box", 1, 2]]}):
+            with self.assertRaises(ValueError):
+                critic.RepairScope(rule)
+
+    def test_broken_repair_check_never_exports(self):
+        grid, spec = session.validate(TASK)
+
+        def unavailable(*_):
+            raise ValueError("unavailable")
+
+        for i, check in enumerate((lambda *_: "pass", unavailable)):
+            root = self.root / str(i)
+            root.mkdir()
+            result = session.evaluate(
+                [STOCK, HOLE], grid, spec, root, repair_check=check
+            )
+            self.assertEqual(result["status"], "unverified")
+            self.assertEqual(result["stage"], "repair_scope")
+            self.assertFalse((root / "model.step").exists())
 
     def test_independent_pixel_repair(self):
         reviewer = self.reviewer(

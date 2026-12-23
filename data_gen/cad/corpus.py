@@ -13,7 +13,16 @@ import numpy as np
 
 from ..isolation import ENV, kernel
 from ..strict import key, loads
-from . import attachment, competition, edits, fingerprints, finishing, history, session
+from . import (
+    attachment,
+    competition,
+    critic,
+    edits,
+    fingerprints,
+    finishing,
+    history,
+    session,
+)
 
 VERSION = "data-gen/corpus/1"
 MAX_NEIGHBORS = 8
@@ -172,6 +181,22 @@ def _verify(folder):
             finishing.confirm_artifacts(case, finish)
     with TemporaryDirectory() as tmp:
         work = Path(tmp)
+        repair_check = None
+        guarded = "repair_scope" in result and len(result.get("reviews", [])) > 1
+        if guarded != ("repair_audit_id" in evidence) or guarded != (
+            "repair_audit_id" in result
+        ):
+            raise ValueError("missing repair audit binding")
+        if guarded:
+            if (
+                critic.audit_id(folder, evidence["grid"]) != evidence["repair_audit_id"]
+                or critic.confirmed(folder, result, program, grid[0])
+                != evidence["grid"][0]["step_sha256"]
+            ):
+                raise ValueError("changed review or repair evidence")
+            repair_check = critic.RepairScope(result["repair_scope"]).bind(
+                folder, result["reviews"][0], public, output=work
+            )
         replay = session.evaluate(
             program,
             grid,
@@ -181,6 +206,7 @@ def _verify(folder):
             revision_id=evidence["revision_id"],
             origin_id=result.get("origin_id"),
             challenge_edits=challenged,
+            repair_check=repair_check,
         )
         if replay["status"] != "passed_checks" or any(
             result[k] != v for k, v in replay.items()

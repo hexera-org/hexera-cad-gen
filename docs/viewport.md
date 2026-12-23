@@ -164,6 +164,27 @@ revision, images, raw STEP and the independently rebuilt nominal STEP (ignoring
 only exporter time) before release. This is neither a manufacturing sign-off
 nor proof that the adapter actually interpreted the pixels.
 
+### Protect material outside a repair
+
+For reviewed sessions add `--repair-scope /private/scope.json` before `--command`.
+Use a private operator-provided edit policy separate from the task, adapters
+and shared runtime. Example for removing material near a bore in a 6 mm plate:
+
+```json
+{"windows":[["box",11,6,-1,8,8,8]],"mode":"remove","minimum_change_mm3":1}
+```
+
+After a suspicion and a later accepted review, the evaluator rebuilds the
+**first reviewed** program and compares it with the final STEP at every public
+parameter setting. Only the evaluator sees the policy. Changes outside the
+windows, wrong direction or insufficient change block release. A failed
+rebuild or inconclusive comparison cannot pass. See private `repair-checks/audit.json`
+for completed comparisons; the run may stop at the first failure. This is a
+constraint on the net repair, not intermediate trials. A design accepted on
+its first review has no repair to compare. A window does not protect anything
+inside it: keep windows tight and retain independent requirements. This does
+not replace `edit_scopes`, which compare parameter settings of one program.
+
 ### Shuffled visibility diagnostic
 
 From the checkout run the pinned `python -B -m ops.visual_trials generate NEW_DIR`.
@@ -174,6 +195,65 @@ run `python -B -m ops.visual_trials score NEW_DIR` only after both predictions
 are fixed. This is a manual protocol, not access control. It repeats each of
 six shallow-pocket variants twice, not 12 independent designs. It measures
 visibility, not industrial defect accuracy.
+
+### Mechanical repair diagnostic
+
+Run `python -B -m ops.review_trials generate NEW_DIR`. Give the reviewer only
+`brief.json` and the four sheets. Each row is one design; columns follow the
+listed views. Keep `private.json` and the fixture code separate. Each family
+contains a control and three variants of a designated machining operation.
+Record four decisions per family in row order in `answers.json`, a JSON object
+keyed by family. Decisions are `"keep"`, `"uncertain"` or an object such as
+`{"code":"misplaced","cut":["z",17,0,-2,12,3]}`. A cut replaces the designated
+operation (or adds it if missing); it is not applied on top of a defective cut.
+Use literal box or Y or Z cylinder primitives in mm. Freeze the answers before
+running `python -B -m ops.review_trials score NEW_DIR`.
+
+The scorer reports diagnostic labels separately from repair success. It rebuilds
+STEP solids and measures both directions of material difference from the target,
+plus changes outside the fixture's allowed repair window. An exact recovery
+requires zero measured symmetric difference and zero outside change. This is a
+manual shuffled exercise with known editing affordances, not a held-out test of
+an autonomous model. The labels and the intended programs are not independent
+sources of engineering requirements.
+
+For a separate **reviewer-only** run, use `python -B -m ops.review_trials
+review NEW_DIR --reviewer ABSOLUTE_SCRIPT`. The same 16 nominal designs are
+shuffled and sent individually through the sandboxed review protocol with a
+full overview and at most one extra camera. The operator must keep labels
+and fixture code out of the adapter and shared runtime. Predictions close
+before scoring. `detected` counts suspected defective parts, `correct_code`
+also requires the issue category, and `missed` counts explicit clearances of
+defective parts. `abstained` and `unavailable` are separate, not successes.
+`coverage_blocks` overlaps raw judgments: it counts clearances overridden by
+the visual sampling policy. An unavailable review makes the command exit
+nonzero. This mode scores decisions, not proposed cuts or pixel localization.
+The manual scoring mode counts failed builds and indeterminate comparisons
+as `unverified_repairs`, never exact recoveries.
+
+For a scripted pixel baseline, pass the absolute path of `ops/review_control.py`
+as `--reviewer`. It requests an aligned depth detail, measures background
+or recessed pixel spans and compares them to four hard-coded drawing
+requirements. It is specific to these fixtures and the internal PNG encoder,
+not a trained model or a general reviewer. Do not use it as a release policy.
+
+Replace `review` with `loop` for a full four-turn session per fixture. A
+scripted author starts with the test design and applies a fixed correction
+from the drawing **only** upon a reviewer suspicion. The reviewer sees the
+new STEP again. Private material and void probes, repair windows and full
+session checks apply before export. The benchmark then independently compares
+each released solid with its target. `wrong_releases` distinguishes a missed
+requirement from a blocked submission. The command exits nonzero unless every
+control was preserved and every defect recovered. This isolates the review
+trigger and repair safeguards, not a model's ability to invent corrections.
+
+Run `python -B -m ops.review_limits NEW_DIR --reviewer ABSOLUTE_SCRIPT`
+to separate small dimensional deviations from blocked passages. Optional
+`--sizes 0.2 0.5 0.8 1.5` specifies the offset of the flange mounting hole,
+diameter reduction on the bracket, and slot width increases on fork and
+sleeve, all in mm. The test includes four controls and eight blocked cuts.
+Each trial is checked against the target by STEP difference after predictions
+close. These synthetic deviations are test labels, not manufacturing tolerances.
 
 ## External localization audit
 

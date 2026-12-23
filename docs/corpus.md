@@ -19,7 +19,10 @@ the directory holding multiple candidates. The CLI rejects missing checks,
 incorrect evidence, invalid histories and re-evaluation disagreements. It
 replays the annotated STEP and reruns the submitted program in isolation
 against the original task, including edit windows or goal challenges when
-present. This does not authenticate the author or the supplied task. Index
+present. For scoped visual repairs the corpus also verifies the bound audit,
+rebuilds the first reviewed design at each setting, and repeats the geometric
+comparisons. It does not run the reviewer's Python script or certify its
+judgment. This does not authenticate the author or the supplied task. Index
 only operator-approved sessions. Keep scripted controls apart from real runs.
 
 The index stores one design per ID and a separate row per tested assignment.

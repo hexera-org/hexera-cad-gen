@@ -766,6 +766,7 @@ def evaluate(
     challenge_edits=False,
     progress=None,
     reviewed_geometry=None,
+    repair_check=None,
 ):
     seen = set()
     manifest = []
@@ -806,6 +807,25 @@ def evaluate(
             signature = measurement_key(row["facts"])
         except (ValueError, TypeError, KeyError, IndexError, ArithmeticError, OSError):
             return {"status": "unverified", "checked": i + 1}
+        if repair_check is not None:
+            try:
+                verdict = repair_check(i, values, step)
+            except (
+                ValueError,
+                TypeError,
+                KeyError,
+                IndexError,
+                ArithmeticError,
+                OSError,
+                subprocess.SubprocessError,
+            ):
+                verdict = "unverified"
+            if verdict != "pass":
+                return {
+                    "status": "rejected" if verdict == "fail" else "unverified",
+                    "stage": "repair_scope",
+                    "checked": i + 1,
+                }
         if not i:
             if (
                 reviewed_geometry is not None
@@ -830,6 +850,15 @@ def evaluate(
     if progress is not None and "billet_milling" in spec:
         progress["milling"] = True
     extra = {}
+    if repair_check is not None:
+        try:
+            extra["repair_audit_id"] = critic.audit_id(root, manifest)
+        except (KeyError, TypeError, ValueError, OSError):
+            return {
+                "status": "unverified",
+                "checked": len(grid),
+                "stage": "repair_scope",
+            }
     if origin_id is not None or challenge_edits:
         from .invention import challenge
 
@@ -934,6 +963,11 @@ def evaluate(
         stream.write(released)
     return {
         "status": "passed_checks",
+        **(
+            {"repair_audit_id": extra["repair_audit_id"]}
+            if repair_check is not None
+            else {}
+        ),
         "checked": len(grid),
         "step_sha256": evidence["released_step_sha256"],
         "history_verified": True,
@@ -1036,6 +1070,8 @@ def draft(
         if candidate is not None or origin is not None or task is None:
             raise ValueError("review requires a single supplied task")
         record["reviews"] = []
+        if getattr(reviewer, "repair_scope", None) is not None:
+            record["repair_scope"] = reviewer.repair_scope.rule
         instructions += (
             " Submission triggers independent nominal image review. Reserve turns to repair or restore and resubmit. "
             "feedback.review is an advisory visual suspicion; verify before editing. Pixels are panel-local x,y. "
@@ -1318,9 +1354,14 @@ def adjudicate(
     if record["status"] != "submitted" or key(program) != record["program_id"]:
         raise ValueError("changed submission")
     reviewed_geometry = None
+    repair_check = None
     if "reviews" in record:
         try:
             reviewed_geometry = critic.confirmed(root, record, program, grid[0])
+            if "repair_scope" in record and len(record["reviews"]) > 1:
+                repair_check = critic.RepairScope(record["repair_scope"]).bind(
+                    root, record["reviews"][0], task["public"]
+                )
         except (ValueError, KeyError, TypeError, IndexError, OSError):
             record.update(status="review_unverified")
             write(root / "result.json", record)
@@ -1342,6 +1383,7 @@ def adjudicate(
             challenge_edits=challenge_edits,
             progress=progress,
             reviewed_geometry=reviewed_geometry,
+            repair_check=repair_check,
         )
     except (ValueError, TypeError, OverflowError):
         result = {"status": "invalid_submission"}
@@ -1441,6 +1483,27 @@ def dispatch(args, caller):
     )
     if offline.visual_feedback and (from_goal or args.candidates != 1):
         raise ValueError("visual feedback requires one offline task")
+    scope = None
+    if args.repair_scope is not None:
+        policy = caller / args.repair_scope
+        if (
+            args.reviewer is None
+            or policy.is_symlink()
+            or not policy.is_file()
+            or policy.stat().st_size > 65536
+            or policy.samefile(path)
+            or policy.samefile(args.reviewer)
+            or any(
+                Path(a).is_absolute() and Path(a).is_file() and policy.samefile(a)
+                for a in argv
+            )
+            or any(
+                policy.resolve().is_relative_to(Path(tree).resolve())
+                for tree in ("/usr", sys.prefix, sys.base_prefix)
+            )
+        ):
+            raise ValueError("invalid private repair scope")
+        scope = critic.RepairScope(loads(policy.read_bytes()))
     if args.reviewer is not None:
         return run(
             data,
@@ -1448,7 +1511,7 @@ def dispatch(args, caller):
             offline,
             args.author,
             args.turns,
-            reviewer=critic.Reviewer(args.reviewer, path, argv),
+            reviewer=critic.Reviewer(args.reviewer, path, argv, repair_scope=scope),
         )
     if from_goal:
         from .invention import generate

@@ -9,9 +9,10 @@ from tempfile import TemporaryDirectory
 
 from .. import author, privacy
 from ..recheck import stable_step
-from ..run import write
+from ..run import attempt, write
 from ..strict import key, loads
-from . import viewport
+from . import edits, viewport
+from .language import lower
 
 ROUNDS = 3
 CODES = ("missing", "unexpected", "misplaced", "wrong_size", "blocked", "thin", "other")
@@ -29,10 +30,97 @@ INSTRUCTIONS = (
 )
 
 
+def _artifact(root, relative, limit=4_000_000):
+    path = root / relative
+    if (
+        path.is_symlink()
+        or not path.is_file()
+        or not 0 < path.stat().st_size <= limit
+        or path.resolve() != root.resolve() / relative
+    ):
+        raise ValueError("invalid review artifact")
+    return path.read_bytes()
+
+
+class RepairScope:
+    """Private constraint: compare final material to the first reviewed design."""
+
+    def __init__(self, rule):
+        self.rule = edits.policy(rule)
+        if not self.rule["windows"]:
+            raise ValueError("repair requires bounded windows")
+
+    def bind(self, root, first, public, *, output=None):
+        if type(first["turn"]) is not int or not 1 <= first["turn"] <= 24:
+            raise ValueError("invalid first review turn")
+        timeline = loads(_artifact(root, "revisions.json"))["events"]
+        baseline = next(
+            (e.get("program") for e in timeline if e["turn"] == first["revision"]), None
+        )
+        if (
+            not baseline
+            or key(baseline) != first["program_id"]
+            or first["status"] != "suspected"
+            or first != loads(_artifact(root, f"turn-{first['turn']}/review.json"))
+        ):
+            raise ValueError("invalid first review")
+        folder = (root if output is None else output) / "repair-checks"
+        folder.mkdir(mode=0o700)
+        audit = {"scope": self.rule, "baseline": first["program_id"], "checks": []}
+        write(folder / "audit.json", audit)
+
+        def compare(index, values, after):
+            # The original may lack a requested feature or parameter. Rebuild
+            # with the public envelope only, never the final acceptance gauges.
+            case = {
+                "id": f"original-{index}",
+                "steps": lower(baseline, values)[0],
+                "values": values,
+                "spec": {"bounds": public["bounds"], "regions": []},
+            }
+            row = attempt(case, folder, 30, preview=True)
+            if (
+                row.get("status") not in ("pass", "fail")
+                or row.get("structure") != "pass"
+            ):
+                raise ValueError("unverified original")
+            before = stable_step(edits._step(folder / case["id"] / "part.step"))
+            digest = sha256(before).hexdigest()
+            if digest != row["step_sha256"] or (
+                index == 0 and digest != first["geometry_sha256"]
+            ):
+                raise ValueError("changed original")
+            result = edits.compare(before, after, self.rule)
+            edits._validate(result, self.rule)
+            if (
+                result["before_sha256"] != digest
+                or result["after_sha256"] != sha256(after).hexdigest()
+            ):
+                raise ValueError("unbound comparison")
+            audit["checks"].append({"values": values, **result})
+            write(folder / "audit.json", audit)
+            return result["status"]
+
+        return compare
+
+
+def audit_id(root, manifest):
+    """Only bind complete comparisons for the exact grid being released."""
+    audit = loads(_artifact(root, "repair-checks/audit.json"))
+    for check, item in zip(audit["checks"], manifest, strict=True):
+        if (
+            check["status"] != "pass"
+            or check["values"] != item["values"]
+            or check["after_sha256"] != item["step_sha256"]
+        ):
+            raise ValueError("mismatched repair evidence")
+    return key(audit)
+
+
 class Reviewer:
     """Freeze a trusted operator-provided adapter, never an author-supplied path."""
 
-    def __init__(self, script, task, author_argv):
+    def __init__(self, script, task, author_argv, *, repair_scope=None):
         if (
             not script.is_absolute()
             or script.is_symlink()
@@ -47,6 +135,7 @@ class Reviewer:
             raise ValueError("invalid reviewer script")
         self.source = script.read_bytes()
         self.digest = sha256(self.source).hexdigest()
+        self.repair_scope = repair_scope
 
     def __call__(self, request):
         with TemporaryDirectory() as tmp:
@@ -202,14 +291,15 @@ def review(public, folder, reviewer, record, preview, previous):
 def confirmed(root, record, program, values):
     """Check the approved review's private artifacts before opening hidden checks."""
     last = record["reviews"][-1]
-    folder = root / f"turn-{record['turns']}"
+    if type(record["turns"]) is not int or not 1 <= record["turns"] <= 24:
+        raise ValueError("invalid review turn")
+    folder = Path(f"turn-{record['turns']}")
     if (
         last["status"] != "no_issue_observed"
         or last["program_id"] != key(program)
         or last["values"] != values
-        or last["revision"]
-        != loads((root / "revisions.json").read_bytes())["active_turn"]
-        or last != loads((folder / "review.json").read_bytes())
+        or last["revision"] != loads(_artifact(root, "revisions.json"))["active_turn"]
+        or last != loads(_artifact(root, folder / "review.json"))
         or last["turn"] != record["turns"]
         or last["decision"] != {"verdict": "no_issue_observed"}
         or not 1 <= len(last["views"]) <= 2
@@ -218,21 +308,23 @@ def confirmed(root, record, program, values):
     ):
         raise ValueError("stale review")
     folder = folder / "review"
-    step = (folder / "preview/part.step").read_bytes()
+    step = _artifact(root, folder / "preview/part.step", 32 * 1024**2)
     if (
         sha256(step).hexdigest() != last["step_sha256"]
         or sha256(stable_step(step)).hexdigest() != last["geometry_sha256"]
     ):
         raise ValueError("changed reviewed geometry")
     for i, view in enumerate(last["views"]):
-        report = loads((folder / f"view-{i}.json").read_bytes())
+        report = loads(_artifact(root, folder / f"view-{i}.json", 65536))
         if (
             key(report) != view["report_id"]
             or report["step_sha256"] != last["step_sha256"]
             or report["camera"] != view["camera"]
             or report["status"] != view["status"]
             or report["png_sha256"] != view["png_sha256"]
-            or sha256((folder / f"view-{i}.png").read_bytes()).hexdigest()
+            or sha256(
+                _artifact(root, folder / f"view-{i}.png", 8 * 1024**2)
+            ).hexdigest()
             != view["png_sha256"]
         ):
             raise ValueError("changed review evidence")

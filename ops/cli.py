@@ -65,6 +65,11 @@ def main(argv=None):
     session.add_argument("directory", type=Path)
     session.add_argument("--author", required=True)
     session.add_argument(
+        "--repair-scope",
+        type=Path,
+        help="private edit policy for repairs after independent review",
+    )
+    session.add_argument(
         "--reviewer",
         type=Path,
         help="absolute path to a separate offline Python visual reviewer",
