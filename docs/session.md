@@ -1,5 +1,8 @@
 # Reference-free design sessions
 
+See [offline STEP views and localization audits](viewport.md) for optional
+author-directed cameras, visual feedback and external quality screening.
+
 ## From a goal to a design
 
 Use `cad-session GOAL NEW_DIRECTORY --from-goal --turns 10 --author NAME

@@ -142,6 +142,11 @@ def sheet(panels):
         image = np.pad(PALETTE[indices], ((2, 2), (2, 2), (0, 0)), constant_values=170)
         images.append(image)
     rgb = np.concatenate(images, axis=1).repeat(2, axis=0).repeat(2, axis=1)
+    return png(rgb)
+
+
+def png(rgb):
+    """Encode an internal RGB byte array without metadata."""
     height, width = rgb.shape[:2]
 
     def chunk(name, data):

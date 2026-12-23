@@ -987,6 +987,15 @@ def draft(
         )
 
     instructions = TOOLS
+    visual = getattr(propose, "visual_feedback", False) is True
+    if visual:
+        instructions += (
+            " Add camera:{} to build, inspect or edit to receive feedback.viewport.png_hex "
+            "(PNG bytes in hex, front right top then iso rear bottom). For one view use "
+            'camera:{"direction":[1,-1,1],"focus_mm":[10,5,2],"zoom":3}. '
+            "Review proportions and unexpected features, then confirm with measurements before editing. "
+            "Small topology findings are advisory, not defects. Reserve one call for submit."
+        )
     if candidate is not None:
         index, count = candidate
         record["candidate_index"] = index
@@ -1077,7 +1086,35 @@ def draft(
                     }
                     program = chosen
             else:
-                program, feedback = act(action, base, public, folder)
+                if (
+                    visual
+                    and "camera" in action
+                    and action["tool"] in ("build", "inspect", "edit")
+                ):
+                    from . import viewport
+
+                    options = viewport.camera(action["camera"])
+                    program, feedback = act(
+                        {k: v for k, v in action.items() if k != "camera"},
+                        base,
+                        public,
+                        folder,
+                    )
+                    try:
+                        report, image = viewport.inspect(
+                            folder / "preview/part.step", options
+                        )
+                    except (ValueError, OSError):
+                        feedback["viewport"] = {"status": "unavailable"}
+                    else:
+                        write(folder / "view.json", report)
+                        (folder / "view.png").write_bytes(image)
+                        feedback["viewport"] = {
+                            k: v for k, v in report.items() if not k.endswith("_sha256")
+                        }
+                        feedback["viewport"]["png_hex"] = image.hex()
+                else:
+                    program, feedback = act(action, base, public, folder)
             if restored is not None:
                 timeline.append(
                     {
@@ -1275,6 +1312,13 @@ def dispatch(args, caller):
         for tree in ("/usr", sys.prefix, sys.base_prefix)
     ):
         raise ValueError("session inside shared runtime")
+
+    def offline(req):
+        return author.adapter(argv, req, 120)
+
+    offline.visual_feedback = args.visual_feedback
+    if args.visual_feedback and (from_goal or args.candidates != 1):
+        raise ValueError("visual feedback requires one offline task")
     if from_goal:
         from .invention import generate
 
@@ -1291,7 +1335,7 @@ def dispatch(args, caller):
     return starts(
         data,
         directory,
-        lambda req: author.adapter(argv, req, 120),
+        offline,
         args.author,
         args.turns,
         candidates=args.candidates,

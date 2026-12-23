@@ -17,6 +17,15 @@ def main(argv=None):
     parser = argparse.ArgumentParser(prog="data-gen", description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("test", help="run CAD regression tests")
+    view = commands.add_parser("cad-view", help="render a STEP file in isolation")
+    view.add_argument("step", type=Path)
+    view.add_argument("image", type=Path)
+    view.add_argument("--camera", default="{}", help="JSON camera options")
+    audit = commands.add_parser(
+        "cad-defect-audit", help="blind screen of a trusted external fixture campaign"
+    )
+    audit.add_argument("manifest", type=Path)
+    audit.add_argument("directory", type=Path)
     bench = commands.add_parser(
         "cad-benchmark", help="freeze or run a blind external evaluation"
     )
@@ -50,6 +59,11 @@ def main(argv=None):
     session.add_argument("task", type=Path)
     session.add_argument("directory", type=Path)
     session.add_argument("--author", required=True)
+    session.add_argument(
+        "--visual-feedback",
+        action="store_true",
+        help="enable camera requests on one offline task",
+    )
     session.add_argument("--turns", type=int, default=10)
     live = commands.add_parser(
         "cad-openai", help="one paid OpenAI design session (explicit opt-in)"
@@ -144,7 +158,18 @@ def main(argv=None):
         )
     try:
         caller = Path(os.environ.get("DATA_GEN_CALLER", Path.cwd()))
-        if args.command in ("cad-session", "cad-probe", "cad-openai"):
+        if args.command == "cad-view":
+            from data_gen.cad import viewport
+
+            options = viewport.camera(loads(args.camera))
+            result, image = viewport.inspect(caller / args.step, options)
+            with (caller / args.image).open("xb") as stream:
+                stream.write(image)
+        elif args.command == "cad-defect-audit":
+            from data_gen.cad import defect_audit
+
+            result = defect_audit.run(caller / args.manifest, caller / args.directory)
+        elif args.command in ("cad-session", "cad-probe", "cad-openai"):
             from data_gen.cad.session import dispatch
 
             result = dispatch(args, caller)
