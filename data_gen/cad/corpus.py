@@ -182,17 +182,21 @@ def _verify(folder):
     with TemporaryDirectory() as tmp:
         work = Path(tmp)
         repair_check = None
+        reviewed_geometry = None
+        variant_review_id = None
+        if result.get("review_variants"):
+            variant_review_id = key(result["reviews"])
+        if evidence.get("variant_review_id") != variant_review_id:
+            raise ValueError("changed variant review")
+        if "reviews" in result:
+            reviewed_geometry = critic.confirmed(folder, result, program, public)
         guarded = "repair_scope" in result and len(result.get("reviews", [])) > 1
         if guarded != ("repair_audit_id" in evidence) or guarded != (
             "repair_audit_id" in result
         ):
             raise ValueError("missing repair audit binding")
         if guarded:
-            if (
-                critic.audit_id(folder, evidence["grid"]) != evidence["repair_audit_id"]
-                or critic.confirmed(folder, result, program, grid[0])
-                != evidence["grid"][0]["step_sha256"]
-            ):
+            if critic.audit_id(folder, evidence["grid"]) != evidence["repair_audit_id"]:
                 raise ValueError("changed review or repair evidence")
             repair_check = critic.RepairScope(result["repair_scope"]).bind(
                 folder, result["reviews"][0], public, output=work
@@ -206,6 +210,8 @@ def _verify(folder):
             revision_id=evidence["revision_id"],
             origin_id=result.get("origin_id"),
             challenge_edits=challenged,
+            reviewed_geometry=reviewed_geometry,
+            variant_review_id=variant_review_id,
             repair_check=repair_check,
         )
         if replay["status"] != "passed_checks" or any(

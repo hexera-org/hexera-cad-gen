@@ -1,4 +1,4 @@
-"""Bounded, public-only visual review of a freshly rebuilt nominal STEP."""
+"""Bounded, public-only visual review of freshly rebuilt STEP geometry."""
 
 import subprocess
 import sys
@@ -11,7 +11,7 @@ from .. import author, privacy
 from ..recheck import stable_step
 from ..run import attempt, write
 from ..strict import key, loads
-from . import edits, viewport
+from . import edits, repair, viewport
 from .language import lower
 
 ROUNDS = 3
@@ -28,6 +28,31 @@ INSTRUCTIONS = (
     "Image index and panel-local pixel x,y are zero based. Use a visible location or expected feature center. "
     "Allowed codes: " + ", ".join(CODES) + ". Never claim manufacturing qualification."
 )
+
+
+def instructions(parameters, values):
+    if values == {k: axis[0] for k, axis in parameters.items()}:
+        return INSTRUCTIONS
+    return INSTRUCTIONS.replace(
+        "the nominal part", "the part at spec.values (not nominal)"
+    )
+
+
+def review_settings(parameters, variants):
+    if variants:
+        return repair.settings(parameters)
+    return [{k: axis[0] for k, axis in parameters.items()}]
+
+
+def review_folder(turn, index):
+    return turn / (f"review-{index}" if index else "review")
+
+
+def _geometry(review):
+    return {
+        key(item["values"]): item["geometry_sha256"]
+        for item in review.get("samples", [review])
+    }
 
 
 def _artifact(root, relative, limit=4_000_000):
@@ -65,6 +90,10 @@ class RepairScope:
         ):
             raise ValueError("invalid first review")
         folder = (root if output is None else output) / "repair-checks"
+        reviewed = _geometry(first)
+        nominal = review_settings(public["parameters"], False)[0]
+        if key(nominal) not in reviewed:
+            raise ValueError("missing nominal baseline")
         folder.mkdir(mode=0o700)
         audit = {"scope": self.rule, "baseline": first["program_id"], "checks": []}
         write(folder / "audit.json", audit)
@@ -87,7 +116,7 @@ class RepairScope:
             before = stable_step(edits._step(folder / case["id"] / "part.step"))
             digest = sha256(before).hexdigest()
             if digest != row["step_sha256"] or (
-                index == 0 and digest != first["geometry_sha256"]
+                key(values) in reviewed and digest != reviewed[key(values)]
             ):
                 raise ValueError("changed original")
             result = edits.compare(before, after, self.rule)
@@ -204,6 +233,38 @@ def public_image(report, png):
     return image
 
 
+def review_round(public, turn, reviewer, record, preview, previous, *, variants):
+    settings = review_settings(public["parameters"], variants)
+    if not variants:
+        record["values"] = settings[0]
+        return review(
+            public, review_folder(turn, 0), reviewer, record, preview, previous
+        )
+
+    record.update(samples=[], calls=0)
+    for index, values in enumerate(settings):
+        # Reinspect even a previously clear setting on each revision, but never
+        # let an unchanged suspected solid buy a different verdict.
+        blocked = [
+            item
+            for old in previous
+            for item in old["samples"]
+            if item["values"] == values and item["status"] == "suspected"
+        ]
+        sample = {"values": values}
+        record["samples"].append(sample)
+        finding = review(
+            public, review_folder(turn, index), reviewer, sample, preview, blocked
+        )
+        record["calls"] += sample["calls"]
+        record["status"] = sample["status"]
+        if finding is not None:
+            return {**finding, "values": values}
+        if sample["status"] != "no_issue_observed":
+            break
+    return None
+
+
 def review(public, folder, reviewer, record, preview, previous):
     """The preview callback has no private gauges. Never expose the source or previous rounds."""
     record.update(status="unverified", calls=0, views=[])
@@ -254,7 +315,7 @@ def review(public, folder, reviewer, record, preview, previous):
                 return None
             images.append(public_image(report, png))
             request = {
-                "instructions": INSTRUCTIONS,
+                "instructions": instructions(public["parameters"], record["values"]),
                 "brief": public["brief"],
                 "parameters": public["parameters"],
                 "spec": {"bounds": public["bounds"], "values": record["values"]},
@@ -303,34 +364,66 @@ def review(public, folder, reviewer, record, preview, previous):
     return None
 
 
-def confirmed(root, record, program, values):
-    """Check the approved review's private artifacts before opening hidden checks."""
-    last = record["reviews"][-1]
+def confirmed(root, record, program, public):
+    """Bind the final revision to every required overview before hidden checks."""
+    rounds = record["reviews"]
+    last = rounds[-1]
     if type(record["turns"]) is not int or not 1 <= record["turns"] <= 24:
         raise ValueError("invalid review turn")
-    folder = Path(f"turn-{record['turns']}")
     if (
-        last["status"] != "no_issue_observed"
+        not 1 <= len(rounds) <= ROUNDS
         or last["program_id"] != key(program)
-        or last["values"] != values
         or last["revision"] != loads(_artifact(root, "revisions.json"))["active_turn"]
-        or last != loads(_artifact(root, folder / "review.json"))
         or last["turn"] != record["turns"]
-        or last["decision"] != {"verdict": "no_issue_observed"}
+    ):
+        raise ValueError("stale review")
+    variants = record.get("review_variants", False)
+    expected = review_settings(public["parameters"], variants)
+    previous = 0
+    for review_record in rounds:
+        turn = review_record["turn"]
+        if type(turn) is not int or not previous < turn <= record["turns"]:
+            raise ValueError("invalid review sequence")
+        previous = turn
+        folder = Path(f"turn-{turn}")
+        final = turn == record["turns"]
+        samples = review_record["samples"] if variants else [review_record]
+        status = "no_issue_observed" if final else "suspected"
+        if (
+            review_record != loads(_artifact(root, folder / "review.json"))
+            or review_record["status"] != status
+            or not 1 <= len(samples) <= len(expected)
+            or (final and len(samples) != len(expected))
+        ):
+            raise ValueError("incomplete review")
+        for index, item in enumerate(samples):
+            if key(item["values"]) != key(expected[index]):
+                raise ValueError("wrong review setting")
+            verdict = status if index == len(samples) - 1 else "no_issue_observed"
+            _confirmed_sample(root, review_folder(folder, index), item, verdict)
+    return _geometry(last)
+
+
+def _confirmed_sample(root, folder, last, verdict):
+    if (
+        last["status"] != verdict
+        or last["decision"]["verdict"] != verdict
+        or last["calls"] != len(last["views"])
         or not 1 <= len(last["views"]) <= 2
-        or last["views"][0]["status"] != "sampled"
+        or (verdict == "no_issue_observed" and last["views"][0]["status"] != "sampled")
         or last["views"][0]["camera"] != {"preset": "full"}
     ):
         raise ValueError("stale review")
-    folder = folder / "review"
     step = _artifact(root, folder / "preview/part.step", 32 * 1024**2)
     if (
         sha256(step).hexdigest() != last["step_sha256"]
         or sha256(stable_step(step)).hexdigest() != last["geometry_sha256"]
     ):
         raise ValueError("changed reviewed geometry")
+    reports = []
     for i, view in enumerate(last["views"]):
         report = loads(_artifact(root, folder / f"view-{i}.json", 65536))
+        reports.append(report)
         if (
             key(report) != view["report_id"]
             or report["step_sha256"] != last["step_sha256"]
@@ -343,4 +436,4 @@ def confirmed(root, record, program, values):
             != view["png_sha256"]
         ):
             raise ValueError("changed review evidence")
-    return last["geometry_sha256"]
+    validate_reply(last["decision"], {"images": reports})

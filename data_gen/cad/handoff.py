@@ -15,7 +15,6 @@ from ..strict import key, loads
 from . import astra, critic, recipes, session
 
 VERSION = "data-gen/handoff/1"
-LIMIT = 3 * critic.ROUNDS - 1
 
 
 class Pending(Exception):
@@ -54,13 +53,19 @@ class Transcript:
         self.index = 0
         self.turn = 0
         self.digest = key([VERSION, state["nonce"]])
+        params = state["task"]["public"]["parameters"]
+        self.settings = critic.review_settings(
+            params, state.get("review_variants", False)
+        )
+        # Two camera tickets per setting and one edit between rounds.
+        self.limit = (2 * len(self.settings) + 1) * critic.ROUNDS - 1
         self.repair_scope = (
             critic.RepairScope(state["scope"]) if state["scope"] is not None else None
         )
 
     def exchange(self, role, request, geometry=None):
         events = self.state["events"]
-        if self.index >= LIMIT:
+        if self.index >= self.limit:
             raise ReplayError("review budget exceeded")
         binding = key(
             [
@@ -94,7 +99,11 @@ class Transcript:
     def __call__(self, request):
         # Raw STEP export time varies on replay. Bind to the worker's stable
         # geometry and exact rendered request (including every PNG byte).
-        preview = self.work / f"turn-{self.turn}/review/preview/report.json"
+        folder = critic.review_folder(
+            self.work / f"turn-{self.turn}",
+            self.settings.index(request["spec"]["values"]),
+        )
+        preview = folder / "preview/report.json"
         return self.exchange(
             "reviewer", request, loads(preview.read_bytes())["step_sha256"]
         )
@@ -164,7 +173,9 @@ def _packet(root, entry):
             del view["image"]
             view["png_hex"] = raw.hex()
         del packet["ticket"], packet["role"]
-        packet["instructions"] = critic.INSTRUCTIONS
+        packet["instructions"] = critic.instructions(
+            packet["parameters"], packet["spec"]["values"]
+        )
         if loads(
             critic._artifact(root, folder / "astra.json", 24 * 1024**2)
         ) != astra.body(packet, ticket=ticket):
@@ -208,6 +219,7 @@ def _run(root, state):
                 2 * critic.ROUNDS,
                 task=task,
                 reviewer=replay,
+                review_variants=state.get("review_variants", False),
             )
         except Pending as pending:
             return _publish(root, state, pending)
@@ -229,8 +241,10 @@ def _run(root, state):
     }
 
 
-def start(root, task, program, scope=None):
+def start(root, task, program, scope=None, *, review_variants=False):
     session.validate(task)
+    if type(review_variants) is not bool:
+        raise ValueError("expected boolean review policy")
     _validate_edit({"tool": "build", "program": program}, [], task["public"])
     if scope is not None:
         critic.RepairScope(scope)
@@ -241,6 +255,7 @@ def start(root, task, program, scope=None):
         "task": task,
         "program": program,
         "scope": scope,
+        "review_variants": review_variants,
         "events": [],
         "status": "active",
     }

@@ -156,7 +156,9 @@ nominal STEP payloads cannot buy another verdict. No automatic edits.
 Empty images, a downgraded detail mesh, malformed replies and adapter failures
 block release. A reviewer cannot clear an incomplete overview, even with a
 closeup. This deliberately excludes many internally complex designs. Review
-only covers nominal geometry; hidden checks still cover the entire grid.
+with `cad-session` only covers nominal geometry. The resumable `cad-review`
+workflow also offers [variant inspection](engineering.md#reviewing-parameter-variants).
+Hidden checks still cover the entire grid in both workflows.
 Each submission turn stores private `review.json`, the rebuilt preview, PNGs
 and reports under `review/`. `result.json` records `reviews` separately from
 author-requested `visual_evidence`. The final review must match the active

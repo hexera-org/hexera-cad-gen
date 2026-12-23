@@ -12,10 +12,16 @@ from ..strict import key
 from . import critic, viewport
 
 MODEL = "gpt-6-astra"
-INSTRUCTIONS = critic.INSTRUCTIONS.replace(
-    "Decode each png_hex as a PNG image.",
-    "Return one JSON object only. Use the attached images in order. Inspect the actual pixels. No CAD history is provided.",
-).replace("If another view is available", "Only if can_request_view is true")
+
+
+def _instructions(text):
+    return text.replace(
+        "Decode each png_hex as a PNG image.",
+        "Return one JSON object only. Use the attached images in order. Inspect the actual pixels. No CAD history is provided.",
+    ).replace("If another view is available", "Only if can_request_view is true")
+
+
+INSTRUCTIONS = _instructions(critic.INSTRUCTIONS)
 
 
 def packet(public, step, *, camera=None):
@@ -126,9 +132,10 @@ def body(request, *, ticket=None):
     privacy.check_request("reviewer", request)
     if (
         set(request) != privacy.FIELDS["reviewer"]
-        or request["instructions"] != critic.INSTRUCTIONS
         or not isinstance(request["spec"], dict)
         or set(request["spec"]) != {"bounds", "values"}
+        or request["instructions"]
+        != critic.instructions(request["parameters"], request["spec"]["values"])
     ):
         raise ValueError("unexpected vision contract")
     data = deepcopy(request)
@@ -169,7 +176,7 @@ def body(request, *, ticket=None):
         "stream": False,
         "tools": [],
         "truncation": "disabled",
-        "instructions": INSTRUCTIONS,
+        "instructions": _instructions(request["instructions"]),
         "max_output_tokens": 1024,
         "service_tier": "default",
         "metadata": _metadata(request, ticket),

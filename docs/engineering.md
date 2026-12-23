@@ -104,13 +104,13 @@ Use the ticket returned by the most recent command, not a previous round's
 ticket. Give only the indicated ticket directory to the indicated role, not
 the entire run. The run contains private acceptance data and author source.
 Keep the operator's copy immutable. `awaiting_reviewer` exposes the public
-brief, nominal settings, camera frames and PNGs, not the program or gauges.
+brief, current settings, camera frames and PNGs, not the program or gauges.
 Use the [review verdict format](viewport.md#independent-offline-reviewer).
-A single detail camera is available per round. A suspected issue yields
+A single detail camera is available per inspected setting. A suspected issue yields
 `awaiting_author` with the program and a localized visual finding; reply with
 `{"tool":"edit","steps":[...]}` or `{"tool":"build","program":[...]}` using
 the [session language](session.md). Submission is automatic after an edit.
-There are at most three reviews and two corrections. A paused run is never
+There are at most three review rounds and two corrections. A paused run is never
 a passing result. `session/` appears only after a terminal decision and is
 the directory to use for corpus verification and recipe export.
 
@@ -129,6 +129,31 @@ render blocks resume. Checksums detect accidental changes, not a malicious
 operator rewriting the whole history. The operator is responsible for
 separating roles. A manual acceptance cannot override incomplete sampling,
 the hidden grid checks or optional [repair scope](viewport.md#protect-material-outside-a-repair).
+
+### Reviewing parameter variants
+
+Add `--review-variants` to `cad-review start` to inspect up to three public
+settings **per revision**. Selection starts with nominal and repeatedly picks
+the setting farthest from its closest selected neighbor in range-normalized
+parameter space. Ties follow grid order with axis names sorted. This samples
+the public grid, not private gauges; it can miss other combinations.
+
+Each setting gets its own ticket and one optional detail. Read `spec.values`
+on every ticket. A suspicion stops the round and includes the affected
+`feedback.review.values` in the author request. After an edit, review starts
+again at nominal, even when only an alternate setting needed repair. A
+previously suspected STEP cannot be cleared unchanged at that setting.
+At most 18 reviewer replies and two edits are accepted over three rounds.
+
+The final revision needs sampled overviews and explicit clearances for all
+selected settings. `reviews[].samples` records them in inspection order;
+the evaluator matches rebuilt STEP digests by parameter values, not order.
+Keep every round's review files, including earlier suspected details: release
+and corpus replay verify the stored STEP, PNGs and reports for each sample.
+The full grid still has to pass the independent checks. Repair scope applies
+at **every** setting: omit `minimum_change_mm3` when an unaffected setting
+should remain identical. An unchanged nominal shape alone is not evidence
+that the alternate settings are correct.
 
 ## Vision and diagnostics
 

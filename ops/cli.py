@@ -27,6 +27,11 @@ def main(argv=None):
     start.add_argument("program", type=Path)
     start.add_argument("directory", type=Path)
     start.add_argument("--repair-scope", type=Path)
+    start.add_argument(
+        "--review-variants",
+        action="store_true",
+        help="visually review nominal and up to two farthest-first public settings per revision",
+    )
     stages.add_parser(
         "pending", help="recover the current ticket without rerunning CAD"
     ).add_argument("directory", type=Path)
@@ -265,6 +270,7 @@ def main(argv=None):
                     _input(caller / args.task),
                     _input(caller / args.program),
                     _input(caller / args.repair_scope) if args.repair_scope else None,
+                    review_variants=args.review_variants,
                 )
             else:
                 result = handoff.resume(

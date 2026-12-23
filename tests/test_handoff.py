@@ -3,8 +3,8 @@ import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from data_gen.cad import handoff
-from data_gen.strict import loads
+from data_gen.cad import corpus, handoff, session
+from data_gen.strict import key, loads
 
 from .test_session import HOLE, STOCK, TASK
 
@@ -115,6 +115,109 @@ class HandoffTests(unittest.TestCase):
         self.assertFalse((self.root / "session/model.step").exists())
         with self.assertRaises(ValueError):
             handoff.resume(self.root, first["ticket"], MISS)
+
+    def test_variant_only_repair_repeats_nominal_and_binds_grid(self):
+        # Same nominal solid, but the bore drifts at the larger setting.
+        moved = {**HOLE, "shape": ["z", "=15+2*(radius-2)", 10, -1, 8, "$radius"]}
+        scope = {"windows": [["box", 11, 6, -1, 10, 8, 8]]}
+        first = handoff.start(
+            self.root, TASK, [STOCK, moved], scope, review_variants=True
+        )
+
+        def reply(ticket, decision):
+            self.assertEqual(handoff.pending(self.root), ticket)
+            return handoff.resume(self.root, ticket["ticket"], decision)
+
+        alt = reply(first, CLEAR)
+        body = loads((self.root / alt["ticket"] / "astra.json").read_bytes())
+        public = loads(body["input"][0]["content"][0]["text"])
+        self.assertEqual(public["spec"]["values"], {"radius": 3})
+        self.assertIn("spec.values", body["instructions"])
+        self.assertNotIn("secret_witness", json.dumps(public))
+        self.assertNotIn("windows", json.dumps(public))
+        self.assertFalse((self.root / "session").exists())
+        detail = reply(alt, CAMERA)
+        author = reply(
+            detail, {**MISS, "code": "misplaced", "image": 1, "panel": "custom"}
+        )
+        request = loads((self.root / author["request"]).read_bytes())
+        self.assertEqual(request["feedback"]["review"]["values"], {"radius": 3})
+        revised = reply(author, {"tool": "edit", "steps": [HOLE]})
+        last = reply(revised, CLEAR)
+        result = reply(last, CLEAR)
+        self.assertEqual(result["status"], "passed_checks")
+        folder = self.root / "session"
+        verified, _, _ = corpus._verify(folder)
+        before, after = (r["samples"] for r in verified["reviews"])
+        self.assertEqual(before[0]["geometry_sha256"], after[0]["geometry_sha256"])
+        self.assertNotEqual(before[1]["geometry_sha256"], after[1]["geometry_sha256"])
+        audit = loads((folder / "repair-checks/audit.json").read_bytes())["checks"]
+        self.assertEqual(audit[0]["symmetric_difference_mm3"], 0)
+        self.assertGreater(audit[1]["symmetric_difference_mm3"], 0)
+        self.assertEqual(audit[1]["outside_mm3"], 0)
+        original = folder / "turn-2/review-1/view-1.png"
+        raw = original.read_bytes()
+        original.write_bytes(raw[:-1])
+        with self.assertRaises(ValueError):
+            corpus._verify(folder)
+        original.write_bytes(raw)
+        (folder / "turn-4/review-1/view-0.png").unlink()
+        with self.assertRaises(ValueError):
+            corpus._verify(folder)
+
+    def test_variant_suspicion_cannot_be_cleared_by_renaming(self):
+        first = handoff.start(self.root, TASK, [STOCK, HOLE], review_variants=True)
+        alt = handoff.resume(self.root, first["ticket"], CLEAR)
+        author = handoff.resume(self.root, alt["ticket"], MISS)
+        renamed = {"tool": "build", "program": [STOCK, {**HOLE, "id": "renamed"}]}
+        revised = handoff.resume(self.root, author["ticket"], renamed)
+        result = handoff.resume(self.root, revised["ticket"], CLEAR)
+        self.assertEqual(result["status"], "review_unverified")
+        self.assertFalse((self.root / "session/check-0").exists())
+
+    def test_alternate_digest_mismatch_blocks_export(self):
+        grid, spec = session.validate(TASK)
+        self.root.mkdir()
+        reference = self.root / "source"
+        reference.mkdir()
+        session.measure([STOCK, HOLE], TASK["public"]["bounds"], grid[0], [], reference)
+        digest = loads((reference / "preview/report.json").read_bytes())["step_sha256"]
+        result = session.evaluate(
+            [STOCK, HOLE],
+            grid,
+            spec,
+            self.root,
+            reviewed_geometry={key(grid[0]): digest, key(grid[1]): digest},
+        )
+        self.assertEqual(
+            result, {"status": "unverified", "checked": 2, "stage": "review_replay"}
+        )
+        self.assertFalse((self.root / "model.step").exists())
+
+    def test_unseen_parameter_combination_still_has_to_pass(self):
+        public = {
+            **TASK["public"],
+            "parameters": {"radius": [2, 3], "offset": [0, 2]},
+            "brief": "Plate with a through bore at x=15+offset, y=10.",
+        }
+        regions = [
+            {**r, "shape": [r["shape"][0], "=15+offset", *r["shape"][2:]]}
+            for r in TASK["private"]["regions"]
+        ]
+        task = {**TASK, "public": public, "private": {"regions": regions}}
+        # Wrong only at offset=2, radius=2. That setting is not rendered.
+        hole = {**HOLE, "shape": ["z", "=15+offset*(radius-2)", 10, -1, 8, "$radius"]}
+        ticket = handoff.start(self.root, task, [STOCK, hole], review_variants=True)
+        for offset, radius in [(0, 2), (2, 3), (0, 3)]:
+            packet = loads((self.root / ticket["request"]).read_bytes())
+            self.assertEqual(
+                packet["spec"]["values"], {"offset": offset, "radius": radius}
+            )
+            ticket = handoff.resume(self.root, ticket["ticket"], CLEAR)
+        self.assertEqual(ticket["status"], "rejected")
+        final = self.root / "session"
+        self.assertEqual(loads((final / "result.json").read_bytes())["checked"], 3)
+        self.assertFalse((final / "model.step").exists())
 
     def test_response_is_bound_to_one_ticket(self):
         starts = [

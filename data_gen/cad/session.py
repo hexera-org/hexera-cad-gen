@@ -766,8 +766,18 @@ def evaluate(
     challenge_edits=False,
     progress=None,
     reviewed_geometry=None,
+    variant_review_id=None,
     repair_check=None,
 ):
+    # Existing direct callers supply only a nominal digest. Sampled reviews
+    # are keyed by assignment, not by public-axis or review order.
+    if isinstance(reviewed_geometry, str):
+        reviewed_geometry = {key(grid[0]): reviewed_geometry}
+    if reviewed_geometry is not None and (
+        key(grid[0]) not in reviewed_geometry
+        or not reviewed_geometry.keys() <= set(map(key, grid))
+    ):
+        return {"status": "unverified", "checked": 0, "stage": "review_replay"}
     seen = set()
     manifest = []
     settings = []
@@ -826,12 +836,13 @@ def evaluate(
                     "stage": "repair_scope",
                     "checked": i + 1,
                 }
+        if (
+            reviewed_geometry is not None
+            and key(values) in reviewed_geometry
+            and row["step_sha256"] != reviewed_geometry[key(values)]
+        ):
+            return {"status": "unverified", "checked": i + 1, "stage": "review_replay"}
         if not i:
-            if (
-                reviewed_geometry is not None
-                and row["step_sha256"] != reviewed_geometry
-            ):
-                return {"status": "unverified", "checked": 1, "stage": "review_replay"}
             nominal, first = step, case
             if progress is not None:
                 progress["nominal"] = True
@@ -850,6 +861,8 @@ def evaluate(
     if progress is not None and "billet_milling" in spec:
         progress["milling"] = True
     extra = {}
+    if variant_review_id is not None:
+        extra["variant_review_id"] = variant_review_id
     if repair_check is not None:
         try:
             extra["repair_audit_id"] = critic.audit_id(root, manifest)
@@ -1018,9 +1031,12 @@ def draft(
     origin=None,
     candidate=None,
     reviewer=None,
+    review_variants=False,
 ):
     """Public authoring only. Blind runs supply no task until all drafts close."""
     validate_public(public)
+    if review_variants and reviewer is None:
+        raise ValueError("missing variant reviewer")
     if not 2 <= turns <= 24 or not identity.strip():
         raise ValueError("invalid session")
     root.mkdir(mode=0o700)
@@ -1070,6 +1086,8 @@ def draft(
         if candidate is not None or origin is not None or task is None:
             raise ValueError("review requires a single supplied task")
         record["reviews"] = []
+        if review_variants:
+            record["review_variants"] = True
         if getattr(reviewer, "repair_scope", None) is not None:
             record["repair_scope"] = reviewer.repair_scope.rule
         instructions += (
@@ -1140,19 +1158,19 @@ def draft(
                         "turn": turn,
                         "revision": active,
                         "program_id": key(program),
-                        "values": {k: v[0] for k, v in public["parameters"].items()},
                         "adapter_sha256": reviewer.digest,
                     }
                     rounds.append(review)
-                    finding = critic.review(
+                    finding = critic.review_round(
                         public,
-                        folder / "review",
+                        folder,
                         reviewer,
                         review,
                         lambda target, values, program=program: measure(
                             program, public["bounds"], values, [], target
                         ),
                         rounds[:-1],
+                        variants=review_variants,
                     )
                     write(folder / "review.json", review)
                     save()
@@ -1357,7 +1375,7 @@ def adjudicate(
     repair_check = None
     if "reviews" in record:
         try:
-            reviewed_geometry = critic.confirmed(root, record, program, grid[0])
+            reviewed_geometry = critic.confirmed(root, record, program, task["public"])
             if "repair_scope" in record and len(record["reviews"]) > 1:
                 repair_check = critic.RepairScope(record["repair_scope"]).bind(
                     root, record["reviews"][0], task["public"]
@@ -1383,6 +1401,9 @@ def adjudicate(
             challenge_edits=challenge_edits,
             progress=progress,
             reviewed_geometry=reviewed_geometry,
+            variant_review_id=key(record["reviews"])
+            if record.get("review_variants")
+            else None,
             repair_check=repair_check,
         )
     except (ValueError, TypeError, OverflowError):
