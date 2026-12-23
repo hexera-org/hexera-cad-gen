@@ -396,21 +396,90 @@ def _round_mouth(shape, failed, tools):
         yield {"round_mm": r, "corners": vertices}, candidate
 
 
-def _tree_unchanged(before, after):
-    # The mouth outer wire alone may change. Keep every child, floor and
-    # island fixed, even if the authorized volume includes another feature.
+def _seat_moves(previous, seat, mouth_index, originals, grid, bounds, offsets):
+    """Bind a movable box to the blocked leaf and a unique inward world axis."""
+    failed = [f for _, _, f, _ in originals if f["status"] == "fail"]
+    (level,) = {f["defect"]["level"] for f in failed}
+    wall = offsets[0]["wall"]
+    directions = set()
+    seat_index = previous.index(seat)
+    for values, (_, row, floor, _) in zip(grid, originals, strict=True):
+        steps, sources = lower(previous, values, require_all=True)
+        mouth = steps[sources.index(mouth_index)]["shape"]
+        box = steps[sources.index(seat_index)]["shape"]
+        nodes = row["discovery"]["nodes"]
+        child = nodes[level]
+        normal, basis, plane = cavities._frame(floor["side"], bounds)
+        axis, _, axes = stepped._frame(floor["side"])
+        low = np.array(box[1:4], float)
+        high = low + box[4:7]
+        depths = [plane - normal @ p for p in (low, high)]
+        (ring,) = cavities._decode(child["contours"])
+        corners = [
+            basis.T @ p
+            for p in product(*zip(low, high, strict=True))
+            if p[axis] == low[axis]
+        ]
+        if (
+            child["parent"] != 0
+            or any(n["parent"] == level for n in nodes)
+            or min(depths) > floor["depth_mm"] + 1e-7
+            or abs(max(depths) - child["depth_mm"]) > 1e-7
+            or len(ring) != 4
+            or any(
+                e.bulge or sum(math.dist(e.a, p) < 1e-7 for p in corners) != 1
+                for e in ring
+            )
+        ):
+            raise ValueError("expected the blocked rectangular leaf")
+        inward = sketch.frame(mouth)[:, :2] @ _contours(mouth)[0][wall].left
+        (direction,) = [j for j in axes if abs(inward[j]) > 1 - 1e-12]
+        directions.add((direction, 1 if inward[direction] > 0 else -1))
+    ((direction, sign),) = directions
+    for offset in offsets:
+        delta = sign * offset["extension_mm"]
+        shape = seat["shape"].copy()
+        shape[direction + 1] = stepped._shift(shape[direction + 1], delta)
+        shift = [0.0] * 3
+        shift[direction] = delta
+        yield (
+            {"relocated": seat["id"], "level": level, "shift_mm": shift},
+            repair.patch(previous, [{**seat, "shape": shape}]),
+        )
+
+
+def _tree_unchanged(before, after, move=None, bounds=None):
+    # A seat move must preserve even the mouth. Otherwise only its outer
+    # wire may change, regardless of how wide the windows are.
+    volume = None
     for i, (old, new) in enumerate(zip(before["nodes"], after["nodes"], strict=True)):
         if (
             old["parent"] != new["parent"]
             or abs(old["depth_mm"] - new["depth_mm"]) > 1e-6
         ):
             raise ValueError("changed cavity dependency or depth")
-        start = 1 if i == 0 else 0
+        start = 1 if i == 0 and not move else 0
+        expected = cavities._decode(old["contours"])[start:]
+        if move and i == move["level"]:
+            _, basis, _ = cavities._frame(before["side"], bounds)
+            delta = basis.T @ move["shift_mm"]
+            (ring,) = expected
+            expected = [[arcs.Edge(e.a + delta, e.b + delta, e.bulge) for e in ring]]
+            distance = math.hypot(*delta)
+            if distance >= min(e.length for e in ring):
+                raise ValueError("unsupported seat displacement")
+            (span,) = [e.length for e in ring[:2] if abs(e.unit @ delta) < 1e-8]
+            volume = (
+                span * distance * (old["depth_mm"] - before["nodes"][0]["depth_mm"])
+            )
         if not reach._same_boundary(
-            cavities._decode(old["contours"])[start:],
+            expected,
             cavities._decode(new["contours"])[start:],
         ):
             raise ValueError("changed protected cavity boundary")
+    if move and volume is None:
+        raise ValueError("missing relocated child")
+    return volume
 
 
 def _floor(case, row, source_index, relief=False):
@@ -595,6 +664,29 @@ def run(previous, action, public, root, contract, confirm):
         }
     )
     joint = "rounding_windows" in action
+    relocate = "relocate" in action
+    if relocate:
+        request = action["relocate"]
+        if (
+            not relief
+            or joint
+            or not isinstance(request, dict)
+            or set(request) != {"id", "windows"}
+        ):
+            raise ValueError(
+                "relocation requires separate holder relief and seat windows"
+            )
+        seat_id = identifier(request["id"])
+        (seat,) = [s for s in previous if s["id"] == seat_id]
+        if (
+            set(seat) != {"id", "op", "shape"}
+            or seat["op"] != "cut"
+            or seat["shape"][0] != "box"
+        ):
+            raise ValueError("expected an unrepeated box seat")
+        seat_policy = edits.policy(
+            {"windows": request["windows"], "minimum_change_mm3": 1e-8}
+        )
     if joint:
         if not relief or "maximum_remnant_mm3" not in query:
             raise ValueError(
@@ -627,6 +719,7 @@ def run(previous, action, public, root, contract, confirm):
     def evaluate(item):
         index, details, program = item
         parent = details.get("relief_trial")
+        move = details if "relocated" in details else None
         intermediate = joint and index and not parent
         folder = root / f"branch-{index}"
         folder.mkdir(mode=0o700)
@@ -679,7 +772,9 @@ def run(previous, action, public, root, contract, confirm):
                 ):
                     raise ValueError("changed floor selection")
                 if tree:
-                    _tree_unchanged(original["discovery"], row["discovery"])
+                    strip = _tree_unchanged(
+                        original["discovery"], row["discovery"], move, public["bounds"]
+                    )
                 setting = folder / case["id"]
                 if parent:
                     middle, midrow, removed = intermediates[parent][i]
@@ -699,7 +794,7 @@ def run(previous, action, public, root, contract, confirm):
                     solid,
                     original,
                     row,
-                    combined if parent else policy,
+                    seat_policy if move else combined if parent else policy,
                     setting,
                 )
                 floor.update(
@@ -708,7 +803,10 @@ def run(previous, action, public, root, contract, confirm):
                     outside_mm3=diff["outside_mm3"],
                 )
                 if diff["status"] != "pass":
-                    trial.update(status=diff["status"], failed=["change_windows"])
+                    trial.update(
+                        status=diff["status"],
+                        failed=["relocate.windows" if move else "change_windows"],
+                    )
                     return trial
                 if parent:
                     # Rounding can restore part of the removed strip. The same
@@ -720,7 +818,18 @@ def run(previous, action, public, root, contract, confirm):
                     ):
                         raise ValueError("inconsistent relief and rounding overlap")
                     floor["restored_mm3"] = max(0.0, restored)
-                if relief and not parent:
+                if move:
+                    for side in ("added", "removed"):
+                        part = diff[side]
+                        if (
+                            type(part["pieces"]) is not int
+                            or part["pieces"] != 1
+                            or not math.isclose(
+                                part["volume_mm3"], strip, rel_tol=1e-8, abs_tol=1e-7
+                            )
+                        ):
+                            raise ValueError("unexpected seat translation")
+                elif relief and not parent:
                     pieces = diff["removed"]["pieces"]
                     expected = (
                         details["length_mm"]
@@ -813,7 +922,24 @@ def run(previous, action, public, root, contract, confirm):
     if not jobs:
         feedback["no_proposal"] = True
         return previous, feedback
-    with ThreadPoolExecutor(max_workers=len(jobs)) as pool:
+    if relocate:
+        try:
+            moves = list(
+                _seat_moves(
+                    previous,
+                    seat,
+                    source_index,
+                    originals,
+                    grid,
+                    public["bounds"],
+                    [d for _, d, _ in jobs],
+                )
+            )
+            for details, program in moves:
+                jobs.append((len(jobs) + 1, details, program))
+        except (ValueError, KeyError, IndexError, TypeError, ArithmeticError):
+            feedback["relocation_unverified"] = True
+    with ThreadPoolExecutor(max_workers=min(3, len(jobs))) as pool:
         trials = list(pool.map(evaluate, jobs))
     if joint:
         followups = []

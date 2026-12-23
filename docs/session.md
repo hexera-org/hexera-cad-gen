@@ -814,7 +814,30 @@ deficit plus 0.05, 0.25 or 0.5 mm. It checks the full tree again, preserves
 lower boundaries and islands, and requires a single removed piece matching
 the expected strip volume inside the authorized windows. Protect required
 lands with material gauges. Inspect `holder_margins` on passing settings.
-Use `explore` for alternatives that move a pocket or need multiple wall edits.
+Use `explore` for alternatives that need multiple wall edits.
+
+### Comparing seat relocation with widening
+
+Build the branching pocket above, then send
+[cavity-relocation.json](../examples/cavity-relocation.json). With
+`holder_relief:true`, add `relocate:{"id":"seat","windows":[...]}` instead
+of `rounding_windows`. Only use this if the seat position is negotiable.
+Protect all functional interfaces with material and void gauges.
+
+Hexera checks tooling first. For each of the three proposed wall offsets it
+also tries translating the named unrepeated box cut away from the obstruction
+along one world axis. The box must match the measured rectangular direct
+child at every sample, with no islands or descendants. The mouth and other
+nodes must stay fixed during translation. Its two changed strips must each
+be one piece of the expected volume inside `relocate.windows`. The separate
+`change_windows` apply only to mouth widening. An unmatched seat cannot
+move; authorized mouth proposals can still compete.
+
+With the example's 7.5 mm holder radius, a 0.8 mm move adds and removes
+57.6 mm³ each. Its 115.2 mm³ total change beats 172.8 mm³ for widening.
+`shift_mm` reports the world XYZ displacement. A 1.25 mm move fails at
+the opposite wall. The score measures geometry change, not functional
+equivalence or machining cost.
 
 ### Coordinated cavity repair
 
