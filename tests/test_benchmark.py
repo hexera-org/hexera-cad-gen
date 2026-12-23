@@ -366,9 +366,10 @@ else: print('{{"tool":"submit"}}')
         frozen = self.freeze(50)
         wires = []
 
-        def reply(wire):
+        def reply(wire, identity, trace):
             wires.append(wire)
             body = loads(wire)
+            self.assertEqual(identity, body["metadata"]["data_gen_request"])
             data = simulator.render(
                 {
                     "role": "author",

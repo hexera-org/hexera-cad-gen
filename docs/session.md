@@ -1062,3 +1062,12 @@ tokens); lower budgets cannot dispatch. Settled calls use reported usage at
 those conservative rates. No retries or resume. On an uncertain charge retain
 the ledger and reconcile manually before another run. The design subdirectory
 contains the private session. Never publish this directory or the ledger.
+
+For new live calls, `started_at` is Unix time in seconds and `request` is
+also sent as `X-Client-Request-Id`. Use these to investigate a timeout.
+`trace` can include HTTP status, a recognized server request ID and a fixed
+failure category, not provider error bodies. A crash may leave no trace.
+`reserved` means the maximum is held, **not** a measured bill, even for
+HTTP errors. `settled` with `invalid_output` means usage was validated but
+the reply could not be released to the CAD session. Do not retry either
+case automatically. Reconcile unknown charges against provider records.

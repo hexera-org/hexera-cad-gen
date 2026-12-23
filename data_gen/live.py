@@ -3,6 +3,7 @@
 import base64
 import json
 import re
+import time
 from copy import deepcopy
 from http.client import HTTPSConnection
 
@@ -32,7 +33,7 @@ def credential():
     raise ledger.Halt("missing or ambiguous credential")
 
 
-def post(body):
+def post(body, identity, trace):
     connection = HTTPSConnection("api.openai.com", timeout=120)
     try:
         connection.request(
@@ -41,16 +42,29 @@ def post(body):
             body,
             {
                 "Content-Type": "application/json",
+                "X-Client-Request-Id": identity,
                 "Authorization": "Bearer " + credential(),
             },
         )
         response = connection.getresponse()
+        trace["http_status"] = response.status
+        request_id = response.getheader("x-request-id")
+        if isinstance(request_id, str) and re.fullmatch(
+            r"req_[a-fA-F0-9]{16,64}", request_id
+        ):
+            trace["http_request_id"] = request_id
         if response.status != 200:
+            trace["failure"] = "http_error"
             raise ledger.Halt("provider error")
         raw = response.read(1048577)
         if len(raw) > 1048576:
+            trace["failure"] = "oversized_response"
             raise ledger.Halt("oversized response")
-        return loads(raw)
+        try:
+            return loads(raw)
+        except (ValueError, RecursionError):
+            trace["failure"] = "invalid_json"
+            raise ledger.Halt("invalid response") from None
     finally:
         connection.close()
 
@@ -126,18 +140,45 @@ def propose(book, request, *, send_sections=False, stage="author"):
         raise ledger.Halt("oversized request")
     # Reserve the entire model context, not an estimate based on prompt bytes.
     entry = ledger.reserve(calls, state["limits"], CONTEXT)
-    entry.update(request=identity, wire_digest=key(body), stage=stage)
+    entry.update(
+        request=identity,
+        wire_digest=key(body),
+        stage=stage,
+        started_at=int(time.time()),
+    )
     calls.append(entry)
     ledger.checkpoint(book.path, state)
-    reply = post(wire)
-    incoming = reply["usage"]["input_tokens"]
-    usage = responses.usage(
-        reply, identity=identity, model=MODEL, incoming=incoming, maximum=MAXIMUM
-    )
-    if incoming > CONTEXT or any(
-        c.get("provider_id") == usage["provider_id"] for c in calls
-    ):
-        raise ledger.Halt("invalid receipt")
+    trace = {}
+    entry["trace"] = trace
+    phase = "transport"
+    try:
+        reply = post(wire, identity, trace)
+        phase = "missing_usage"
+        incoming = reply["usage"]["input_tokens"]
+        phase = "receipt_schema"
+        for field, expected in (
+            ("model", MODEL),
+            ("service_tier", "default"),
+            ("metadata", body["metadata"]),
+        ):
+            if reply.get(field) != expected:
+                phase = "receipt_" + field
+                raise ledger.Halt("invalid receipt")
+        usage = responses.usage(
+            reply, identity=identity, model=MODEL, incoming=incoming, maximum=MAXIMUM
+        )
+        if incoming > CONTEXT:
+            phase = "context_overflow"
+            raise ledger.Halt("invalid receipt")
+        if any(c.get("provider_id") == usage["provider_id"] for c in calls):
+            phase = "duplicate_receipt"
+            raise ledger.Halt("invalid receipt")
+    except Exception as exc:
+        trace.setdefault(
+            "failure", "timeout" if isinstance(exc, TimeoutError) else phase
+        )
+        ledger.checkpoint(book.path, state)
+        raise
     limits = state["limits"]
     entry.update(
         **usage,
@@ -146,10 +187,15 @@ def propose(book, request, *, send_sections=False, stage="author"):
         + usage["output"] * limits["output_rate"],
     )
     ledger.checkpoint(book.path, state)
-    action = responses.message_json(reply)
-    if not isinstance(action, dict):
-        raise ledger.Halt("invalid action")
-    privacy.check_payload(action)
+    try:
+        action = responses.message_json(reply)
+        if not isinstance(action, dict):
+            raise ledger.Halt("invalid action")
+        privacy.check_payload(action)
+    except Exception:
+        trace["failure"] = "invalid_output"
+        ledger.checkpoint(book.path, state)
+        raise
     return action
 
 

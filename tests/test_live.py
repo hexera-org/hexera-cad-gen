@@ -81,6 +81,9 @@ class LiveTests(unittest.TestCase):
             self.assertEqual((method, path), ("POST", "/v1/responses"))
             self.assertEqual(headers["Authorization"], "Bearer test-credential")
             body = loads(wire)
+            self.assertEqual(
+                headers["X-Client-Request-Id"], body["metadata"]["data_gen_request"]
+            )
             self.assertFalse(body["store"] or body["tools"])
             self.assertNotIn(b"secret_witness", wire)
             self.assertNotIn(b"test-credential", wire)
@@ -214,5 +217,88 @@ class LiveTests(unittest.TestCase):
         self.assertEqual(result["status"], "adapter_error")
         self.assertEqual(result["conservative_usage"]["unknown"], 1)
         conn.request.assert_called_once()
+        entry = ledger.restore(self.root / "ledger.json")["calls"][0]
+        self.assertEqual(entry["trace"], {"failure": "timeout"})
+        self.assertEqual(
+            entry["request"], conn.request.call_args.args[3]["X-Client-Request-Id"]
+        )
+        self.assertGreater(entry["started_at"], 0)
         with self.assertRaises(FileExistsError):
             live.pilot(TASK, self.root, 6, 50, True)
+
+    def test_transport_diagnostics_are_bounded_and_private(self):
+        conn = self.http.return_value
+        reply = conn.getresponse.return_value
+        for status, raw, failure in (
+            (429, b"test-credential", "http_error"),
+            (200, b"test-credential", "invalid_json"),
+            (200, b"x" * 1048577, "oversized_response"),
+            (200, b"{}", "missing_usage"),
+            (
+                200,
+                b'{"usage":{"input_tokens":3},"model":"test-credential"}',
+                "receipt_model",
+            ),
+        ):
+            with self.subTest(failure=failure):
+                conn.reset_mock()
+                reply.status = status
+                reply.getheader.return_value = "test-credential"
+                reply.read.return_value = raw
+                root = self.root / failure
+                result = live.pilot(TASK, root, 6, 50, True)
+                self.assertEqual(result["status"], "adapter_error")
+                conn.request.assert_called_once()
+                if status != 200:
+                    reply.read.assert_not_called()
+                path = root / "ledger.json"
+                self.assertNotIn("test-credential", path.read_text())
+                (entry,) = ledger.restore(path)["calls"]
+                self.assertEqual(
+                    entry["trace"], {"failure": failure, "http_status": status}
+                )
+                self.assertEqual(entry["state"], "reserved")
+                self.assertEqual(entry["micro_usd"], 420480)
+
+    def test_receipt_validation_precedes_output_failure(self):
+        from data_gen import simulator
+
+        conn = self.http.return_value
+        reply = conn.getresponse.return_value
+        reply.status = 200
+        rid = "req_" + "a" * 32
+        reply.getheader.return_value = rid
+
+        def read(_):
+            wire = loads(conn.request.call_args.args[2])
+            data = simulator.render(
+                {
+                    "body": wire,
+                    "id": wire["metadata"]["data_gen_request"],
+                    "role": "author",
+                    "max_output_tokens": live.MAXIMUM,
+                },
+                {"program": []},
+            )
+            data["model"] = live.MODEL
+            data["output"][0]["content"][0]["text"] = "bad-output-secret"
+            if failure == "receipt_schema":
+                data["usage"]["total_tokens"] += 1
+            return json.dumps(data).encode()
+
+        reply.read.side_effect = read
+        for failure in ("receipt_schema", "invalid_output"):
+            conn.reset_mock()
+            root = self.root / failure
+            result = live.pilot(TASK, root, 6, 50, True)
+            conn.request.assert_called_once()
+            path = root / "ledger.json"
+            self.assertNotIn("bad-output-secret", path.read_text())
+            (entry,) = ledger.restore(path)["calls"]
+            self.assertEqual(
+                entry["trace"],
+                {"failure": failure, "http_status": 200, "http_request_id": rid},
+            )
+            settled = failure == "invalid_output"
+            self.assertEqual(entry["state"], "settled" if settled else "reserved")
+            self.assertEqual(result["conservative_usage"]["unknown"], int(not settled))
