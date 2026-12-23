@@ -34,6 +34,65 @@ class CorpusTests(unittest.TestCase):
         case = list(alignment_sweep.cases(18327))[42]
         self.assertIsNone(alignment_sweep.check(case))
 
+    def test_compare_reordered_grid_is_read_only(self):
+        a = corpus.add(self.index, self.build("first", [STOCK, HOLE]))
+        task = deepcopy(TASK)
+        task["public"]["parameters"]["radius"].reverse()
+        b = corpus.add(
+            self.index, self.build("second", [{**STOCK, "id": "body"}, HOLE], task)
+        )
+        before = corpus.stats(self.index)
+        with patch.object(corpus, "_alignment") as worker:
+            report = corpus.compare(self.index, a["design_id"], b["design_id"])
+        worker.assert_not_called()
+        self.assertEqual(report["relation"], "same_step_grid")
+        self.assertEqual(report["copy_matching"], [[0, 1], [1, 0]])
+        self.assertNotIn("secret_witness", json.dumps(report))
+        self.assertEqual(before, corpus.stats(self.index))
+
+    def test_compare_partial_and_truncated_grids(self):
+        a = corpus.add(self.index, self.build("first", [STOCK, HOLE]))["design_id"]
+        task = deepcopy(TASK)
+        task["public"]["parameters"]["radius"] = [3]
+        b = corpus.add(self.index, self.build("subset", [STOCK, HOLE], task))[
+            "design_id"
+        ]
+        with patch.object(corpus, "MAX_ALIGNMENTS", 0):
+            result = corpus.compare(self.index, a, b)
+        self.assertTrue(result["truncated"])
+        self.assertEqual(result["relation"], "incomplete")
+        result = corpus.compare(self.index, a, b)
+        self.assertEqual(result["relation"], "partial_overlap")
+        self.assertEqual(result["copy_matching"], [[1, 0]])
+        self.assertFalse(result["novelty_established"])
+        with self.assertRaises(ValueError):
+            corpus.compare(self.index, a, a)
+        with self.assertRaises(ValueError):
+            corpus.compare(self.index, a, "missing")
+        with corpus.database(self.index, write=True) as db:
+            db.execute("DELETE FROM settings WHERE design=? AND ordinal=1", (a,))
+        with self.assertRaisesRegex(ValueError, "inconsistent"):
+            corpus.compare(self.index, a, b)
+
+    def test_compare_requires_distinct_partners(self):
+        edges = [
+            {"left": i, "right": j, "relation": "aligned_copy"}
+            for i, j in [(0, 0), (0, 1), (1, 0), (2, 0)]
+        ]
+        self.assertEqual(corpus._matching(edges, {"aligned_copy"}), [[0, 1], [1, 0]])
+
+    def test_compare_rejects_corrupt_identical_solids(self):
+        a, b = [
+            corpus.add(self.index, self.build(name, [{**STOCK, "id": name}, HOLE]))[
+                "design_id"
+            ]
+            for name in ("first", "second")
+        ]
+        with corpus.database(self.index, write=True) as db:
+            db.execute("UPDATE solids SET step=?", (b"broken",))
+        with self.assertRaisesRegex(ValueError, "corrupt stored"):
+            corpus.compare(self.index, a, b)
+
     def test_bounded_search_cannot_promote_a_truncated_result(self):
         folder = self.build("original", [STOCK, HOLE])
         corpus.add(self.index, folder)
@@ -112,11 +171,15 @@ class CorpusTests(unittest.TestCase):
         self.assertEqual(new["matches"], [])
         self.assertEqual(new["disposition"], "review")
         self.assertEqual(new["structural_review_against"], original["design_id"])
+        audit = corpus.compare(self.index, original["design_id"], new["design_id"])
+        self.assertEqual(audit["relation"], "no_close_match")
+        self.assertTrue(audit["same_topology"] and audit["same_architecture"])
+        self.assertEqual(len(audit["pairs"]), 4)
 
     def test_rotated_scaled_and_translated_bore(self):
         task = deepcopy(TASK)
         task["public"]["parameters"]["radius"] = [2]
-        corpus.add(self.index, self.build("baseline", [STOCK, HOLE], task))
+        baseline = corpus.add(self.index, self.build("baseline", [STOCK, HOLE], task))
         angle = math.radians(37)
         x = 30 * math.cos(angle) + 20 * math.sin(angle)
         y = 30 * math.sin(angle) + 20 * math.cos(angle)
@@ -137,6 +200,10 @@ class CorpusTests(unittest.TestCase):
         self.assertAlmostEqual(match["scale"], 2)
         self.assertAlmostEqual(match["iou"], 1)
         self.assertEqual(match["symmetric_difference_mm3"], 0)
+        audit = corpus.compare(self.index, result["design_id"], baseline["design_id"])
+        self.assertEqual(audit["relation"], "aligned_grid")
+        self.assertAlmostEqual(audit["pairs"][0]["scale"], 2)
+        self.assertFalse(audit["same_architecture"])
 
     def test_small_but_real_change_is_not_an_exact_copy(self):
         task = deepcopy(TASK)
@@ -151,6 +218,10 @@ class CorpusTests(unittest.TestCase):
         (match,) = row["matches"]
         self.assertEqual(match["relation"], "near_overlap")
         self.assertGreater(match["symmetric_difference_mm3"], 0)
+        audit = corpus.compare(self.index, row["design_id"], original["design_id"])
+        self.assertEqual(audit["relation"], "near_grid")
+        self.assertFalse(audit["same_topology"])
+        self.assertEqual(audit["copy_matching"], [])
 
     def test_invalid_run_and_interrupted_insert_leave_no_partial_entry(self):
         folder = self.build("run", [STOCK, HOLE])

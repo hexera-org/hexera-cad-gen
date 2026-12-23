@@ -72,6 +72,45 @@ The reports are historical: later inserts do not rewrite earlier decisions.
   changes outside the retrieval window can defeat this screen. A high overlap
   can hide a functional change. Keep related designs together for split review.
 
+## Compare two sampled designs
+
+```sh
+./data-gen cad-corpus compare /private/index "$LEFT_ID" "$RIGHT_ID"
+```
+
+Supply two different `design_id` values returned by `add`. This local,
+read-only audit checks the stored STEP digests and compares settings across
+the two grids, including pairs outside the intake search radius. It does
+not change either insertion report. A failed measurement aborts the command.
+
+`settings` gives the left and right counts. `copy_matching` lists zero-based
+`[left, right]` pairs for a maximum one-to-one matching of `same_step` and
+`aligned_copy` results. `close_matching` independently allows `near_overlap`
+as well. A setting can appear only once per matching. Matching ignores axis
+names and order. Inspect `pairs` for individual results, including the scale
+and pose mapping the right solid into the left frame when alignment was run.
+
+| `relation` | Evidence |
+|---|---|
+| `same_step_grid` | Every setting has a distinct equal-digest partner on the other side. No alignment is needed. |
+| `aligned_grid` | Copies cover both grids after allowing independent proper rotations, translations and uniform scales. |
+| `incomplete` | The alignment budget ran out without establishing full copy coverage. |
+| `near_grid` | Full coverage requires allowing IoU ≥0.99. |
+| `uncertain` | No full close matching was found and at least one comparison was inconclusive. |
+| `partial_overlap` | Some settings match closely, but not both full grids. |
+| `no_close_match` | No pair qualified under the tested alignments. |
+
+All equal digests are checked first. Otherwise the audit attempts at most
+64 nonidentical pairs in order of increasing signature distance. `truncated`
+flags omitted comparisons when that cap is exceeded. A full copy matching
+can still be witnessed with comparisons left over. Neither matching optimizes
+IoU or guarantees a single common transform across settings.
+
+`same_topology` and `same_architecture` compare the nominal signatures
+separately. For example, a small new pocket can change topology even when
+all settings exceed 99% overlap. These flags and sampled matches do not
+prove functional equivalence or novelty. `novelty_established` stays false.
+
 ## Opt-in exploration
 
 ```sh

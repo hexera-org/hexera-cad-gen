@@ -16,6 +16,7 @@ from . import attachment, competition, edits, fingerprints, finishing, history, 
 VERSION = "data-gen/corpus/1"
 MAX_NEIGHBORS = 8
 MAX_PAIRS = 16
+MAX_ALIGNMENTS = 64
 RADIUS = math.log(1.08)
 
 SCHEMA = """
@@ -253,6 +254,16 @@ def _nearby(db, point, *, exclude=""):
     ).fetchall()
 
 
+def _relation(metrics, distance):
+    if metrics["symmetric_difference_mm3"] == 0 and distance < 1e-6:
+        return "aligned_copy"
+    if metrics["iou"] >= 0.99:
+        return "near_overlap"
+    if distance < 1e-6 or metrics["failed"] or metrics["ambiguous_axes"]:
+        return "uncertain"
+    return "different"
+
+
 def _screen(db, candidate, points):
     grid = candidate[1]
     matches = []
@@ -290,20 +301,12 @@ def _screen(db, candidate, points):
             candidate[2][i]["volume_mm3"],
             row["volume"],
         )
-        if metrics["symmetric_difference_mm3"] == 0 and distance < 1e-6:
-            relation = "aligned_copy"
-        elif metrics["iou"] >= 0.99:
-            relation = "near_overlap"
-        elif distance < 1e-6 or metrics["failed"] or metrics["ambiguous_axes"]:
-            relation = "uncertain"
-        else:
-            relation = "different"
         matches.append(
             {
                 "setting": i,
                 "design": row["design"],
                 "other_setting": row["ordinal"],
-                "relation": relation,
+                "relation": _relation(metrics, distance),
                 "distance": distance,
                 **metrics,
             }
@@ -459,6 +462,132 @@ def neighbors(root, identity, setting):
                 for r in rows[:MAX_NEIGHBORS]
             ],
         }
+
+
+def _grid(db, identity):
+    design = db.execute("SELECT * FROM designs WHERE id=?", (identity,)).fetchone()
+    if design is None:
+        raise ValueError("unknown design")
+    report = loads(design["report"])
+    rows = db.execute(
+        "SELECT * FROM settings WHERE design=? ORDER BY ordinal LIMIT 65", (identity,)
+    ).fetchall()
+    if (
+        report["design_id"] != identity
+        or not 1 <= len(rows) <= 64
+        or report["settings"] != len(rows)
+        or any(report["features"][k] != design[k] for k in ("topology", "architecture"))
+    ):
+        raise ValueError("inconsistent design report")
+    for i, row in enumerate(rows):
+        if (
+            row["ordinal"] != i
+            or row["volume"] <= 0
+            or not all(
+                math.isfinite(row[k]) for k in ("volume", "area", "low", "mid", "high")
+            )
+        ):
+            raise ValueError("invalid stored setting")
+        _stored(db, row["digest"])
+    return design, rows
+
+
+def _matching(pairs, allowed):
+    """Maximum one-to-one coverage, including cases where greedy pairing fails."""
+    edges = {}
+    for p in pairs:
+        if p["relation"] in allowed:
+            edges.setdefault(p["left"], []).append(p["right"])
+    owners = {}
+
+    def assign(i, seen):
+        for j in edges[i]:
+            if j in seen:
+                continue
+            seen.add(j)
+            if j not in owners or assign(owners[j], seen):
+                owners[j] = i
+                return True
+        return False
+
+    for i in sorted(edges):
+        assign(i, set())
+    return sorted([i, j] for j, i in owners.items())
+
+
+def compare(root, left, right):
+    """Audit two sampled grids without mutating historical intake decisions."""
+    if left == right:
+        raise ValueError("compare two different design IDs")
+    pairs = []
+    pending = []
+    with database(root) as db:
+        first, a = _grid(db, left)
+        second, b = _grid(db, right)
+        for i, x in enumerate(a):
+            for j, y in enumerate(b):
+                if x["digest"] == y["digest"]:
+                    pairs.append(
+                        {"left": i, "right": j, "relation": "same_step", "iou": 1.0}
+                    )
+                else:
+                    distance = max(
+                        abs(x[k] - y[k]) for k in ("area", "low", "mid", "high")
+                    )
+                    pending.append((distance, i, j))
+        size = max(len(a), len(b))
+        same = _matching(pairs, {"same_step"})
+        # Complete digest coverage needs no speculative cross-alignments.
+        if len(same) == size:
+            pending.clear()
+        pending.sort()
+        for distance, i, j in pending[:MAX_ALIGNMENTS]:
+            metrics = _alignment(
+                _stored(db, a[i]["digest"]),
+                _stored(db, b[j]["digest"]),
+                a[i]["volume"],
+                b[j]["volume"],
+            )
+            pairs.append(
+                {
+                    "left": i,
+                    "right": j,
+                    "relation": _relation(metrics, distance),
+                    "distance": distance,
+                    **metrics,
+                }
+            )
+    copies = {"same_step", "aligned_copy"}
+    exact = _matching(pairs, copies)
+    close = _matching(pairs, copies | {"near_overlap"})
+    truncated = len(pending) > MAX_ALIGNMENTS
+    if len(same) == size:
+        relation = "same_step_grid"
+    elif len(exact) == size:
+        relation = "aligned_grid"
+    elif truncated:
+        relation = "incomplete"
+    elif len(close) == size:
+        relation = "near_grid"
+    elif any(p["relation"] == "uncertain" for p in pairs):
+        relation = "uncertain"
+    elif close:
+        relation = "partial_overlap"
+    else:
+        relation = "no_close_match"
+    return {
+        "left": left,
+        "right": right,
+        "settings": [len(a), len(b)],
+        "same_topology": first["topology"] == second["topology"],
+        "same_architecture": first["architecture"] == second["architecture"],
+        "relation": relation,
+        "copy_matching": exact,
+        "close_matching": close,
+        "pairs": pairs,
+        "truncated": truncated,
+        "novelty_established": False,
+    }
 
 
 def _coverage(db):
