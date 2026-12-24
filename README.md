@@ -22,6 +22,8 @@ Use [`cad-cam`](docs/engineering.md#eccentric-cam-and-roller) for a full-turn
 contact check of an eccentric disk and a translating roller.
 [`cad-crank`](docs/engineering.md#offset-slider-crank) checks the stroke,
 timing and full-cycle clearance of a slider-crank against a fixed fixture.
+The [inspection probe comparison](docs/engineering.md#inspection-probe-architecture-comparison)
+compares different drive mechanisms against a shared functional brief.
 For a network-isolated model diagnostic on rendered CAD sheets, see
 [local vision inference](docs/engineering.md#local-vision-inference-experimental-no-api).
 

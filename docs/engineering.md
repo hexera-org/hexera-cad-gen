@@ -281,6 +281,61 @@ pose witnesses and overlays. The same uncertainty rules and 513-pose cap
 apply. A prescribed sweep is not a joint solver, proof of contact, a coupled
 motion check or evidence that a hinge can be manufactured.
 
+### Inspection probe architecture comparison
+
+`ops.probe_concepts` asks for three alternatives to drive a guided inspection
+probe through one 12 ±0.25 mm cycle per turn. The first request names no
+mechanism. It fixes the usable space, stock types, web, timing and objective:
+least finished moving volume, then fewest custom moving pieces. The resulting
+proposals were reviewed before introducing three bounded drawing schemas.
+This is **not** an automatic compiler for arbitrary concepts. Only the pinned
+response can enter the drawing stage; a changed proposal needs new review.
+
+The `run`, `draw` and `revise` actions of `ops.probe_concepts` are separately
+**paid**. They require `--send-synthetic` and `--approve-cents` of 16, 77
+and 77 respectively and the same external private campaign root. Each stage
+is write-once. `inspect` and `drawings` are offline. `revise` uses only the
+pinned initial drawings and measurements. It increases required web from
+1.5 to 1.8 mm, yoke straight-span spare from 0.25 to 0.6 mm, disk follower
+edge margin from 0.5 to 1 mm, and tightens the link angle from 25° to 22°.
+Run the offline scoring commands after their corresponding paid stage:
+
+```sh
+python -B -m ops.probe_trial score /private/probe
+python -B -m ops.probe_trial replay /private/probe
+python -B -m ops.probe_trial score /private/probe --margin
+python -B -m ops.probe_trial replay /private/probe --margin
+python -B -m ops.probe_trial stress /private/probe --margin
+```
+
+The input rotates about Z. For throw `e`, input angle `a`, and pin position
+`(x,y)=(e cos a,e sin a)`, the output X coordinate is `x+p` for a centered
+Scotch yoke, `x+R+p` for a spring-return eccentric disk against a flat face,
+and `x+sqrt(L²-y²)` for the in-line link. `p` is the output hole location
+and `L` is the link spacing. Since `L>e`, all three have extrema half a
+turn apart. The yoke stroke range includes ±0.05 mm slot play at each end;
+timing assumes centered joints, not a backlash model. The disk requires a
+return spring strong enough to keep contact. Guide, pins, spring, clamps,
+and bearings are ideal and excluded from volume. No force or cost ranking.
+
+The verifier bounds travel, clearance to slot ends, disk contact span,
+link angle, package and web over independent ±0.05 mm spacing errors. The
+crank and second member are axially separated by 1 mm except for the disk
+and shoe, which are tangent by construction. For the link, a conservative
+package adds the half-diagonal of the end square around the pivot segment.
+Nominal STEP checks independently measure bounds, complete cylindrical
+walls, volume and the output hole at 24 poses, testing common volumes in
+both orders. The yoke gets an R1.5 roller gauge; the disk gets a 0.1 mm
+release check. These samples cross-check the analytical model, not real
+dynamic tracking. Only drawings passing every gate enter the ranking.
+
+The separate offline `stress` diagnostic rebuilds and measures both extremes
+of throw and, for the link, both extremes of rod spacing in combination.
+It also reports how far the crank could rotate while a stationary yoke waits
+for its roller to cross the 0.1 mm gap on reversal. That is a conditional
+backlash diagnostic, not a measured delay or a change to the centered-joint
+ranking. Use it to flag cases where the timing assumption needs testing.
+
 ### Offset slider-crank
 
 `cad-crank` takes four single-solid STEP files and a JSON contract. Unlike
