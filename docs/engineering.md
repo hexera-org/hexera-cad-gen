@@ -281,6 +281,73 @@ pose witnesses and overlays. The same uncertainty rules and 513-pose cap
 apply. A prescribed sweep is not a joint solver, proof of contact, a coupled
 motion check or evidence that a hinge can be manufactured.
 
+### Eccentric cam and roller
+
+`cad-cam` checks one co-registered STEP pair with **intentional geometric
+contact**. Each member must be a circular disk with one complete cylindrical
+through bore and planar ends normal to Z. The cam rotates around its bore;
+the concentric roller translates parallel to Y at its supplied X and Z. At
+zero angle the two outer surfaces must already be externally tangent, with
+the roller center above the cam center. Unsupported profiles cannot pass.
+
+```sh
+./data-gen cad-cam /private/contact /private/cam.step /private/roller.step /private/limits.json
+```
+
+Example limits for an R11 cam with 3 mm eccentricity and an R5 roller on
+a centered guide, with the cam pivot at the origin:
+
+```json
+{"stroke_mm":[5.99,6.01],"guide_y_mm":[13,19],"max_pressure_deg":12,
+ "minimum_web_mm":2,"minimum_overlap_mm":5}
+```
+
+Let `D` be the sum of outer radii, `e` the eccentricity and `h` the signed
+guide X offset relative to the pivot. Full travel requires `D > |h| + e`.
+The upper tangent branch has Y extrema relative to the pivot of
+`sqrt((D ± e)^2 - h^2)` and peak pressure angle `asin((|h| + e)/D)`.
+These limits apply over the whole revolution, not only sampled angles.
+The host checks the minimum remaining radial web on both parts and the
+length of the common axial span. Dimensional comparisons allow 1e-6 mm.
+
+The isolated worker additionally checks STEP separation and Boolean overlap
+at 24 regular poses and the analytical extrema. When tangent Boolean cuts
+cannot balance volumes and there is no overlap witness, the common solid
+must be empty in both operand orders. Two independent
+support slabs must each be 1 mm from the corresponding solid, on opposite
+sides of the expected tangent plane. The host checks both support locations,
+normal directions and the zero-distance contact on the common axial span.
+Confirmed interference never qualifies for this fallback. A diagnostic 0.1 mm move
+away along the common normal must produce that much separation. This probe
+is not a permitted guide motion. `--replay` rebuilds the private audit from
+both inputs, including every contact and release measurement. Only
+`verified_contact` exits successfully. This narrow exception never converts
+generic `cad-fit` or `cad-assembly` contact into clearance. The motion assumes
+a follower kept against the disk: it does not establish spring force, rolling
+without slip, wear, contact stress, guide hardware clearance or dynamic tracking.
+
+The separate synthetic `ops.cam_pilot` sizing study fixes the mechanism and
+asks the model for two outer radii, two widths and eccentricity. The solver
+places the roller on the tangent branch. The **paid** `run` action requires
+a fresh private external directory and `--send-synthetic --approve-cents 77`
+for all three requests together. `score` and `replay` are offline. Nominal
+STEP checks are distinct from the 32 analytical combinations of radius,
+eccentricity, guide and axial errors per design. These corners are not a
+continuous tolerance proof or a claim that a design is volume-optimal.
+
+The separately metered `revise` action requires the pinned initial drawings
+and its own `--send-synthetic --approve-cents 77`. It sends those dimensions
+and worst-case measurements under tighter limits. `score-margin` and
+`replay-margin` evaluate the new drawings offline without changing the
+original score. The margin study additionally bounds the continuous error
+box: both radii ±0.05 mm, eccentricity ±0.03 mm, guide X ±0.25 mm, axial
+offset ±0.5 mm. Widths and bores are exact. For a fixed `D`, stroke increases
+with eccentricity and absolute offset. At fixed eccentricity and offset it
+is nonincreasing in `D`. The minimum absolute offset can occur **inside** the
+guide error interval. The continuous check includes that case explicitly.
+This assumes independent dimensional perturbations with no tilt or runout,
+and allows the roller to settle at a different Y as dimensions change.
+
 ### Hinged-cover experiment
 
 `ops.hinge_pilot` measures synthetic cover reliefs, not a physical hinge.

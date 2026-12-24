@@ -77,6 +77,15 @@ def main(argv=None):
     fit.add_argument("first", type=Path)
     fit.add_argument("second", type=Path)
     fit.add_argument("--minimum-mm", type=float, required=True)
+    cam = commands.add_parser(
+        "cad-cam",
+        help="check a bored circular cam and translating roller through a full revolution",
+    )
+    cam.add_argument("directory", type=Path)
+    cam.add_argument("cam", type=Path)
+    cam.add_argument("roller", type=Path)
+    cam.add_argument("contract", type=Path)
+    cam.add_argument("--replay", action="store_true")
     assembly = commands.add_parser(
         "cad-assembly",
         help="replay sessions and check static fit, straight insertion or fixed-axis rotation",
@@ -344,6 +353,16 @@ def main(argv=None):
             result, image = compare(caller / args.before, caller / args.after)
             with (caller / args.image).open("xb") as stream:
                 stream.write(image)
+        elif args.command == "cad-cam":
+            from data_gen.cad.cam import run as check_cam
+
+            result = check_cam(
+                caller / args.directory,
+                caller / args.cam,
+                caller / args.roller,
+                _input(caller / args.contract),
+                replay=args.replay,
+            )
         elif args.command == "cad-assembly":
             from data_gen.cad import assembly
 
@@ -525,6 +544,8 @@ def main(argv=None):
             result["status"]
             not in ("awaiting_author", "awaiting_reviewer", "passed_checks")
         )
+    if args.command == "cad-cam":
+        return int(result["status"] != "verified_contact")
     if args.command in ("cad-fit", "cad-assembly"):
         return int(result["status"] != "clear")
     if args.command == "cad-plan":
