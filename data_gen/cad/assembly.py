@@ -8,7 +8,17 @@ from tempfile import TemporaryDirectory
 from ..program import identifier, number
 from ..run import write
 from ..strict import key, loads
-from . import attachment, competition, corpus, critic, edits, fit, paired, recipes
+from . import (
+    attachment,
+    competition,
+    corpus,
+    critic,
+    edits,
+    fit,
+    journal,
+    paired,
+    recipes,
+)
 from . import insertion as travel
 
 SCHEMA = "data-gen/assembly/1"
@@ -69,7 +79,9 @@ def _queries(sections):
     return result
 
 
-def _measure(parts, grid, minimum, queries, folder, stage, plan, *, baseline=None):
+def _measure(
+    parts, grid, minimum, queries, folder, stage, plan, journals, *, baseline=None
+):
     rows = []
     for values in grid:
         solids = {name: item.solid(values) for name, item in parts.items()}
@@ -114,6 +126,18 @@ def _measure(parts, grid, minimum, queries, folder, stage, plan, *, baseline=Non
                 elif pose is not None:
                     offsets = [[0, 0, 0], [0, 0, 0]]
                     offsets[moving] = pose
+            for item in journals:
+                if {item["shaft"], item["bearing"]} != {a, b}:
+                    continue
+                engagement = journal.check(left, right, [a, b], item)
+                row["journal"] = engagement
+                row["static_status"] = result["status"]
+                if row["status"] == "clear" and engagement["status"] != "pass":
+                    row["status"] = (
+                        "engagement_failure"
+                        if engagement["status"] == "rejected"
+                        else "unverified"
+                    )
             if queries:
                 report, image = paired.overlay(
                     left, right, queries, offsets=offsets, rotations=rotations
@@ -152,12 +176,17 @@ def _status(rows):
     states = {row["status"] for row in rows}
     if states == {"clear"}:
         return "clear"
-    if not states or states - {"clear", "interference", "insufficient_clearance"}:
+    if not states or states - {
+        "clear",
+        "interference",
+        "insufficient_clearance",
+        "engagement_failure",
+    }:
         return "unverified"
     return "rejected"
 
 
-def _evaluate(parts, grid, minimum, queries, folder, replace, rule, plan):
+def _evaluate(parts, grid, minimum, queries, folder, replace, rule, plan, journals):
     audit = {
         "schema": SCHEMA,
         "minimum_mm": minimum,
@@ -167,7 +196,9 @@ def _evaluate(parts, grid, minimum, queries, folder, replace, rule, plan):
     }
     if plan:
         audit["rotation" if "start_deg" in plan else "insertion"] = plan
-    before = _measure(parts, grid, minimum, queries, folder, "original", plan)
+    if journals:
+        audit["installed_journals"] = journals
+    before = _measure(parts, grid, minimum, queries, folder, "original", plan, journals)
     audit.update(original=before, status=_status(before))
     if replace is None:
         return audit
@@ -186,6 +217,7 @@ def _evaluate(parts, grid, minimum, queries, folder, replace, rule, plan):
         folder,
         "revised",
         plan,
+        journals,
         baseline=before,
     )
     status = _status(after)
@@ -214,6 +246,7 @@ def run(
     sections=(),
     insertion=None,
     rotation=None,
+    journals=None,
     replay=False,
 ):
     """Operator-only: no component source, private gauges or paths in the receipt."""
@@ -228,6 +261,7 @@ def run(
         raise ValueError("one named replacement and a bounded repair scope required")
     rule = critic.RepairScope(scope).rule if scope is not None else None
     queries = _queries(sections)
+    interfaces = journal.contract(paths, journals)
     if rotation is not None and insertion is not None:
         raise ValueError("provide a single motion")
     plan = (
@@ -250,7 +284,9 @@ def run(
     # Leave no accepted receipt on interruption. Replay writes only to scratch.
     with TemporaryDirectory(dir=root.parent) as tmp:
         folder = Path(tmp)
-        audit = _evaluate(parts, grid, minimum, queries, folder, replace, rule, plan)
+        audit = _evaluate(
+            parts, grid, minimum, queries, folder, replace, rule, plan, interfaces
+        )
         if replay:
             if key(audit) != key(saved):
                 raise ValueError("assembly replay mismatch")
@@ -269,5 +305,10 @@ def run(
         "pairs_checked": len(rows),
         "nonclear_pairs": sum(row["status"] != "clear" for row in rows),
         **({"paths_checked": sum("path" in row for row in rows)} if plan else {}),
+        **(
+            {"journals_checked": sum("journal" in row for row in rows)}
+            if interfaces
+            else {}
+        ),
         "manufacturing_qualified": False,
     }

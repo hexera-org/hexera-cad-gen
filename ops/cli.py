@@ -86,6 +86,12 @@ def main(argv=None):
         "--part", nargs=2, metavar=("NAME", "SESSION"), action="append", required=True
     )
     assembly.add_argument("--minimum-mm", type=float, required=True)
+    assembly.add_argument(
+        "--journals",
+        type=Path,
+        action="append",
+        help="JSON list of installed shaft/bore engagement contracts",
+    )
     motion = assembly.add_mutually_exclusive_group()
     motion.add_argument(
         "--insert",
@@ -343,6 +349,12 @@ def main(argv=None):
 
             insertion = None
             rotation = None
+            journals = None
+            if args.journals is not None:
+                (source,) = args.journals
+                journals = _input(caller / source)
+                if not isinstance(journals, list):
+                    raise ValueError("expected journal list")
             if args.rotate is not None:
                 (start,) = args.rotate
                 rotation = (
@@ -365,6 +377,7 @@ def main(argv=None):
                 sections=args.section or [],
                 insertion=insertion,
                 rotation=rotation,
+                journals=journals,
                 replay=args.replay,
             )
         elif args.command == "cad-fit":

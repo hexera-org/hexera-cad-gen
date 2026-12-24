@@ -16,6 +16,8 @@ replacement across their joint parameter grid. Add
 one straight insertion from a starting offset to the installed STEP pose,
 or [`--rotate PART PX PY PZ AX AY AZ DEG`](docs/engineering.md#fixed-axis-rotation)
 to check a signed rotation about a fixed world axis.
+Use [`--journals`](docs/engineering.md#installed-journal-engagement) to check
+installed shaft/bore overlap and both tight and loose radial clearance limits.
 For a network-isolated model diagnostic on rendered CAD sheets, see
 [local vision inference](docs/engineering.md#local-vision-inference-experimental-no-api).
 

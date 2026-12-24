@@ -141,6 +141,68 @@ to identify a specific run. This is a static separation test, not proof of
 engagement, intended positioning, sealing, collision-free motion, tolerances
 under load or manufacturing qualification.
 
+### Installed journal engagement
+
+On `cad-assembly`, `--journals /private/journals.json` adds checks for one
+to six named shaft/bearing pairs (one contract per unordered pair). Example:
+
+```json
+[
+  {"shaft":"pin", "bearing":"sleeve", "axis":"z",
+   "station_mm":[15,10,3], "datum_tolerance_mm":0.2,
+   "radial_gap_mm":[0.25,0.55], "minimum_engagement_mm":5.8,
+   "shaft_radius_error_mm":0.04, "bore_radius_error_mm":0.03,
+   "relative_offset_mm":0.06, "axial_float_mm":1.2}
+]
+```
+
+The station is a world-space point on the desired journal axis. Its axial
+coordinate must lie strictly inside both measured walls. Each centerline must
+be within the datum tolerance of the station in the transverse plane. Only
+complete cylindrical walls along X, Y or Z with two intact circular rims at
+planar ends are recognized. The isolated worker checks each body's faces,
+surface normals, rims and areas. Missing, interrupted, ambiguous or unsupported
+walls cannot establish engagement. A shoulder is not part of the adjacent land.
+
+For every installed configuration, the host compares **radial**, not diametral,
+clearance with both limits. For shaft radius `s` and bore radius `b`, the gap
+is bounded by `b - s ± E`. `E` adds measured eccentricity, both independent
+radius errors and a bound on additional relative transverse displacement
+(magnitude, not per coordinate). Axial overlap must remain adequate at both
+extremes of the signed relative float. The limits are inclusive with a
+0.000001 mm numerical comparison tolerance. The audit retains `static_status`,
+the journal measurements and any separate path verdict. A clear path does not
+override an `engagement_failure`. Replay uses the same contract and recomputes
+the evidence from STEP. Scoped replacements must satisfy the same checks.
+
+These are local installed clearance-fit constraints. The full-body static and
+motion checks remain nominal: no swept tolerance stack for other surfaces,
+assembly preload, contact, lubrication, wear, load or bearing life is inferred.
+
+### Stepped spindle experiment
+
+`ops.journal_pilot` asks for an editable spindle from a synthetic brief, not a
+choice between candidate dimensions. It tests X, Y and Z installations with a
+fixed head and two different plain bearings. In a new external directory,
+the **paid** `canary` and `finish` stages each require `--send-synthetic
+--approve-cents 47` and share one 47-cent cap. Check the canary receipt before
+continuing. No retries. Only public briefs are sent; the third radius for
+each bearing is withheld. The offline `score` stage evaluates the Cartesian
+product of both sets of three radii. `replay` rebuilds STEP models, installed
+interfaces and insertion evidence from the frozen predictions:
+
+```sh
+python -B -m ops.journal_pilot score /private/journal
+python -B -m ops.journal_pilot replay /private/journal
+```
+
+The fixture generates the two sleeves, not the spindle. Scoring checks full
+engagement under axial float, upper and lower radial gap under the specified
+error stack, nominal insertion, and the installed profile (head and core
+material, complete lands, shoulder location, face count and turned volume).
+Gap centering is a design preference; acceptance uses the declared limits.
+An extra split or blended face can fail this intentionally narrow benchmark.
+
 ### Straight insertion
 
 Add `--insert PART DX DY DZ` once to `cad-assembly`. The supplied STEP

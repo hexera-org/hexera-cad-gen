@@ -71,13 +71,13 @@ def cylinder(face):
     }
 
 
-def axial_wall(face, data):
+def axial_wall(face, data, *, inward=True):
     """Return complete cylindrical walls and adjacent planar supports, not tags in feedback."""
     m = gmsh.model
     occ = m.occ
     axis = np.array(data["axis"])
     i = int(np.argmax(abs(axis)))
-    if not data["inward"] or np.linalg.norm(np.delete(axis, i)) > 1e-9:
+    if data["inward"] != inward or np.linalg.norm(np.delete(axis, i)) > 1e-9:
         return None
     diameter = data["diameter_mm"]
     circumference = tau * diameter / 2
