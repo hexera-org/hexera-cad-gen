@@ -47,13 +47,13 @@ def through(walls, x, y, r, h):
     )
 
 
-def check(folder, name, value):
+def check(folder, name, value, *, offset=40):
     if name not in ("bellcrank", "caliper"):
         raise ValueError("unexpected motion study")
     data = loads(critic._artifact(folder, "product.json"))
     arm = name == "bellcrank"
     member = "arm" if arm else "bridge"
-    pins = {"pin": 0} if arm else {"lower_pin": -40, "upper_pin": 40}
+    pins = {"pin": 0} if arm else {"lower_pin": -offset, "upper_pin": offset}
     h = 10 if arm else 16
     radius = 4 if arm else 5
     links = [(value, 0, 3), (0, 36, 3)] if arm else [(32, -29, 3.5), (32, 29, 3.5)]
