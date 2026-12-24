@@ -42,20 +42,25 @@ def _build(root, name, bounds, program, private):
 
 
 def plate(root, drawing, name, offset=0):
-    length, width, t = drawing[name]
     z = 0 if name == "base" else drawing["base"][2] + GAP
-    x, y = offset - length / 2, -width / 2
+    return stock(root, name, drawing[name], drawing[name + "_cuts"], z, offset)
+
+
+def stock(root, name, size, cuts, z, offset=0, center_y=0):
+    """Build a rectangular plate. XY cuts are in part-local coordinates."""
+    length, width, t = size
+    x, y = offset - length / 2, center_y - width / 2
     bounds = [x, y, z, x + length, y + width, z + t]
     program = [_feature("stock", ["box", x, y, z, length, width, t])]
     regions = []
     access = []
-    cuts = drawing[name + "_cuts"]
     area = length * width
     for i, cut in enumerate(cuts):
         left, right, v, r = segment(cut)
         area -= pi * r * r + 2 * r * (right - left)
         left += offset
         right += offset
+        v += center_y
         if right > left:
             program.append(
                 _feature(
@@ -147,7 +152,7 @@ def path(moving, stationary, start):
     return {"endpoint": endpoint, "path": report, "start_mm": start, "samples": samples}
 
 
-def stress(brief, drawing):
+def stress(brief, drawing, *, shift=0.25, guide_radius=3, slot_limit=3.5):
     """Rebuild the perturbed STEP even when the analytic design rules fail."""
     travel = brief["travel"]
     with TemporaryDirectory() as tmp:
@@ -170,8 +175,15 @@ def stress(brief, drawing):
                 ),
             }
 
+        cases = sensitivity(
+            brief,
+            drawing,
+            shift=shift,
+            guide_radius=guide_radius,
+            slot_limit=slot_limit,
+        )
         with ThreadPoolExecutor(max_workers=4) as pool:
-            return list(pool.map(check, enumerate(sensitivity(brief, drawing))))
+            return list(pool.map(check, enumerate(cases)))
 
 
 def audit(root, brief, drawing):
@@ -181,9 +193,15 @@ def audit(root, brief, drawing):
     slide transform is constant, checked at the endpoint of the service path.
     The stud bases intentionally seat on the fixed base and are not moving.
     """
-    travel = brief["travel"]
     base, base_volume, base_targets = plate(root, drawing, "base")
     fixed = {"base": base}
+    return motion(root, brief, drawing, fixed, base_volume, base_targets)
+
+
+def motion(root, brief, drawing, fixed, base_volume, base_targets):
+    """The guide type changes the fixed obstacles, not the path rules."""
+    travel = brief["travel"]
+    fixed = dict(fixed)
     for i in range(4):
         fixed[f"stud{i}"] = stud(root, drawing, i)
     checks = {}

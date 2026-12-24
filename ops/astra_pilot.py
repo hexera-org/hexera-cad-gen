@@ -131,7 +131,9 @@ def metered(book, name, i, body, stage):
         book.state["limits"]["input_rate"] != LIMITS["input_rate"]
         or book.state["limits"]["output_rate"] != LIMITS["output_rate"]
         or type(maximum) is not int
-        or not (maximum == OUTPUT_CAP or (stage == "author" and maximum == 2048))
+        or not (
+            maximum == OUTPUT_CAP or (stage == "author" and maximum in (2048, 4096))
+        )
         or book.state["limits"]["micro_usd"] > LIMITS["micro_usd"]
         or book.state["limits"]["calls"] > LIMITS["calls"]
         or body.get("truncation") != "disabled"

@@ -180,6 +180,20 @@ class PilotTests(unittest.TestCase):
         with self.assertRaises(ledger.Halt):
             pilot.receipt(answer, {"metadata": {"data_gen_request": "unrelated"}})
 
+    def test_architecture_limit_is_reserved_before_output(self):
+        wire = {**self.body, "max_output_tokens": 4096}
+        limits = {**pilot.LIMITS, "max_output": 4096, "micro_usd": 256000}
+        with ledger.session(self.root, {"limits": limits}) as book:
+            with self.assertRaises(ledger.Halt):
+                pilot.metered(book, "layout", 0, wire, "reviewer")
+            self.count.assert_not_called()
+            self.post.side_effect = TimeoutError()
+            with self.assertRaises(ledger.Halt):
+                pilot.metered(book, "layout", 0, wire, "author")
+            self.assertEqual(book.usage()["micro_usd"], 256000)
+            self.assertEqual(book.usage()["unknown"], 1)
+            self.post.assert_called_once()
+
     def test_finish_never_reruns_canary_or_completed_calls(self):
         jobs = [
             self.job,

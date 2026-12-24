@@ -398,6 +398,58 @@ also builds each shifted slide and checks all four stud paths. A clear
 clearance or 3 mm web minimum. These are separate tests, not a complete
 tolerance analysis. No mount is manufacturing-qualified.
 
+### Open concept comparison
+
+`ops.mount_concepts` separates a model's initial mechanism preference from
+the measured stock ranking for the 20 mm stroke brief. The first prompt
+does not contain a mechanism menu. A human-reviewed, hash-pinned concept
+set determines the follow-up drawing schemas. **New concept answers do
+not automatically qualify for paid dimensioning.** A different set needs
+its own review, adapters and checks. The two repair prompts similarly accept
+only the reviewed draft pair. This is a reproducible experiment, not an
+autonomous compiler for arbitrary natural-language concepts.
+
+| Action | Input or output | Paid allowance per stage |
+| --- | --- | ---: |
+| `concepts` | Three alternatives and a first choice | 16 cents |
+| `layouts` | Three separate requests, 2,048 output tokens each | 47 cents |
+| `extended` | Same two rail briefs, 4,096 output tokens each | 52 cents |
+| `revise` | One correction per rail draft, with measured shift errors | 52 cents |
+
+Each paid command requires `--send-synthetic` and `--approve-cents` matching
+its stage. Use the same private external root, initially nonexistent. Each
+stage has its own non-reusable ledger. No score or replay dispatches calls.
+
+```sh
+python -B -m ops.mount_concepts concepts /private/concepts --send-synthetic --approve-cents 16
+python -B -m ops.mount_concepts score /private/completed-concepts
+python -B -m ops.mount_concepts replay /private/completed-concepts
+```
+
+The direct-deck bound applies to separate horizontal slots on the specified
+bolt axes with R1.8 shoulders, not all possible single-plate designs. For
+the two rail layouts, the host expands symmetry, fixed interfaces and test
+fixtures. The roller implementation places standard bearings on fixed rails
+beside the moving saddle. Its geometric score covers free motion **before**
+take-up, not rolling contact. The strip implementation uses fixed guide
+strips and stud-head retention. Intentional mounting interfaces are not
+counted as collisions. Motion, lift and slot perturbations use the loose
+fixture assumptions above. Only passing layouts are ranked, by total
+rectangular aluminum stock volume, then count of custom pieces. Purchased
+hardware and machining cost are not included. No result establishes that
+the mechanism constrains yaw under load, tensions a belt or locks safely.
+
+`refine` (offline) first replays the original ranking and only accepts the
+roller winner. It then seeks a layout for a **different requirement**:
+±0.50 mm registration error in each axis. Even the transverse error alone
+requires a slot radius of 2.5 + 0.6 + 0.5 = 3.6 mm, beyond the original
+3.5 mm cap. The solver explicitly raises that cap by 0.1 mm. It varies
+clamp centers and slot length in a bounded 0.1 mm neighborhood, derives
+minimum slide dimensions and roller positions, and checks the lowest-stock
+dimensionally eligible candidate in CAD. This is not a global optimizer or
+model prediction. `replay-refinement` checks both the original and separate
+refinement evidence. Neither command dispatches inference.
+
 ## Vision and diagnostics
 
 `data_gen.cad.astra.VisionReviewer` adapts the [critic protocol](viewport.md)

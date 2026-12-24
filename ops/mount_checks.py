@@ -80,7 +80,7 @@ def _plate(size, cuts, limit):
     return _webs(size, cuts, 3)
 
 
-def inspect(brief, drawing, *, guide_radius=3):
+def inspect(brief, drawing, *, guide_radius=3, slot_limit=3.5):
     """After numeric schema validation, return all independently failed rules."""
     if drawing is None:
         return ["invalid_output"]
@@ -134,7 +134,7 @@ def inspect(brief, drawing, *, guide_radius=3):
                 issues.append("motor_interface")
             if (
                 len(slots) != 4
-                or not all(3 <= s[3] <= 3.5 for s in slots)
+                or not all(3 <= s[3] <= slot_limit for s in slots)
                 or not all(
                     sum(covers(s, a, b, t, guide_radius) for s in slots) == 1
                     for a, b in studs
@@ -195,9 +195,9 @@ def perturb(drawing, dx, dy):
     return shifted
 
 
-def sensitivity(brief, drawing):
+def sensitivity(brief, drawing, *, shift=0.25, guide_radius=3, slot_limit=3.5):
     results = []
-    for dx, dy in product((-0.25, 0, 0.25), repeat=2):
+    for dx, dy in product((-shift, 0, shift), repeat=2):
         if not (dx or dy):
             continue
         shifted = perturb(drawing, dx, dy)
@@ -207,7 +207,9 @@ def sensitivity(brief, drawing):
                 "shift_mm": [dx, dy],
                 "guide_clearance_mm": 0.5 + reserve["guide"],
                 "slide_ligament_mm": 3 + reserve["slide_web"],
-                "issues": inspect(brief, shifted),
+                "issues": inspect(
+                    brief, shifted, guide_radius=guide_radius, slot_limit=slot_limit
+                ),
             }
         )
     return results
