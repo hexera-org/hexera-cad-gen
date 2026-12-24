@@ -8,11 +8,16 @@ from unittest.mock import patch
 from data_gen import ledger
 from data_gen.strict import key
 from ops import scale_pilot as pilot
+from ops import scale_review as review
 
 
 class Scale(unittest.TestCase):
     def test_design(self):
         frozen = pilot.plan()
+        self.assertEqual(
+            key(frozen),
+            "f73215581a9e2723a74a10e492770aa9c9fd6b4dcc704269b09596cf98be0318",
+        )
         rows = frozen["cases"]
         self.assertEqual(len(rows), 60)
         self.assertEqual(
@@ -50,3 +55,43 @@ class Scale(unittest.TestCase):
             with self.assertRaises(FileExistsError):
                 pilot.run(root, consent=True, cents=1536, expected=digest)
             send.assert_called_once()
+
+    def test_paired_yield(self):
+        entry = {
+            "state": "settled",
+            "input": 500,
+            "output": 500,
+            "micro_usd": 37500,
+            "answer": {},
+            "elapsed_ms": 30,
+        }
+        passed = {"status": "pass", "failures": [], "members": 8, "product_id": "a"}
+        rejected = {**passed, "status": "checks", "failures": ["gap"]}
+        data = review.stats(
+            [
+                (entry, passed, passed),
+                (entry, passed, rejected),
+                (entry, rejected, rejected),
+            ]
+        )
+        self.assertEqual(data["calls"], 3)
+        self.assertEqual(data["distinct_recipes"], 1)
+        self.assertEqual(data["histories"], 48)
+        self.assertEqual(data["nominal"], 2)
+        self.assertEqual(data["both"], 1)
+        self.assertEqual(data["failure_cases"], {"checks: gap": 2})
+        self.assertEqual(data["micro_usd_per_pass"], 112500)
+
+    def test_no_partial_output_credit(self):
+        entry = {"case": ["rotor", 0], "provider_status": "incomplete", "answer": None}
+        with patch.object(review.product, "run") as build:
+            self.assertEqual(
+                review.trial(None, entry, True, replay=False)["status"], "response"
+            )
+            entry.update(
+                provider_status="completed", answer={"dimensions": {"vanes": 36}}
+            )
+            self.assertEqual(
+                review.trial(None, entry, True, replay=False)["status"], "schema"
+            )
+            build.assert_not_called()
