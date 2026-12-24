@@ -56,6 +56,35 @@ def output_vertex(bodies, signature_row, point):
     return close[0]
 
 
+def seat_area(lower, upper, z):
+    """Intersect opposite planar face trims, never the untrimmed planes."""
+    model = gmsh.model
+    occ = model.occ
+
+    def faces(body, sign):
+        selected = []
+        for face in model.getBoundary([body], combined=False, oriented=False):
+            if model.getType(*face) != "Plane":
+                continue
+            box = model.getBoundingBox(*face)
+            if max(abs(box[i] - z) for i in (2, 5)) > 1e-6:
+                continue
+            if sign * model.getNormal(face[1], [0, 0])[2] > 1 - 1e-9:
+                selected.append(face)
+        return selected
+
+    a, b = faces(lower, 1), faces(upper, -1)
+    if not a or not b:
+        return 0
+    common, _ = occ.intersect(occ.copy(a), occ.copy(b))
+    if any(dim != 2 for dim, _ in common):
+        raise ValueError("unresolved bearing face")
+    area = math.fsum(occ.getMass(*face) for face in common)
+    if common:
+        occ.remove(common, recursive=True)
+    return area
+
+
 def check(root, request):
     gmsh.initialize(["product"], readConfigFiles=False)
     gmsh.option.setNumber("General.Terminal", 0)
@@ -74,7 +103,7 @@ def check(root, request):
     if len(gmsh.model.getEntities()) > 50000:
         raise ValueError("product too complex")
     before = signature(parts)
-    if request.get("journals"):
+    if request.get("journals") or request.get("seats"):
         signatures = [signature([part])[0] for part in parts]
     if "output" in request:
         target = request["output"]
@@ -93,6 +122,16 @@ def check(root, request):
         ):
             raise ValueError("assembly roundtrip mismatch")
     output = {}
+    contacts = {}
+    if "seats" in request:
+        ordered = [identify(gmsh.model.getEntities(3), s) for s in signatures]
+        if len(set(ordered)) != len(parts):
+            raise ValueError("ambiguous seated members")
+        for spec in request["seats"]:
+            i, j = spec["lower"], spec["upper"]
+            contacts[tuple(sorted((i, j)))] = seat_area(
+                ordered[i], ordered[j], spec["z_mm"]
+            )
     if request.get("journals"):
         from . import journal_worker
 
@@ -115,7 +154,10 @@ def check(root, request):
     rows = []
     for i, j in combinations(range(len(bodies)), 2):
         a, b = bodies[i], bodies[j]
-        rows.append({"indices": [i, j], **fit_worker.measure(a, b)})
+        row = {"indices": [i, j], **fit_worker.measure(a, b)}
+        if (i, j) in contacts:
+            row["area_mm2"] = contacts[i, j]
+        rows.append(row)
     return {
         **output,
         "request_id": key(request),

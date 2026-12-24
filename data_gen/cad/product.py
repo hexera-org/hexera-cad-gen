@@ -12,7 +12,17 @@ from ..isolation import ENV, kernel
 from ..program import identifier, number
 from ..recheck import stable_step
 from ..strict import key, loads
-from . import attachment, critic, fit, history, language, placement, recipes, session
+from . import (
+    attachment,
+    critic,
+    fit,
+    history,
+    language,
+    placement,
+    recipes,
+    seats,
+    session,
+)
 
 
 def _profile(chord, ratio):
@@ -260,10 +270,23 @@ def build(folder, program, task):
 
 
 def assemble(
-    folder, rows, *, solids=None, filename="assembly.step", output=None, journals=False
+    folder,
+    rows,
+    *,
+    solids=None,
+    filename="assembly.step",
+    output=None,
+    journals=False,
+    bearing_seats=None,
 ):
     names = list(rows)
     request = {"hashes": [r["step_sha256"] for r in rows.values()]}
+    declared = {}
+    if bearing_seats is not None:
+        if output is not None or journals:
+            raise ValueError("static seats only")
+        declared = seats.contract(names, bearing_seats)
+        request["seats"] = list(declared.values())
     if journals:
         request["journals"] = True
     if output is not None:
@@ -307,8 +330,9 @@ def assemble(
     ):
         if row.pop("indices") != list(pair):
             raise ValueError("incorrect pair order")
-        status = fit.verdict(row, 0)
-        if status != "clear":
+        if pair in declared:
+            seats.verify(declared[pair], row)
+        elif fit.verdict(row, 0) != "clear":
             raise ValueError("overlapping or unresolved product interface")
         row["parts"] = [names[i] for i in pair]
     if journals:
