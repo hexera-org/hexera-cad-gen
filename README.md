@@ -29,6 +29,10 @@ The [autonomous cassette study](docs/autodrive.md) tests complete model-authored
 assemblies, a correction from measured packaging failures, independent checks
 at two installation pitches and a separate tolerance study.
 
+The [60-brief scale screen](docs/scale.md) measures first-pass yield across
+six families. Each recipe also faces a withheld dimension change. Rebuilds,
+parts and stop poses never count as additional submissions.
+
 See [engineering review workflows](docs/engineering.md) for vision packets,
 requirements-to-measurement plans, static assembly fit, private reusable
 recipes and the mechanical inspection diagnostics. Use
