@@ -33,6 +33,10 @@ The [60-brief scale screen](docs/scale.md) measures first-pass yield across
 six families. Each recipe also faces a withheld dimension change. Rebuilds,
 parts and stop poses never count as additional submissions.
 
+The separate [mounting and service study](docs/mount-screen.md) checks
+bolt circles, seats and tool access on imported STEP, then tests whether a
+sleeve can actually travel into and out of its housing from either end.
+
 See [engineering review workflows](docs/engineering.md) for vision packets,
 requirements-to-measurement plans, static assembly fit, private reusable
 recipes and the mechanical inspection diagnostics. Use
