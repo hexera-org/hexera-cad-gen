@@ -55,6 +55,8 @@ simultaneous settings per round. Offline CAD review and replay send no requests.
 "$PYTHON" -B -m ops.scale_review "$CAMPAIGN"
 # For a campaign already reviewed one round at a time, run only the replay.
 "$PYTHON" -B -m ops.scale_review "$CAMPAIGN" --replay
+# Summarize already scored rounds without rebuilding all products.
+"$PYTHON" -B -m ops.scale_report "$CAMPAIGN"
 ```
 
 `--round-index 0` through `--round-index 9` restricts either operation to one
@@ -64,3 +66,17 @@ evidence and review bytes. Unbuildable answers are re-evaluated in scratch
 space. Summary data, private inference evidence and CAD packages stay outside
 the repository. Passing does not establish flight safety, brake safety, torque
 transfer, retention, load capacity, fatigue life, machinability or qualification.
+
+## Diagnostic review (not scored)
+
+The frozen rotor checker requires the literal member name `rotor`. The frozen
+cartridge checker counts all intact inward axial walls, including any extra
+lightening apertures. Both can reject plausible designs for reasons unrelated
+to the performance of the requested interfaces. `ops.scale_report` investigates
+these two rejection labels only. It rechecks a single rotor regardless of name
+and distinguishes holes of other radii from the required housing bores. It
+retains the tool, stock, registration and fit gates. This is not a general
+validation of extra apertures. A `geometry_only` result neither modifies the
+recipe nor changes the original verdict. `--rounds N` reports a partial prefix
+without writing a final summary. Aggregation is not replay: check the independent
+replay exit status before using the summary as reproduced evidence.

@@ -11,7 +11,7 @@ from .vehicle_checks import require
 EPS = 1e-5
 
 
-def housing(folder, report, journal, bolts):
+def housing(folder, report, journal, bolts, *, distinguish_reliefs=False):
     members = report["members"]
     require(set(members) == {"housing", "sleeve"}, "cartridge parts")
     sleeve = members["sleeve"]
@@ -71,6 +71,14 @@ def housing(folder, report, journal, bolts):
             "stock or tool access",
         )
         walls = [w for w in result["walls"] if w["inward"] and w["axis"] == "z"]
+        if distinguish_reliefs and name == "housing":
+            # Diagnostic only: permit additional apertures of a different
+            # radius, never extra fastener bores. Retain all stock gauges.
+            walls = [
+                w
+                for w in walls
+                if min(abs(w["radius_mm"] - r) for r in (3.5, bore)) < EPS
+            ]
         require(len(walls) == len(targets), "bore count")
         for x, y, r, z, top in targets:
             require(

@@ -8,10 +8,38 @@ from unittest.mock import patch
 from data_gen import ledger
 from data_gen.strict import key
 from ops import scale_pilot as pilot
+from ops import scale_report
 from ops import scale_review as review
 
 
 class Scale(unittest.TestCase):
+    def test_posthoc_probe_cannot_promote(self):
+        case = {"status": "checks", "failures": ["rotor member"]}
+        report = {"members": {"disc": {}}}
+        case["product_id"] = key(report)
+        initial = key(case)
+        with (
+            patch.object(
+                review.critic,
+                "_artifact",
+                return_value=review.attachment.encode(report),
+            ),
+            patch.object(
+                scale_report.vehicle_checks,
+                "rotor",
+                return_value={"tracks_mm": [[100, 155], [103, 155]]},
+            ) as check,
+        ):
+            probe = scale_report.diagnostic(None, "rotor", {"vanes": 26}, case)
+            self.assertEqual(probe["status"], "geometry_only")
+            self.assertEqual(key(case), initial)
+            self.assertIsNone(
+                scale_report.diagnostic(
+                    None, "rotor", {}, dict(case, failures=["pad margin"])
+                )
+            )
+            check.assert_called_once()
+
     def test_design(self):
         frozen = pilot.plan()
         self.assertEqual(
