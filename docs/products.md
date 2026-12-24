@@ -10,7 +10,14 @@ For the [example](../examples/foil-stations.json), a changes file can be
 `{"tip":235,"span":980,"twist":-2}`. The example is a small authored
 regression fixture, not a recorded model answer.
 
-* `dimensions` is a dictionary of up to 48 scalar inputs. `parts` is an
+* `dimensions` contains up to 48 literal inputs and derived values in total.
+  For example, `{"bore":"=shaft+gap","shaft":5,"gap":0.2}` gives a bore
+  radius of 5.2. Changing `shaft` to 6 recomputes `bore` as 6.2 everywhere,
+  including bounds, gauge shapes and motion. Only literal inputs may be
+  overridden. References can point forward, but cycles, unknown variables
+  and invalid arithmetic fail even for unused values. The shared recipe
+  retains formulas; member histories contain the resolved dimensions.
+* `parts` is an
   array. A part requires `name`, `program`, `bounds` and `regions` and
   optionally `count`. At most 24 individual solids after expansion.
   Formulas use the [session expression language](session.md). `station`

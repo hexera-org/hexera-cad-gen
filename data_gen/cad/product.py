@@ -114,6 +114,45 @@ def _expand(step, values):
     return {**step, "shape": ["bezier", x, y, z, depth, 19, *_profile(chord, ratio)]}
 
 
+def _dimensions(values, overrides):
+    """Resolve the bounded dependency graph once per setting, before instancing."""
+    if not isinstance(overrides, dict) or overrides.keys() - values.keys():
+        raise ValueError("unknown dimension")
+    if values.keys() & {"station", "idx"}:
+        raise ValueError("reserved dimension name")
+    resolved = {}
+    for name, value in values.items():
+        identifier(name)
+        if not isinstance(value, str):
+            resolved[name] = number(value)
+    if overrides.keys() - resolved.keys():
+        raise ValueError("cannot override a derived dimension")
+    resolved.update({k: number(v) for k, v in overrides.items()})
+    visiting = set()
+
+    # scalar reads only membership and item access. A lazy lookup preserves
+    # its syntax, node and arithmetic limits without reparsing dependencies.
+    class Dimensions:
+        def __contains__(self, name):
+            return name in values
+
+        def __getitem__(self, name):
+            if name in visiting:
+                raise ValueError("cyclic product dimensions")
+            if name not in resolved:
+                visiting.add(name)
+                try:
+                    resolved[name] = number(language.scalar(values[name], self, set()))
+                except (ArithmeticError, SyntaxError, RecursionError):
+                    raise ValueError("invalid dimension expression") from None
+                finally:
+                    visiting.remove(name)
+            return resolved[name]
+
+    env = Dimensions()
+    return {name: env[name] for name in values}
+
+
 def _layout(recipe, overrides=None):
     privacy.check_payload(recipe)
     if not isinstance(recipe, dict) or set(recipe) - {"motion"} != {
@@ -132,12 +171,7 @@ def _layout(recipe, overrides=None):
         raise ValueError("invalid product size")
     if overrides is None:
         overrides = {}
-    if not isinstance(overrides, dict) or overrides.keys() - values.keys():
-        raise ValueError("unknown dimension")
-    if values.keys() & {"station", "idx"}:
-        raise ValueError("reserved dimension name")
-    env = {identifier(k): number(v) for k, v in values.items()}
-    env.update({k: number(v) for k, v in overrides.items()})
+    env = _dimensions(values, overrides)
     result = {}
     frames = {}
     for part in parts:

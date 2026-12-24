@@ -3,6 +3,7 @@
 import math
 
 from data_gen.cad import attachment, critic, product
+from data_gen.program import number
 from data_gen.strict import loads
 
 from . import autodrive_audit, autodrive_checks, motion_checks, vehicle_checks
@@ -146,7 +147,7 @@ def measure(folder, family, dims, product_id):
     return housing(folder, report, **dims)
 
 
-def validate(recipe, family, nominal, changes):
+def validate(recipe, family, nominal, changes, *, derived_study=False):
     require(
         all(recipe["dimensions"][k] == v for k, v in nominal.items()),
         "nominal dimensions",
@@ -157,4 +158,9 @@ def validate(recipe, family, nominal, changes):
             recipe["motion"]["kind"] == "fourbar" and len(recipe["parts"]) == 8,
             "cassette members",
         )
+    # Preserve the original scalar-only contract for scale/1 replay, even
+    # after the general compiler gains derived dimensions.
+    if not derived_study:
+        for value in recipe["dimensions"].values():
+            number(value)
     product.expand(recipe, changes)

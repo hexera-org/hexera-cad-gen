@@ -13,6 +13,16 @@ from ops import scale_review as review
 
 
 class Scale(unittest.TestCase):
+    def test_frozen_schema_after_compiler_upgrade(self):
+        from tests.test_product import sample
+
+        recipe = sample()
+        recipe["dimensions"].update(pitch="=2*width", width=6)
+        args = (recipe, "housing", {"width": 6}, {"width": 8})
+        with self.assertRaisesRegex(ValueError, "finite number"):
+            review.scale_checks.validate(*args)
+        review.scale_checks.validate(*args, derived_study=True)
+
     def test_posthoc_probe_cannot_promote(self):
         case = {"status": "checks", "failures": ["rotor member"]}
         report = {"members": {"disc": {}}}

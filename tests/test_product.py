@@ -42,6 +42,55 @@ def sample():
 
 
 class ProductTests(unittest.TestCase):
+    def test_derived_dimension_graph(self):
+        recipe = sample()
+        recipe["dimensions"] = {
+            "pitch": "=step+gap",
+            "gap": "$clearance",
+            "step": "=2*width",
+            "width": 5,
+            "clearance": 2,
+            "copies": 2,
+        }
+        self.assertEqual(product.expand(recipe), product.expand(sample()))
+        self.assertEqual(
+            product.expand(recipe, {"width": 7}),
+            product.expand(sample(), {"pitch": 16}),
+        )
+        with self.assertRaisesRegex(ValueError, "derived"):
+            product.expand(recipe, {"pitch": 17})
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp) / "study"
+            result = product.run(root, recipe, overrides={"width": 7})
+            self.assertEqual(
+                product.run(root, recipe, overrides={"width": 7}, replay=True),
+                {**result, "replayed": True},
+            )
+            self.assertEqual(loads((root / "recipe.json").read_bytes()), recipe)
+
+    def test_derived_inputs_bounded_even_if_unused(self):
+        for expr in (
+            "=bad",
+            "=$pitch",
+            "=1/0",
+            "=pitch*1000",
+            "=station",
+            "=idx",
+            "=sqrt(2)",
+            "=b",
+            "=1+",
+            "$unknown",
+        ):
+            recipe = sample()
+            recipe["dimensions"].update(bad=expr, b="$bad")
+            with self.subTest(expr=expr), self.assertRaises(ValueError):
+                product.expand(recipe)
+        recipe = sample()
+        recipe["dimensions"]["pitch"] = "=4/denominator"
+        recipe["dimensions"]["denominator"] = 1
+        with self.assertRaises(ValueError):
+            product.expand(recipe, {"denominator": 0})
+
     def test_clash_and_contact_publish_nothing(self):
         with TemporaryDirectory() as tmp:
             root = Path(tmp) / "rejected"

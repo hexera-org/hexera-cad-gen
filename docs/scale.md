@@ -80,3 +80,14 @@ validation of extra apertures. A `geometry_only` result neither modifies the
 recipe nor changes the original verdict. `--rounds N` reports a partial prefix
 without writing a final summary. Aggregation is not replay: check the independent
 replay exit status before using the summary as reproduced evidence.
+
+## Compiler experiment (not scored)
+
+`ops.scale_derived` selects only original schema failures with string-valued
+shared dimensions and passes the unchanged answers to the newer compiler at
+both settings. It requires a new external output directory separate from the
+campaign. Use `"$PYTHON" -B -m ops.scale_derived "$CAMPAIGN" "$STUDY"`.
+Successful exports are rebuilt and byte-compared. This checks whether derived
+dimensions remove a real compiler limitation, not whether the model followed
+the original schema. `ops.scale_review` retains the literal-only boundary for
+the frozen scores. Neither experiment sends corrections or repairs recipes.
