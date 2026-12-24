@@ -1,0 +1,68 @@
+{
+  "dimensions":{"span":240,"lug":12,"end_gap":1.5,"pin":3,"bore":3.2,"axis_x":240,"up":22,"down":-16},
+  "parts":[
+    {
+      "name":"wing",
+      "bounds":[0,-19.2040324544,0,"=axis_x+8",19.2040324544,"$span"],
+      "program":[
+        {"id":"section","op":"add","shape":["symmetric_foil",0,0,0,"$span",320,0.12]},
+        {"id":"rear_face","op":"cut","shape":["box","=axis_x-14",-25,-1,120,50,"=span+2"]},
+        {"id":"fork","op":"add","repeat":2,"shape":["box","=axis_x-16",-8,"=idx*(span-lug)",16,16,"$lug"]},
+        {"id":"eyes","op":"add","repeat":2,"shape":["z","$axis_x",0,"=idx*(span-lug)","$lug",8]},
+        {"id":"pin_bores","op":"cut","shape":["z","$axis_x",0,-1,"=span+2","$bore"]},
+        {"id":"front_spar","op":"cut","shape":["z",82,0,-1,"=span+2",12]},
+        {"id":"rear_spar","op":"cut","shape":["z",195,0,-1,"=span+2",8]},
+        {"id":"relief","op":"cut","repeat":3,"shape":["z","=115+idx*27",0,-1,"=span+2",10]}
+      ],
+      "regions":[
+        {"id":"nose","expect":"material","shape":["box",9,-3,0,18,6,"$span"]},
+        {"id":"spar_seat","expect":"material","shape":["ring_z",82,0,0,"$span",12.1,15]},
+        {"id":"socket","expect":"void","shape":["z","$axis_x",0,0,"$span","$bore"]}
+      ]
+    },
+    {
+      "name":"aileron",
+      "installation":{"offset_mm":["$axis_x",0,"=lug+end_gap"],"axis":[0,0,1],"angle_deg":0},
+      "bounds":"profile",
+      "program":[
+        {"id":"balanced_nose","op":"add","shape":["bezier",0,0,0,"=span-2*(lug+end_gap)",13,
+          80,0.4032,3, 55.04512731,3.90461819,0, 28.27119181,7.14737826,0,
+          2.0336941,9.9007719,3, -4.525,10.5891,0, -10,6.5,0,
+          -10,0,3, -10,-6.5,0, -4.525,-10.5891,0,
+          2.0336941,-9.9007719,3, 28.27119181,-7.14737826,0, 55.04512731,-3.90461819,0,
+          80,-0.4032,1]},
+        {"id":"pivot","op":"cut","shape":["z",0,0,-1,"=span+2","$bore"]},
+        {"id":"lightening","op":"cut","shape":["z",17,0,-1,"=span+2",5]},
+        {"id":"balance","op":"cut","shape":["z",34,0,-1,"=span+2",3.5]}
+      ],
+      "regions":[
+        {"id":"bearing_land","expect":"material","shape":["ring_z",0,0,0,"=span-2*(lug+end_gap)","=bore+0.1",7]},
+        {"id":"bore_clear","expect":"void","shape":["z",0,0,0,"=span-2*(lug+end_gap)","$bore"]}
+      ]
+    },
+    {
+      "name":"pin",
+      "installation":{"offset_mm":["$axis_x",0,-4],"axis":[0,0,1],"angle_deg":0},
+      "bounds":[-5,-5,0,5,5,"=span+8"],
+      "program":[
+        {"id":"shaft","op":"add","shape":["z",0,0,0,"=span+8","$pin"]},
+        {"id":"head","op":"add","shape":["z",0,0,0,3,5]},
+        {"id":"retaining_groove","op":"cut","shape":["ring_z",0,0,"=span+5.2",1,"=pin-0.45",4]}
+      ],
+      "regions":[
+        {"id":"core","expect":"material","shape":["z",0,0,0,"=span+8","=pin-0.5"]},
+        {"id":"head_land","expect":"material","shape":["ring_z",0,0,0,3,3.1,5]},
+        {"id":"clip_seat","expect":"void","shape":["ring_z",0,0,"=span+5.2",1,"=pin-0.45","$pin"]}
+      ]
+    }
+  ],
+  "motion":{
+    "kind":"revolute","moving":["aileron"],"axis":[0,0,1],"pivot_mm":["$axis_x",0,0],"limits_deg":["$down","$up"],"minimum_mm":0.1,
+    "output":{"part":"aileron","vertex_mm":[80,0.4032,0],"direction":[0,1,0],"displacements_mm":["=80*sin(down)+0.4032*(cos(down)-1)","=80*sin(up)+0.4032*(cos(up)-1)"],"tolerance_mm":0.001},
+    "journals":[
+      {"shaft":"pin","bearing":"wing","axis":"z","station_mm":["$axis_x",0,"=lug/2"],"radial_gap_mm":[0.11,0.29],"datum_tolerance_mm":0.001,"minimum_engagement_mm":10,"shaft_radius_error_mm":0.02,"bore_radius_error_mm":0.02,"relative_offset_mm":0.02,"axial_float_mm":0.5},
+      {"shaft":"pin","bearing":"aileron","axis":"z","station_mm":["$axis_x",0,"=span/2"],"radial_gap_mm":[0.11,0.29],"datum_tolerance_mm":0.001,"minimum_engagement_mm":"=span-32","shaft_radius_error_mm":0.02,"bore_radius_error_mm":0.02,"relative_offset_mm":0.02,"axial_float_mm":0.5},
+      {"shaft":"pin","bearing":"wing","axis":"z","station_mm":["$axis_x",0,"=span-lug/2"],"radial_gap_mm":[0.11,0.29],"datum_tolerance_mm":0.001,"minimum_engagement_mm":10,"shaft_radius_error_mm":0.02,"bore_radius_error_mm":0.02,"relative_offset_mm":0.02,"axial_float_mm":0.5}
+    ]
+  }
+}

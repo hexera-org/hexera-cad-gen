@@ -12,7 +12,7 @@ from ..isolation import ENV, kernel
 from ..program import identifier, number
 from ..recheck import stable_step
 from ..strict import key, loads
-from . import attachment, critic, fit, history, language, recipes, session
+from . import attachment, critic, fit, history, language, placement, recipes, session
 
 
 def _profile(chord, ratio):
@@ -114,9 +114,12 @@ def _expand(step, values):
     return {**step, "shape": ["bezier", x, y, z, depth, 19, *_profile(chord, ratio)]}
 
 
-def expand(recipe, overrides=None):
+def _layout(recipe, overrides=None):
     privacy.check_payload(recipe)
-    if not isinstance(recipe, dict) or set(recipe) != {"dimensions", "parts"}:
+    if not isinstance(recipe, dict) or set(recipe) - {"motion"} != {
+        "dimensions",
+        "parts",
+    }:
         raise ValueError("expected dimensions and parts")
     values = recipe["dimensions"]
     parts = recipe["parts"]
@@ -136,8 +139,9 @@ def expand(recipe, overrides=None):
     env = {identifier(k): number(v) for k, v in values.items()}
     env.update({k: number(v) for k, v in overrides.items()})
     result = {}
+    frames = {}
     for part in parts:
-        if not isinstance(part, dict) or set(part) - {"count"} != {
+        if not isinstance(part, dict) or set(part) - {"count", "installation"} != {
             "name",
             "program",
             "regions",
@@ -153,6 +157,8 @@ def expand(recipe, overrides=None):
             if tag in result:
                 raise ValueError("duplicate member")
             local = {**env, "station": index}
+            if "installation" in part:
+                frames[tag] = placement.frame(part["installation"], local)
             source = part["program"]
             if not isinstance(source, list) or not 1 <= len(source) <= 64:
                 raise ValueError("invalid feature list")
@@ -188,7 +194,18 @@ def expand(recipe, overrides=None):
             }
             session.validate(task)
             result[tag] = (program, task)
-    return result
+    from . import articulation
+
+    motion = (
+        articulation.contract(recipe["motion"], result, env)
+        if "motion" in recipe
+        else None
+    )
+    return result, frames, motion
+
+
+def expand(recipe, overrides=None):
+    return _layout(recipe, overrides)[0]
 
 
 def build(folder, program, task):
@@ -208,14 +225,18 @@ def build(folder, program, task):
     }
 
 
-def assemble(folder, rows):
+def assemble(folder, rows, *, solids=None, filename="assembly.step", output=None):
     names = list(rows)
     request = {"hashes": [r["step_sha256"] for r in rows.values()]}
+    if output is not None:
+        request["output"] = {"index": names.index(output[0]), "point_mm": output[1]}
     with TemporaryDirectory() as tmp:
         work = Path(tmp)
         for i, name in enumerate(names):
             (work / f"part{i}.step").write_bytes(
                 critic._artifact(folder, f"{name}/model.step")
+                if solids is None
+                else solids[name]
             )
         subprocess.run(
             kernel(work, "cad.product_worker", attachment.encode(request).decode()),
@@ -231,6 +252,11 @@ def assemble(folder, rows):
         "assembly_sha256"
     ] != attachment.digest(step):
         raise ValueError("unbound assembly geometry")
+    if output is not None and (
+        not fit._point(report["vertex_mm"])
+        or math.dist(output[1], report["vertex_mm"]) > 1e-5
+    ):
+        raise ValueError("incorrect installed output vertex")
     for measured, volume in zip(
         report["signatures"],
         sorted(r["volume_mm3"] for r in rows.values()),
@@ -247,12 +273,12 @@ def assemble(folder, rows):
         if status != "clear":
             raise ValueError("overlapping or unresolved product interface")
         row["parts"] = [names[i] for i in pair]
-    (folder / "assembly.step").write_bytes(step)
+    (folder / filename).write_bytes(step)
     return report
 
 
 def run(root, recipe, *, overrides=None, replay=False):
-    members = expand(recipe, overrides)
+    members, frames, motion = _layout(recipe, overrides)
     if replay:
         recipes.private(root)
     elif root.exists() or root.is_symlink():
@@ -267,10 +293,22 @@ def run(root, recipe, *, overrides=None, replay=False):
             "members": rows,
             "manufacturing_qualified": False,
         }
-        report["assembly"] = assemble(work, rows)
+        extra = []
+        if frames or motion:
+            from . import articulation
+
+            extra = articulation.check(work, report, frames, motion)
+        else:
+            report["assembly"] = assemble(work, rows)
         (work / "product.json").write_bytes(attachment.encode(report))
         (work / "recipe.json").write_bytes(attachment.encode(recipe))
         if replay:
+            for name in extra:
+                if (
+                    critic._artifact(root, name, 32 * 1024**2)
+                    != (work / name).read_bytes()
+                ):
+                    raise ValueError("changed installation evidence")
             if (
                 critic._artifact(root, "assembly.step", 32 * 1024**2)
                 != (work / "assembly.step").read_bytes()
@@ -293,6 +331,7 @@ def run(root, recipe, *, overrides=None, replay=False):
         "product_id": key(report),
         "members": len(rows),
         "pairs_checked": len(report["assembly"]["pairs"]),
+        **({"motion": report["motion"]["summary"]} if motion else {}),
         "replayed": replay,
         "manufacturing_qualified": False,
     }

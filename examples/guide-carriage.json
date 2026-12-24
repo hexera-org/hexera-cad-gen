@@ -1,0 +1,27 @@
+{
+  "dimensions":{"stroke":24,"spacing":46,"shaft":6,"bore":6.25,"length":112},
+  "parts":[
+    {"name":"guide","count":2,"bounds":["=-shaft","=-shaft",0,"$shaft","$shaft","$length"],
+     "installation":{"offset_mm":["=-length/2","=(station-0.5)*spacing",0],"axis":[0,1,0],"angle_deg":90},
+     "program":[{"id":"ground_rod","op":"add","shape":["z",0,0,0,"$length","$shaft"]}],
+     "regions":[{"id":"core","expect":"material","shape":["z",0,0,0,"$length","$shaft"]}]},
+    {"name":"slide","bounds":[-18,"=-spacing/2-11",-10,18,"=spacing/2+11",10],
+     "program":[
+       {"id":"blank","op":"add","shape":["box",-18,"=-spacing/2-11",-10,36,"=spacing+22",20]},
+       {"id":"lands","op":"cut","repeat":2,"shape":["x",-19,"=(idx-0.5)*spacing",0,38,"$bore"]},
+       {"id":"web_relief","op":"cut","shape":["box",-20,-12,-11,40,24,10]},
+       {"id":"mounts","op":"cut","repeat":2,"shape":["z","=-10+idx*20",0,-2,14,2.75]},
+       {"id":"seats","op":"cut","repeat":2,"shape":["z","=-10+idx*20",0,5,6,5]},
+       {"id":"left_break","op":"chamfer","shape":["edges",2,0,0,1,2,0,"=-spacing/2-11",0,19]},
+       {"id":"right_break","op":"chamfer","shape":["edges",2,0,0,1,2,0,"=spacing/2+11",0,19]}
+     ],
+     "regions":[{"id":"deck","expect":"material","shape":["box",-3,-10,0,6,20,10]},
+                {"id":"ways","expect":"void","repeat":2,"shape":["x",-18,"=(idx-0.5)*spacing",0,36,"$bore"]}]}
+  ],
+  "motion":{"kind":"prismatic","moving":["slide"],"axis":[1,0,0],"limits_mm":["=-stroke","$stroke"],"minimum_mm":0.1,
+    "output":{"part":"slide","vertex_mm":[-18,"=-spacing/2-9",10],"direction":[1,0,0],"displacements_mm":["=-stroke","$stroke"],"tolerance_mm":0.001},
+    "journals":[
+      {"shaft":"guide_0","bearing":"slide","axis":"x","station_mm":[0,"=-spacing/2",0],"radial_gap_mm":[0.17,0.33],"datum_tolerance_mm":0.001,"minimum_engagement_mm":35,"shaft_radius_error_mm":0.02,"bore_radius_error_mm":0.02,"relative_offset_mm":0.02,"axial_float_mm":0.5},
+      {"shaft":"guide_1","bearing":"slide","axis":"x","station_mm":[0,"=spacing/2",0],"radial_gap_mm":[0.17,0.33],"datum_tolerance_mm":0.001,"minimum_engagement_mm":35,"shaft_radius_error_mm":0.02,"bore_radius_error_mm":0.02,"relative_offset_mm":0.02,"axial_float_mm":0.5}
+    ]}
+}

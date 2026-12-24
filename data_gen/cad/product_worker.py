@@ -28,6 +28,29 @@ def signature(bodies):
     return sorted(rows, key=lambda r: tuple(round(v, 6) for v in r[:4]))
 
 
+def output_vertex(bodies, signature_row, point):
+    """Recover a unique member and vertex after compound reimport, never by tag."""
+    matches = []
+    for body in bodies:
+        row = signature([body])[0]
+        if (
+            math.isclose(row[0], signature_row[0], rel_tol=1e-7, abs_tol=1e-6)
+            and math.dist(row[1:4], signature_row[1:4]) <= 1e-5
+            and inertia_matches(
+                {"inertia_mm5": row[4:]}, {"inertia_mm5": signature_row[4:]}
+            )
+        ):
+            matches.append(body)
+    if len(matches) != 1:
+        raise ValueError("ambiguous output body")
+    vertices = set(gmsh.model.getBoundary(matches, recursive=True, oriented=False))
+    points = [gmsh.model.getValue(*v, []).tolist() for v in vertices if v[0] == 0]
+    close = [p for p in points if math.dist(p, point) <= 1e-5]
+    if len(close) != 1:
+        raise ValueError("missing or ambiguous output vertex")
+    return close[0]
+
+
 def check(root, request):
     gmsh.initialize(["product"], readConfigFiles=False)
     gmsh.option.setNumber("General.Terminal", 0)
@@ -46,6 +69,9 @@ def check(root, request):
     if len(gmsh.model.getEntities()) > 50000:
         raise ValueError("product too complex")
     before = signature(parts)
+    if "output" in request:
+        target = request["output"]
+        selected = signature([parts[target["index"]]])[0]
     step = root / "assembly.step"
     gmsh.write(str(step))
     gmsh.clear()
@@ -59,6 +85,11 @@ def check(root, request):
             or not inertia_matches({"inertia_mm5": a[4:]}, {"inertia_mm5": b[4:]})
         ):
             raise ValueError("assembly roundtrip mismatch")
+    output = {}
+    if "output" in request:
+        output["vertex_mm"] = output_vertex(
+            gmsh.model.getEntities(3), selected, target["point_mm"]
+        )
     # Reopen in source order: compound import does not promise tag order.
     gmsh.clear()
     bodies = []
@@ -71,6 +102,7 @@ def check(root, request):
         a, b = bodies[i], bodies[j]
         rows.append({"indices": [i, j], **fit_worker.measure(a, b)})
     return {
+        **output,
         "request_id": key(request),
         "signatures": after,
         "pairs": rows,

@@ -18,7 +18,7 @@ regression fixture, not a recorded model answer.
   feature pattern index. Both names are reserved. Within a `$count` feature
   repeat, `360*idx/count` can compute the fraction before multiplying to
   keep the angle inside the evaluator's bounds.
-* Supply exact world bounds or `"profile"` to use the analytic envelope
+* Supply exact part-local bounds or `"profile"` to use the analytic envelope
   of the first Bézier or guided skin feature. Give at least one region gauge
   per member. These are author assertions: the generic compiler does not know
   which interfaces matter. A syntactically valid edit can be ineffective or
@@ -46,10 +46,98 @@ the STEP text. The assembly export does not contain native CAD mates or the
 editable source. The isolated kernel checks count, mass properties and
 placement through a second STEP round trip; it checks every pair of member
 files for separation and Boolean consistency. Contact, interference and
-unresolved results block publication. This checks a static layout, not
+unresolved results block publication. By default this checks a static layout, not
 connectivity, fasteners, tolerances, travel or strength. Replaying rebuilds
 and byte-compares the recipe, manifest, assembly and member STEP/sidecar
 files; intermediate worker directories are not part of this contract.
+
+## Installed parts and motion
+
+The [aileron](../examples/aileron.json) and [guide carriage](../examples/guide-carriage.json)
+are authored regression fixtures, not model generations. The former includes
+two bored lugs integral to the fixed section, a separate curved control
+surface, and a headed pin with a groove. A retaining clip is **not** supplied.
+The latter rotates two locally Z-oriented guide rods into the world X
+direction and includes two counterbored mounting holes on the carriage.
+
+* `installation` on a part is optional. Supply `axis`, `angle_deg` and
+  `offset_mm`. Rotate about the local origin by the right-hand rule then
+  translate in world axes. `station` can drive repeated placements.
+  Bounds, features, and regions always stay in the local part file. Verify
+  each installed STEP against independently transformed centroid and inertia,
+  topology counts, area and volume before the compound export.
+* Optional top-level `motion` specifies one rigid group `moving` of one or
+  more expanded part names. The complement is fixed. Specify a nonzero
+  world `axis`, positive `minimum_mm`, and either `kind: revolute` with a
+  world `pivot_mm` and `limits_deg`, or `kind: prismatic` with `limits_mm`.
+  Give `[lower,upper]` containing zero, at most 360° total rotation. Up to
+  24 moving/fixed pairs. A zero stop is the neutral assembly. Nonzero stops
+  in ascending order are exported as `limit-0.step`, `limit-1.step` as
+  applicable. All parts must remain separate, even within a rigid group.
+* `minimum_mm` applies across moving/fixed pairs, not within a group.
+  Each nonzero stop is swept back to neutral, saving measurements in
+  `paths.json`. The host reconstructs adaptive interval coverage from gap
+  and maximum point travel. With rotations the verifier can instead rotate
+  the fixed part by the opposite angle: applying the inverse motion to
+  both parts preserves their distance and may reduce the radius bound.
+  No approval for missing coverage or exhausted budgets. Stop fits are
+  checked again using the actual world placements. Replay byte-checks
+  path evidence and all limit assemblies as well as the static artifacts.
+* Optional `motion.journals` lists up to eight shaft/bore requirements as
+  in the examples. Names identify a fixed shaft and a bearing member;
+  `station_mm` is in world coordinates. At least one bearing must move.
+  Only intact cardinal-axis lands parallel to travel are supported. For
+  rotation, the measured lands must be on the pivot line. For a slide,
+  add the larger absolute stroke to the specified float before bounding
+  engagement. Two distinct bores on a member may share a shaft, but a
+  single measured bearing wall cannot satisfy two journal declarations.
+  These radial and axial tolerance checks are local to the lands; they do
+  not perturb the entire swept geometry.
+* Optional `motion.output` identifies a moving `part` and an unambiguous
+  local B-rep `vertex_mm`. Set a world `direction`, signed `displacements_mm`
+  (one per nonzero stop) and absolute `tolerance_mm`. The vertex must be
+  recovered on the corresponding solid in the exported neutral and limit
+  assemblies. This measures actual projected travel at stops only. Prefer
+  an actual corner rather than an arbitrary periodic seam.
+
+Example: supply `{"span":300,"down":-20,"up":25,"bore":3.19,"pin":3.01,"end_gap":1.2}`
+via `--dimensions` on the aileron. For the slide try
+`{"length":144,"spacing":54,"stroke":34,"shaft":6.01,"bore":6.245}`.
+These are prescribed motions, not a constraint solver. They do not establish
+retention, drive forces, fastening, backlash, or fatigue performance.
+
+### One-shot motion authoring study
+
+Two synthetic briefs, two independent author calls, no corrections. Each
+specified the application, fixed interfaces, movement and major dimensions.
+The model supplied both complete programs including the outline, motion,
+output vertex and journal definitions. No model-selected design replaced a
+failed one. The millimetre values below are from the exported assemblies,
+not the text of the answers.
+
+| Study | Edit | Signed output, low / high | Pairwise poses | Clearance lower bound (rounded down) |
+| --- | --- | ---: | ---: | ---: |
+| Aircraft bellcrank | 55 mm reach | −21.969 / +21.125 | 34 | 0.1382 |
+| Aircraft bellcrank | 62 mm reach | −24.364 / +23.519 | 34 | 0.1382 |
+| Caliper guide bridge | ±7 mm slide | −7 / +7 | 260 | 0.1453 |
+| Caliper guide bridge | ±10 mm slide | −10 / +10 | 260 | 0.1218 |
+
+The bellcrank rotates ±20°. Its measured output is an exterior corner, not
+the linkage hole center. The bridge study covers guide motion only: no
+hydraulics, brake disc, pads or braking analysis. Both cases require
+0.1 mm minimum nominal swept clearance and separate local journal checks.
+The independent review checks the two functional bores and four millimetres
+of surrounding radial stock, pin placement, travel, volume, and the bridge's
+open service window. A separate weakened-eye diagnostic passed motion but
+failed the stock gauge; it is not one of the four submissions above.
+
+To reproduce from the private campaign directory without spending or
+dispatching, pass a fresh review folder, then repeat with `--replay`:
+
+```sh
+"$PYTHON" -B -m ops.motion_replay "$CAMPAIGN" "$REVIEW"
+"$PYTHON" -B -m ops.motion_replay "$CAMPAIGN" "$REVIEW" --replay
+```
 
 ## Vehicle component study
 
