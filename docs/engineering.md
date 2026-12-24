@@ -302,6 +302,46 @@ python -B -m ops.astra_pilot replay-repairs /private/fresh /private/author --rev
 An exact nominal solid match is stricter than matching an underspecified
 brief. It does not establish parametric robustness or manufacturing fitness.
 
+### Parametric repair and generation pilots
+
+`ops.grid_pilot` builds its own synthetic CAD inputs. Choose **one** offline
+freeze operation for a new private directory outside the checkout:
+
+```sh
+python -B -m ops.grid_pilot freeze /private/grid-repairs
+python -B -m ops.grid_pilot freeze-build /private/grid-builds
+```
+
+Repair uses 18 drafts, each with three nominal views, a public design brief,
+two parameter axes and the existing feature program. Each family has a good
+control, a nominal failure and a formula error invisible at nominal. Before
+inference, the host checks the actual geometry and allowed repair region at
+all four axis combinations. Generation instead sends six fully dimensioned
+briefs, with bounds and parameter axes but **no** images or draft. One extra
+level on each axis is withheld, giving five additional combinations per
+family. These are the same six design families, not independent populations.
+
+`canary` and `finish` are **paid**, with the same per-directory allowance and
+receipt policy as the vision pilot. Choose the appropriate frozen directory.
+Check the first receipt before continuing. Use a separate authorization for
+each campaign. Never restart a failed transfer automatically.
+
+```sh
+python -B -m ops.grid_pilot canary /private/grid-repairs --approve-cents 200 --send-synthetic-drafts
+python -B -m ops.grid_pilot finish /private/grid-repairs --approve-cents 200 --send-synthetic-drafts
+python -B -m ops.grid_pilot score /private/grid-repairs
+python -B -m ops.grid_pilot score /private/grid-repairs --models /private/passing-models
+```
+
+`score` is offline. Invalid outputs count as failures. The scorer rebuilds
+and compares STEP material in both directions, checks locality for repairs,
+and requires independent gauges and history replay for exact programs.
+Controls require an explicit unchanged submission. Repeating `score` checks
+the existing report instead of overwriting it. `--models` saves passing
+nominal STEP files and their editable JSON histories in a new directory,
+including control models when applicable. The cases are bounded boxes
+and axial cylinders, not arbitrary sketches, assemblies or machining tests.
+
 ## Vision and diagnostics
 
 `data_gen.cad.astra.VisionReviewer` adapts the [critic protocol](viewport.md)
