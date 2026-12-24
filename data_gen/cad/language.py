@@ -13,6 +13,7 @@ from ..bezier import BezierError
 from ..loft import LoftError
 from ..program import compile_steps, identifier, number
 from ..sketch import ARC_ITEMS, KINDS, header, loops
+from ..skin import MAX_ITEMS as SKIN_ITEMS
 from ..sweep import SweepError
 from . import shell
 from .constraints import ConstraintError, solve
@@ -231,7 +232,9 @@ def lower(program, values, *, require_all=False, solutions=None, dependencies=No
         ):
             raise FeatureError(index, "integer_repeat_max_64_total_idx_reserved")
         shape = step["shape"]
-        if not isinstance(shape, list) or not 2 <= len(shape) <= ARC_ITEMS:
+        if not isinstance(shape, list) or not 2 <= len(shape) <= (
+            SKIN_ITEMS if shape[:1] == ["skin"] else ARC_ITEMS
+        ):
             raise FeatureError(index, "invalid_shape_array")
         constrained = "constraints" in step
         if constrained and shape[0] not in KINDS:

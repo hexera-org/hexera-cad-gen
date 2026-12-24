@@ -6,6 +6,15 @@ set. The `data-gen` CLI preserves the editable source alongside measured
 results. These checks do not certify manufacturability or physical performance;
 Hexera does not configure analyses, generate meshes, or run solvers here.
 
+Use [`cad-product`](docs/products.md) to regenerate several parts from shared
+dimensions and export both individual histories and a multi-solid STEP. Try
+the [swept, tapered airfoil tooling master](examples/foil-stations.json):
+
+```sh
+./data-gen cad-product /tmp/wing-master examples/foil-stations.json
+./data-gen cad-product /tmp/wing-master examples/foil-stations.json --replay
+```
+
 See [engineering review workflows](docs/engineering.md) for vision packets,
 requirements-to-measurement plans, static assembly fit, private reusable
 recipes and the mechanical inspection diagnostics. Use

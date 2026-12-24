@@ -1,0 +1,12 @@
+{
+  "dimensions":{"span":812.8,"tip":210,"sweep":100,"rise":36,"twist":-3},
+  "parts":[{
+    "name":"master",
+    "bounds":"profile",
+    "program":[{"id":"outer_mold_line","op":"add","shape":["foil_stations",
+      0,0,0,406.4,0.12,0,
+      "=span/2","=sweep*0.35","=rise/3","=(406.4+tip)/2",0.12,"=twist/3",
+      "$span","$sweep","$rise","$tip",0.12,"$twist"]}],
+    "regions":[{"id":"core","expect":"material","shape":["box",86,-5,10,30,10,90]}]
+  }]
+}

@@ -10,6 +10,9 @@ import numpy as np
 from . import bezier, loft
 from .loft import LoftError, _cross, _quadrature
 
+MAX_POINTS = 24
+MAX_ITEMS = 12 + MAX_POINTS + 5 * (1 + 2 * MAX_POINTS) + 32
+
 
 @dataclass(frozen=True)
 class Skin:
@@ -92,7 +95,7 @@ def _screen(net, edges, budget, depth=0):
 def parse(shape):
     if (
         not isinstance(shape, list)
-        or not 39 <= len(shape) <= 86
+        or not 39 <= len(shape) <= MAX_ITEMS
         or shape[0] != "skin"
         or any(
             type(x) not in (int, float) or not -10000 <= x <= 10000 for x in shape[1:]
@@ -103,7 +106,7 @@ def parse(shape):
     if (
         type(n) is not int
         or type(count) is not int
-        or not 5 <= n <= 14
+        or not 5 <= n <= MAX_POINTS
         or not 2 <= count <= 5
     ):
         raise LoftError("invalid_skin_counts")

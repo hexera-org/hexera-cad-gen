@@ -29,8 +29,9 @@ centroid and topology of the waist on the final part.
 
 Use the [loft frame](lofts.md#shape-array): origin, axis and projected U
 hint. Heights are local axial coordinates, increasing by at least 0.001 mm.
-`N` (5–14) counts anchors **and handles**, `K` (2–5) counts sections.
-Keep the entire array within 86 items. Share one [Bézier code](bezier.md)
+`N` (5–24) counts anchors **and handles**, `K` (2–5) counts sections.
+Construction permits up to 313 entries (including up to eight guide rows);
+region gauges still have an 86-item limit. Share one [Bézier code](bezier.md)
 list across all rows: `1` starts a line, `3,0,0` starts a cubic and supplies
 two handles. End at the next anchor, wrapping to the first. Supply at least
 three anchors and one cubic. There is no automatic matching or reordering.

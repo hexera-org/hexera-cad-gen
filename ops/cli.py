@@ -70,6 +70,13 @@ def main(argv=None):
         type=Path,
         help="write a complete plan as a new private session task",
     )
+    product = commands.add_parser(
+        "cad-product", help="build or replay a shared-dimension multi-component recipe"
+    )
+    product.add_argument("directory", type=Path)
+    product.add_argument("recipe", type=Path)
+    product.add_argument("--dimensions", type=Path)
+    product.add_argument("--replay", action="store_true")
     fit = commands.add_parser(
         "cad-fit",
         help="static interference and minimum clearance of two co-registered STEP solids",
@@ -374,6 +381,15 @@ def main(argv=None):
                 _input(caller / args.contract),
                 replay=args.replay,
                 tight=args.tight,
+            )
+        elif args.command == "cad-product":
+            from data_gen.cad import product
+
+            result = product.run(
+                caller / args.directory,
+                _input(caller / args.recipe),
+                overrides=_input(caller / args.dimensions) if args.dimensions else None,
+                replay=args.replay,
             )
         elif args.command == "cad-cam":
             from data_gen.cad.cam import run as check_cam
