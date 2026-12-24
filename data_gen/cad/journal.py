@@ -64,10 +64,9 @@ def _distance(a, b, i):
     return math.hypot(*(a[j] - b[j] for j in range(3) if j != i))
 
 
-def _select(walls, item, inward):
+def validate_walls(walls):
     if not isinstance(walls, list) or len(walls) > 128:
         raise ValueError("invalid wall count")
-    found = []
     for wall in walls:
         if (
             not isinstance(wall, dict)
@@ -95,6 +94,14 @@ def _select(walls, item, inward):
             )
         ):
             raise ValueError("inconsistent cylindrical wall")
+
+
+def _select(walls, item, inward):
+    validate_walls(walls)
+    found = []
+    for wall in walls:
+        a, b = wall["rims_mm"]
+        i = "xyz".index(wall["axis"])
         station = item["station_mm"]
         if (
             wall["axis"] == item["axis"]

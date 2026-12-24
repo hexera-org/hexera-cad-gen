@@ -1,34 +1,12 @@
 """Independent, world-coordinate requirements for the synthetic motion briefs."""
 
 import math
-import subprocess
-from pathlib import Path
-from tempfile import TemporaryDirectory
 
 from data_gen.cad import attachment, critic
-from data_gen.isolation import ENV, kernel
-from data_gen.strict import key, loads
+from data_gen.cad.interfaces import inspect
+from data_gen.strict import loads
 
 EPS = 1e-5
-
-
-def inspect(raw, gauges):
-    request = {"sha256": attachment.digest(raw), "gauges": gauges}
-    with TemporaryDirectory() as tmp:
-        root = Path(tmp)
-        (root / "member.step").write_bytes(raw)
-        subprocess.run(
-            kernel(root, "cad.interface_worker", attachment.encode(request).decode()),
-            env=ENV,
-            check=True,
-            timeout=40,
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-        )
-        report = loads(critic._artifact(root, "interfaces.json"))
-    if report["request_id"] != key(request) or len(report["regions"]) != len(gauges):
-        raise ValueError("unbound interfaces")
-    return report
 
 
 def through(walls, x, y, r, h):
