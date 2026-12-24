@@ -1,4 +1,4 @@
-"""Replay-gated static fit of co-registered component families, not motion or engagement."""
+"""Replay-gated static fit and straight insertion of co-registered component families."""
 
 from itertools import combinations, product
 from math import comb, prod
@@ -9,6 +9,7 @@ from ..program import identifier, number
 from ..run import write
 from ..strict import key, loads
 from . import attachment, competition, corpus, critic, edits, fit, paired, recipes
+from . import insertion as travel
 
 SCHEMA = "data-gen/assembly/1"
 MAX_SETTINGS = 64
@@ -64,7 +65,7 @@ def _queries(sections):
     return result
 
 
-def _measure(parts, grid, minimum, queries, folder, stage):
+def _measure(parts, grid, minimum, queries, folder, stage, plan, *, baseline=None):
     rows = []
     for values in grid:
         solids = {name: item.solid(values) for name, item in parts.items()}
@@ -78,13 +79,35 @@ def _measure(parts, grid, minimum, queries, folder, stage):
             ):
                 raise ValueError("unbound assembly measurement")
             row = {**result, "values": values, "parts": [a, b]}
+            stem = f"{stage}-{len(rows)}"
+            offsets = None
+            if plan and plan["part"] in (a, b):
+                moving = (a, b).index(plan["part"])
+                path, samples = travel.check(left, right, moving, plan, minimum, result)
+                filename = f"{stem}-path.json"
+                (folder / filename).write_bytes(attachment.encode(samples))
+                row["path"] = {**path, "evidence": filename}
+                row["static_status"] = result["status"]
+                if result["status"] == "clear":
+                    row["status"] = path["status"]
+                # Compare a clear revision at the prior witness pose rather
+                # than showing an unrelated image of the installed parts.
+                pose = path.get("offset_mm")
+                if baseline is not None and path["status"] == "clear":
+                    previous = baseline[len(rows)]
+                    if previous["parts"] != [a, b] or previous["values"] != values:
+                        raise ValueError("mismatched pose reference")
+                    pose = previous["path"].get("offset_mm")
+                if pose is not None:
+                    offsets = [[0, 0, 0], [0, 0, 0]]
+                    offsets[moving] = pose
             if queries:
-                report, image = paired.overlay(left, right, queries)
+                report, image = paired.overlay(left, right, queries, offsets=offsets)
                 if report["step_sha256"] != result["step_sha256"] or report[
                     "png_sha256"
                 ] != attachment.digest(image):
                     raise ValueError("unbound assembly image")
-                filename = f"{stage}-{len(rows)}.png"
+                filename = f"{stem}.png"
                 (folder / filename).write_bytes(image)
                 row["sections"] = {"image": filename, **report}
             rows.append(row)
@@ -119,7 +142,7 @@ def _status(rows):
     return "rejected"
 
 
-def _evaluate(parts, grid, minimum, queries, folder, replace, rule):
+def _evaluate(parts, grid, minimum, queries, folder, replace, rule, plan):
     audit = {
         "schema": SCHEMA,
         "minimum_mm": minimum,
@@ -127,7 +150,9 @@ def _evaluate(parts, grid, minimum, queries, folder, replace, rule):
         "settings": len(grid),
         "manufacturing_qualified": False,
     }
-    before = _measure(parts, grid, minimum, queries, folder, "original")
+    if plan:
+        audit["insertion"] = plan
+    before = _measure(parts, grid, minimum, queries, folder, "original", plan)
     audit.update(original=before, status=_status(before))
     if replace is None:
         return audit
@@ -139,7 +164,14 @@ def _evaluate(parts, grid, minimum, queries, folder, replace, rule):
     replacement = Component(path)
     changes = _changes(parts[name], replacement, rule)
     after = _measure(
-        {**parts, name: replacement}, grid, minimum, queries, folder, "revised"
+        {**parts, name: replacement},
+        grid,
+        minimum,
+        queries,
+        folder,
+        "revised",
+        plan,
+        baseline=before,
     )
     status = _status(after)
     if any(r["status"] == "unverified" for r in changes):
@@ -158,7 +190,15 @@ def _evaluate(parts, grid, minimum, queries, folder, replace, rule):
 
 
 def run(
-    root, components, minimum, *, replace=None, scope=None, sections=(), replay=False
+    root,
+    components,
+    minimum,
+    *,
+    replace=None,
+    scope=None,
+    sections=(),
+    insertion=None,
+    replay=False,
 ):
     """Operator-only: no component source, private gauges or paths in the receipt."""
     if not 2 <= len(components) <= 4 or number(minimum) < 0:
@@ -172,6 +212,7 @@ def run(
         raise ValueError("one named replacement and a bounded repair scope required")
     rule = critic.RepairScope(scope).rule if scope is not None else None
     queries = _queries(sections)
+    plan = travel.contract(paths, insertion)
     sources = list(paths.values())
     if replace is not None:
         sources.append(replace[1])
@@ -187,13 +228,13 @@ def run(
     # Leave no accepted receipt on interruption. Replay writes only to scratch.
     with TemporaryDirectory(dir=root.parent) as tmp:
         folder = Path(tmp)
-        audit = _evaluate(parts, grid, minimum, queries, folder, replace, rule)
+        audit = _evaluate(parts, grid, minimum, queries, folder, replace, rule, plan)
         if replay:
             if key(audit) != key(saved):
                 raise ValueError("assembly replay mismatch")
             for path in folder.iterdir():
                 if critic._artifact(root, path.name) != path.read_bytes():
-                    raise ValueError("changed assembly image")
+                    raise ValueError("changed assembly artifact")
         else:
             write(folder / "audit.json", audit)
             folder.rename(root)
@@ -205,5 +246,6 @@ def run(
         "settings": len(grid),
         "pairs_checked": len(rows),
         "nonclear_pairs": sum(row["status"] != "clear" for row in rows),
+        **({"paths_checked": sum("path" in row for row in rows)} if plan else {}),
         "manufacturing_qualified": False,
     }

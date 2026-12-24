@@ -40,7 +40,7 @@ def witness(a, b):
     return None
 
 
-def measure(root):
+def open_pair(root):
     gmsh.initialize(["fit"], readConfigFiles=False)
     gmsh.option.setNumber("General.Terminal", 0)
     gmsh.option.setString("Geometry.OCCTargetUnit", "MM")
@@ -54,10 +54,20 @@ def measure(root):
     occ.synchronize()
     if len(gmsh.model.getEntities()) > 50000:
         raise ValueError("assembly too large")
-    a, b = bodies
+    return bodies
+
+
+def separation(a, b):
+    occ = gmsh.model.occ
     distance, *points = occ.getDistance(*a, *b)
     if not all(map(math.isfinite, (distance, *points))) or distance < 0:
         raise ValueError("invalid distance")
+    return {"distance_mm": distance, "nearest_mm": [points[:3], points[3:]]}
+
+
+def measure(a, b):
+    occ = gmsh.model.occ
+    gap = separation(a, b)
     try:
         intersection, _ = occ.intersect(occ.copy([a]), occ.copy([b]))
         overlap = _mass(intersection)
@@ -70,13 +80,11 @@ def measure(root):
     except Exception:  # noqa: BLE001 - kernel failure is never evidence of clearance
         proof = witness(a, b)
         return {"overlap_mm3": None, "distance_mm": None, "witness": proof}
-    return {
-        "overlap_mm3": overlap,
-        "distance_mm": distance,
-        "nearest_mm": [points[:3], points[3:]],
-    }
+    return {"overlap_mm3": overlap, **gap}
 
 
 if __name__ == "__main__":
     root = Path("/work")
-    (root / "fit.json").write_text(json.dumps(measure(root), allow_nan=False))
+    (root / "fit.json").write_text(
+        json.dumps(measure(*open_pair(root)), allow_nan=False)
+    )

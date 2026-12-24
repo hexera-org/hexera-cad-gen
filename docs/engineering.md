@@ -2,7 +2,7 @@
 
 Use the pinned interpreter and a private output directory, outside shared
 runtimes. The tools are offline. None certifies manufacturing, structural
-strength, tolerances under load or motion through an assembly trajectory.
+strength, tolerances under load or real-world motion.
 
 ## Measurement planning
 
@@ -139,6 +139,51 @@ audit and requested PNGs. Keep the returned `audit_id` separately if you need
 to identify a specific run. This is a static separation test, not proof of
 engagement, intended positioning, sealing, collision-free motion, tolerances
 under load or manufacturing qualification.
+
+### Straight insertion
+
+Add `--insert PART DX DY DZ` once to `cad-assembly`. The supplied STEP
+poses are the destination. The named part starts at the given **offset**
+in world mm, not at an absolute coordinate. For example:
+
+```sh
+./data-gen cad-assembly /private/path-check \
+  --part housing /private/housing/session --part cartridge /private/cartridge/session \
+  --insert cartridge 0 -50 0 --minimum-mm 0.3 --section 22 -17 10 24
+```
+
+This moves the cartridge 50 mm in positive Y. Other parts remain installed.
+At every parameter setting, each pair involving the moving part must clear
+the entire translation. All static checks still apply. Without `--insert`
+the command only tests the installed poses. The same insertion applies to
+both versions when checking a scoped replacement.
+
+The worker tests endpoint fits and subdivides uncertain intervals. For a
+rigid translation of length `L` between measured gaps `a` and `b`, separation
+can decrease by at most the distance traveled from either end. The interval
+lower bound is `min(a, b, (a + b - L) / 2)` minus a 0.00001 mm numerical
+guard. This must meet the requested minimum and exceed the 0.000001 mm
+contact threshold. Suspect poses get full static fit checks, including
+Boolean overlap. Before accepting a clear path, the host also merges the
+safe travel intervals around each recorded pose and checks for gaps from
+start to finish. Incomplete coverage (including the 513-pose limit per
+moving pair and setting) cannot pass. Kernel or evidence errors can abort
+the command. The bound assumes accurate kernel distances; the guard is not
+a certified error bound or a manufacturing tolerance.
+
+For moving pairs the top-level distances and volumes remain **installed**
+measurements, `static_status` is their verdict and `status` includes travel.
+`path` records a lower bound for a clear path, a failing pose, or an unresolved
+interval. Fractions run from 0 (start) to 1 (installed). A failing fraction
+is a witness, not necessarily the earliest collision. The private path files
+hold the ordered measurements. `--replay` recomputes the path and checks
+those files as well as the audit and images.
+
+Sections of a failing pair show the witness pose when available. A clear
+replacement is shown at the original witness pose for comparison. Otherwise
+sections show the installed parts. The optional `offsets_mm` follow the row's
+`parts` order. This checks one specified straight path, not rotation, assembly
+order, sliding contact, thread engagement, or whether another route exists.
 
 ## Resumable offline design review
 

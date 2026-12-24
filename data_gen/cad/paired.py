@@ -86,21 +86,38 @@ def compare(before, after):
     return _render(before, after, [a["step_sha256"], b["step_sha256"]], queries)
 
 
-def overlay(first, second, queries):
+def overlay(first, second, queries, *, offsets=None):
     """Display two co-registered solids, highlighting shared pixels, not certifying fit."""
     with TemporaryDirectory() as tmp:
         a, b = Path(tmp) / "a.step", Path(tmp) / "b.step"
         a.write_bytes(first)
         b.write_bytes(second)
         hashes = [sha256(raw).hexdigest() for raw in (first, second)]
-        return _render(a, b, hashes, queries, assembly=True)
+        return _render(a, b, hashes, queries, assembly=True, offsets=offsets)
 
 
-def _render(before, after, hashes, queries, *, assembly=False):
+def _render(before, after, hashes, queries, *, assembly=False, offsets=None):
     offset = 0
 
+    def local(index):
+        if offsets is None:
+            return queries
+        # A translated solid can be sectioned by shifting the world query
+        # into its own frame. Both rasters still share the same pixel grid.
+        return [
+            {
+                **q,
+                "focus_mm": [
+                    x - d for x, d in zip(q["focus_mm"], offsets[index], strict=True)
+                ],
+            }
+            for q in queries
+        ]
+
     def sample():
-        return sections(before, hashes[0], queries), sections(after, hashes[1], queries)
+        return sections(before, hashes[0], local(0)), sections(
+            after, hashes[1], local(1)
+        )
 
     try:
         first, second = sample()
@@ -149,6 +166,8 @@ def _render(before, after, hashes, queries, *, assembly=False):
         "png_sha256": sha256(image).hexdigest(),
     }
     if assembly:
+        if offsets is not None:
+            report["offsets_mm"] = offsets
         return {**report, "shared_pixels": int((first & second).sum())}, image
     return {
         **report,

@@ -40,6 +40,31 @@ def check_bytes(first, second, minimum):
         if path.is_symlink() or not path.is_file() or path.stat().st_size > 4096:
             raise ValueError("missing fit evidence")
         result = loads(path.read_bytes())
+    return {
+        **result,
+        "status": verdict(result, minimum),
+        "minimum_mm": minimum,
+        "step_sha256": hashes,
+        "manufacturing_qualified": False,
+    }
+
+
+def validate_distance(result):
+    distance = result["distance_mm"]
+    if (
+        type(distance) not in (float, int)
+        or not math.isfinite(distance)
+        or distance < 0
+        or not isinstance(result["nearest_mm"], list)
+        or len(result["nearest_mm"]) != 2
+        or not all(map(_point, result["nearest_mm"]))
+        or not math.isclose(math.dist(*result["nearest_mm"]), distance, abs_tol=1e-6)
+    ):
+        raise ValueError("inconsistent fit distance")
+    return distance
+
+
+def verdict(result, minimum):
     distance = result["distance_mm"]
     overlap = result["overlap_mm3"]
     if overlap is None:
@@ -62,34 +87,20 @@ def check_bytes(first, second, minimum):
             )
         ):
             raise ValueError("invalid clash witness")
-        status = "interference" if proof else "unverified"
-    elif set(result) != {"distance_mm", "overlap_mm3", "nearest_mm"} or not all(
-        type(v) in (float, int) and math.isfinite(v) and v >= 0
-        for v in (overlap, distance)
+        return "interference" if proof else "unverified"
+    if (
+        set(result) != {"distance_mm", "overlap_mm3", "nearest_mm"}
+        or type(overlap) not in (float, int)
+        or not math.isfinite(overlap)
+        or overlap < 0
     ):
         raise ValueError("invalid fit evidence")
-    elif (
-        not isinstance(result["nearest_mm"], list)
-        or len(result["nearest_mm"]) != 2
-        or not all(map(_point, result["nearest_mm"]))
-        or not math.isclose(math.dist(*result["nearest_mm"]), distance, abs_tol=1e-6)
-    ):
-        raise ValueError("inconsistent fit distance")
-    elif overlap > 0:
-        status = "interference"
-    elif distance <= 1e-6:
-        status = "contact_or_unresolved"
-    elif distance < minimum:
-        status = "insufficient_clearance"
-    else:
-        status = "clear"
-    return {
-        **result,
-        "status": status,
-        "minimum_mm": minimum,
-        "step_sha256": hashes,
-        "manufacturing_qualified": False,
-    }
+    validate_distance(result)
+    if overlap > 0:
+        return "interference"
+    if distance <= 1e-6:
+        return "contact_or_unresolved"
+    return "insufficient_clearance" if distance < minimum else "clear"
 
 
 def _point(point):
