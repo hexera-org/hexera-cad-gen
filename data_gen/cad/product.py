@@ -225,9 +225,13 @@ def build(folder, program, task):
     }
 
 
-def assemble(folder, rows, *, solids=None, filename="assembly.step", output=None):
+def assemble(
+    folder, rows, *, solids=None, filename="assembly.step", output=None, journals=False
+):
     names = list(rows)
     request = {"hashes": [r["step_sha256"] for r in rows.values()]}
+    if journals:
+        request["journals"] = True
     if output is not None:
         request["output"] = {"index": names.index(output[0]), "point_mm": output[1]}
     with TemporaryDirectory() as tmp:
@@ -273,6 +277,8 @@ def assemble(folder, rows, *, solids=None, filename="assembly.step", output=None
         if status != "clear":
             raise ValueError("overlapping or unresolved product interface")
         row["parts"] = [names[i] for i in pair]
+    if journals:
+        report["walls"] = dict(zip(names, report["walls"], strict=True))
     (folder / filename).write_bytes(step)
     return report
 

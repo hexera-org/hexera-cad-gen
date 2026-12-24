@@ -20,6 +20,11 @@ For a [moving product](docs/products.md#installed-parts-and-motion), try
 `./data-gen cad-product /tmp/guide examples/guide-carriage.json`. Open the
 neutral and limit STEP assemblies to inspect the same parts at each stop.
 
+For a closed loop, see [four-bar control linkage](docs/fourbar.md). The
+actuator angle drives the mechanism. Hexera recovers the link lengths from
+the installed STEP, solves the pushrod and rocker poses, and checks the
+resulting motion rather than prescribing the control-surface angle.
+
 See [engineering review workflows](docs/engineering.md) for vision packets,
 requirements-to-measurement plans, static assembly fit, private reusable
 recipes and the mechanical inspection diagnostics. Use

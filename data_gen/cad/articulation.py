@@ -9,6 +9,10 @@ from . import attachment, critic, fit, insertion, journal, language, placement
 
 
 def contract(item, parts, env):
+    if isinstance(item, dict) and item.get("kind") == "fourbar":
+        from . import fourbar
+
+        return fourbar.contract(item, parts, env)
     if not isinstance(item, dict) or item.get("kind") not in ("revolute", "prismatic"):
         raise ValueError("unsupported motion")
     rotating = item["kind"] == "revolute"
@@ -224,6 +228,10 @@ def _travel(output, neutral, limits):
 
 
 def check(work, report, frames, motion):
+    if motion and motion.get("kind") == "fourbar":
+        from . import linkage
+
+        return linkage.check(work, report, frames, motion)
     from .product import assemble
 
     members = report["members"]

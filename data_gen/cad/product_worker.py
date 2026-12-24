@@ -28,8 +28,8 @@ def signature(bodies):
     return sorted(rows, key=lambda r: tuple(round(v, 6) for v in r[:4]))
 
 
-def output_vertex(bodies, signature_row, point):
-    """Recover a unique member and vertex after compound reimport, never by tag."""
+def identify(bodies, signature_row):
+    """Recover a unique member after compound reimport, never by tag."""
     matches = []
     for body in bodies:
         row = signature([body])[0]
@@ -42,8 +42,13 @@ def output_vertex(bodies, signature_row, point):
         ):
             matches.append(body)
     if len(matches) != 1:
-        raise ValueError("ambiguous output body")
-    vertices = set(gmsh.model.getBoundary(matches, recursive=True, oriented=False))
+        raise ValueError("ambiguous assembly body")
+    return matches[0]
+
+
+def output_vertex(bodies, signature_row, point):
+    member = identify(bodies, signature_row)
+    vertices = set(gmsh.model.getBoundary([member], recursive=True, oriented=False))
     points = [gmsh.model.getValue(*v, []).tolist() for v in vertices if v[0] == 0]
     close = [p for p in points if math.dist(p, point) <= 1e-5]
     if len(close) != 1:
@@ -69,6 +74,8 @@ def check(root, request):
     if len(gmsh.model.getEntities()) > 50000:
         raise ValueError("product too complex")
     before = signature(parts)
+    if request.get("journals"):
+        signatures = [signature([part])[0] for part in parts]
     if "output" in request:
         target = request["output"]
         selected = signature([parts[target["index"]]])[0]
@@ -86,6 +93,14 @@ def check(root, request):
         ):
             raise ValueError("assembly roundtrip mismatch")
     output = {}
+    if request.get("journals"):
+        from . import journal_worker
+
+        bodies = gmsh.model.getEntities(3)
+        ordered = [identify(bodies, row) for row in signatures]
+        if len(set(ordered)) != len(parts):
+            raise ValueError("ambiguous journal members")
+        output["walls"] = [journal_worker.walls(body) for body in ordered]
     if "output" in request:
         output["vertex_mm"] = output_vertex(
             gmsh.model.getEntities(3), selected, target["point_mm"]
