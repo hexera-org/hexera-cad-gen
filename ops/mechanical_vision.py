@@ -278,6 +278,16 @@ def score(root, *, responses=False):
                 answers[name].append(response_label(packet, reply))
     else:
         answers = loads((root / "answers.json").read_bytes())
+    return evaluate(
+        root,
+        manifest,
+        answers,
+        root / ("response-score.json" if responses else "score.json"),
+    )
+
+
+def evaluate(root, manifest, answers, destination):
+    """Only open private truth after the complete set of predictions is frozen."""
     if answers.keys() != manifest["public"].keys() or any(
         not isinstance(row, list)
         or len(row) != 3
@@ -324,7 +334,7 @@ def score(root, *, responses=False):
         ),
     }
     write(
-        root / ("response-score.json" if responses else "score.json"),
+        destination,
         {"summary": summary, "rows": rows, "answers_id": key(answers)},
     )
     return summary

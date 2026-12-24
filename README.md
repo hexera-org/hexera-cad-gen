@@ -14,6 +14,8 @@ to check all pairs of co-registered component families and verify a scoped
 replacement across their joint parameter grid. Add
 [`--insert PART DX DY DZ`](docs/engineering.md#straight-insertion) to check
 one straight insertion from a starting offset to the installed STEP pose.
+For a network-isolated model diagnostic on rendered CAD sheets, see
+[local vision inference](docs/engineering.md#local-vision-inference-experimental-no-api).
 
 ## Generate from scratch
 

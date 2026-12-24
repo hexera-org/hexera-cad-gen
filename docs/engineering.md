@@ -289,3 +289,59 @@ The rectangular-tooth wheel, radial impeller and counterbored insert blank
 are illustrative. `fit_trials` separately builds helical external and internal
 profiles, reversed and smooth controls and a plain pin/sleeve assembly. The
 helices are interpolated triangular ridges, not standard production threads.
+
+### Local vision inference (experimental, no API)
+
+`ops.local_vision` scores the 18 shuffled examples from `ops.mechanical_vision`
+with a local checkpoint. Use the CAD interpreter, a trusted read-only model
+snapshot and a **new** private output directory. No weights are bundled or
+downloaded. The runner accepts only the four BF16 shards and tokenizer pinned
+by SHA-256 for `mistralai/Ministral-3-8B-Reasoning-2512`, snapshot
+`f92c85ca4ef2ea45cb3f5ac7445ff8243a997460`.
+
+```sh
+python -B -m ops.local_vision run /private/snapshot /private/vision /private/local-results
+python -B -m ops.local_vision score /private/vision /private/local-results
+```
+
+The host checks the public packet identities and passes only a fixed question,
+public brief, panel order and RGB pixels to a network-isolated process. The
+worker sees its own source, runtime and pinned weights, not the fixture code,
+prior decisions, private labels, credentials or STEP files. Each row is an
+independent sequence; rows in a family share matrix operations but not
+attention. A red/blue visual control runs before the six batches. CPU inference
+streams tensors from disk, so expect multiple reads of the checkpoint.
+
+This is a custom NumPy implementation for this diagnostic, **not** the
+vendor runtime. It uses short ASCII prompts, bilinear resizing to 504 x 168,
+FP32 computation on BF16 weights, an approximate GELU, and an empty reasoning
+prefix followed by `Answer:`. It scores the five space-prefixed letter tokens
+for correct, missing, misplaced, wrong size or blocked. It does not generate
+free-form explanations, request details, localize defects or abstain. Raw
+scores are not calibrated probabilities. No claim of equivalence to a
+different tokenizer, image processor, precision or decoding strategy.
+
+`inference.json` records worker and input digests, timings and logits.
+`answers.json` is written only after all predictions finish. The separate
+scoring command checks the inputs and choices before opening the private
+labels and rebuilding STEP controls. `score.json` goes in the local results
+directory, never the source campaign. These checks detect accidental changes,
+not a malicious operator. Scores are not Astra responses or release evidence.
+
+For a narrower advisory question, use `bores` with a single **reviewer ticket
+directory** and one to four expected hole centers in world X,Y millimeters:
+
+```sh
+python -B -m ops.local_vision bores /private/snapshot /private/run/"$TICKET" /private/crops \
+  --site 9 9 --site 9 33 --site 45 9 --site 45 33
+```
+
+This mode is only for blue plates with circular, background-colored openings
+in the sampled top view. Each site yields a 56-pixel square crop enlarged to
+112 pixels. Pick sites whose expected opening fits comfortably inside that
+crop. The model scores hole versus solid; the host projects the sites and
+maps exactly one negative answer to a `missing` suspicion. Zero or multiple
+negative answers give `unverified`, never whole-part approval. Inspect the
+ticket and `decision.json` yourself before any manual reply. The command
+does not resume a session or edit geometry. A visible circle cannot establish
+bore depth, an exact diameter or through connectivity.
