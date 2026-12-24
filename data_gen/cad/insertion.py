@@ -122,9 +122,14 @@ def sweep_bound(plan, bounds):
 
 def _length(start):
     if isinstance(start, dict):
-        length = abs(math.radians(start["start_deg"])) * start["radius_bound_mm"]
+        if set(start) == {"travel_bound_mm"}:
+            length = start["travel_bound_mm"]
+            if type(length) not in (int, float):
+                raise ValueError("invalid travel bound")
+        else:
+            length = abs(math.radians(start["start_deg"])) * start["radius_bound_mm"]
         if not math.isfinite(length) or length <= 0:
-            raise ValueError("invalid angular travel bound")
+            raise ValueError("invalid travel bound")
         return length
     return math.hypot(*start)
 
@@ -145,14 +150,15 @@ def trace(start, minimum, probe):
         if t in (0, 1) or "overlap_mm3" in result:
             status = fit.verdict(result, minimum)
             if status != "clear":
+                pose = {}
+                if not isinstance(start, dict):
+                    pose["offset_mm"] = offset_at(start, t)
+                elif "start_deg" in start:
+                    pose["rotation"] = rotation_pose(start, t)
                 return {
                     "status": status,
                     "fraction": t,
-                    **(
-                        {"rotation": rotation_pose(start, t)}
-                        if isinstance(start, dict)
-                        else {"offset_mm": offset_at(start, t)}
-                    ),
+                    **pose,
                     "measurement": result,
                 }
         elif set(result) != {"distance_mm", "nearest_mm"}:

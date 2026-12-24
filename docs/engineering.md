@@ -281,6 +281,75 @@ pose witnesses and overlays. The same uncertainty rules and 513-pose cap
 apply. A prescribed sweep is not a joint solver, proof of contact, a coupled
 motion check or evidence that a hinge can be manufactured.
 
+### Offset slider-crank
+
+`cad-crank` takes four single-solid STEP files and a JSON contract. Unlike
+`cad-assembly`, the moving parts use **local** XY frames. Z coordinates are
+shared. The crank and rod each have two complete Z through bores: the first
+centered at the local origin, the second on the positive X axis. The slider
+has one Z through bore at its local origin. The fixture stays in world
+coordinates. The crank pivots at world XY zero and turns counterclockwise
+from +X. The rod's first bore follows the crank tip, its second the slider.
+The slider stays to the right of the crank tip on the declared horizontal
+guide and does not rotate.
+
+```sh
+./data-gen cad-crank /private/sweep /private/crank.step /private/rod.step \
+  /private/slider.step /private/fixture.step /private/limits.json
+```
+
+Example contract for 10 mm crank spacing, 40 mm rod spacing and R2 bores:
+
+```json
+{"stroke_mm":[20,21],"guide_x_mm":[27,50],"guide_y_mm":10,
+ "max_rod_deg":31,"return_ratio":[1.08,1.11],"minimum_mm":0.4,
+ "pin_radius_mm":1.9,"radial_gap_mm":[0.05,0.15]}
+```
+
+For measured crank radius `r`, rod length `L` and signed guide offset `h`,
+`L > r + |h|` is required. Slider pin X extrema are
+`sqrt((L ± r)^2 - h^2)`. The ratio compares the longer and shorter strokes
+**in time** at constant input speed. The audit gives separate extension and
+retraction angles and the maximum absolute rod angle from +X. Inclusive
+dimensional and timing comparisons use a numerical tolerance of 1e-6.
+
+All six pairs must clear. Disjoint Z layers provide a constant lower bound.
+For other pairs, the verifier bounds the displacement of both bodies over
+each angular interval and subdivides uncertain intervals. With
+`p = sqrt(L^2 - (|h| + r)^2)`, the absolute rod rotation per input radian
+is at most `r/p`. Points within distance `D` of the first rod pivot travel
+at most `r + D*r/p` per input radian. The corresponding slider bound uses
+`D=L`. `--replay` recomputes the poses and measurements, checks complete
+interval coverage and compares the private audit. A failed path includes
+the witness fraction and transforms `[x_mm,y_mm,angle_rad]` in crank, rod,
+slider order when available. Incomplete coverage cannot return `clear`.
+
+The joints are ideal. The clearance check compares the measured hole radii
+with a specified pin radius, not physical fasteners. The guide is a motion
+constraint, not another solid. There is no binding-under-load, strength,
+friction or manufacturing qualification.
+
+`ops.crank_pilot` is a **paid**, synthetic sizing experiment. `run` requires
+a new external directory and `--send-synthetic --approve-cents 77` for
+three requests together. The model supplies the spacings, width and bore
+radius. A fixed compiler builds the links, slider and post. `score` and
+`replay` run offline. The eight spacing/offset error corners check kinematics,
+not perturbed solid clearance. Bore and web limits are checked separately.
+`stress` additionally rebuilds and sweeps the eight corner assemblies per
+design with all bores at their small-radius limit. These are discrete
+checks, not an enclosure of every intermediate dimensional combination.
+
+The offline `obstruct` and `replay-obstruct` actions move the fixture inward,
+leaving the original links unchanged. This is a separate challenge, not a
+change to the initial score. `ops.crank_repair run` is a second **paid**
+experiment, separately gated by `--send-sections --approve-cents 77`. It
+accepts only the pinned synthetic drawings, collision report and regenerated
+witness images. Each witness is a rod-local section with the circular post
+transformed into that frame. The model may remove one rectangular edge notch
+between the pivots. Offline `score` and `replay` check edit locality, nominal
+motion and all eight rebuilt corners against the relocated post. A collision
+witness is not necessarily the closest approach or the earliest collision.
+
 ### Eccentric cam and roller
 
 `cad-cam` checks one co-registered STEP pair with **intentional geometric

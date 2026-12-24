@@ -86,6 +86,13 @@ def main(argv=None):
     cam.add_argument("roller", type=Path)
     cam.add_argument("contract", type=Path)
     cam.add_argument("--replay", action="store_true")
+    crank = commands.add_parser(
+        "cad-crank",
+        help="check coupled crank, connecting rod and slider motion against a stationary fixture",
+    )
+    for arg in ("directory", "crank", "rod", "slider", "fixture", "contract"):
+        crank.add_argument(arg, type=Path)
+    crank.add_argument("--replay", action="store_true")
     assembly = commands.add_parser(
         "cad-assembly",
         help="replay sessions and check static fit, straight insertion or fixed-axis rotation",
@@ -353,6 +360,15 @@ def main(argv=None):
             result, image = compare(caller / args.before, caller / args.after)
             with (caller / args.image).open("xb") as stream:
                 stream.write(image)
+        elif args.command == "cad-crank":
+            from data_gen.cad import crank
+
+            result = crank.run(
+                caller / args.directory,
+                [caller / getattr(args, k) for k in crank.PARTS],
+                _input(caller / args.contract),
+                replay=args.replay,
+            )
         elif args.command == "cad-cam":
             from data_gen.cad.cam import run as check_cam
 
@@ -546,7 +562,7 @@ def main(argv=None):
         )
     if args.command == "cad-cam":
         return int(result["status"] != "verified_contact")
-    if args.command in ("cad-fit", "cad-assembly"):
+    if args.command in ("cad-fit", "cad-assembly", "cad-crank"):
         return int(result["status"] != "clear")
     if args.command == "cad-plan":
         return int(result["status"] not in ("planned", "sampled"))
