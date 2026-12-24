@@ -80,7 +80,7 @@ def count(body):
         connection.close()
 
 
-def receipt(reply, body):
+def receipt(reply, body, *, maximum=OUTPUT_CAP):
     # Validate newer cache-write details without relaxing the shared wire contract.
     normalized = deepcopy(reply)
     usage = normalized["usage"]
@@ -104,7 +104,7 @@ def receipt(reply, body):
         identity=body["metadata"]["data_gen_request"],
         model=astra.MODEL,
         incoming=usage["input_tokens"],
-        maximum=OUTPUT_CAP,
+        maximum=maximum,
     )
     if not 0 < result["input"] <= INPUT_CAP:
         raise ledger.Halt("unexpected input usage")
@@ -126,16 +126,19 @@ def dispatch(book, job):
 
 def metered(book, name, i, body, stage):
     """Settle token usage before releasing any output to the caller."""
+    maximum = book.state["limits"]["max_output"]
     if (
         book.state["limits"]["input_rate"] != LIMITS["input_rate"]
         or book.state["limits"]["output_rate"] != LIMITS["output_rate"]
-        or book.state["limits"]["max_output"] != OUTPUT_CAP
+        or type(maximum) is not int
+        or not (maximum == OUTPUT_CAP or (stage == "author" and maximum == 2048))
         or book.state["limits"]["micro_usd"] > LIMITS["micro_usd"]
         or book.state["limits"]["calls"] > LIMITS["calls"]
         or body.get("truncation") != "disabled"
         or body.get("reasoning") != {"effort": "low"}
         or body.get("model") != astra.MODEL
-        or body.get("max_output_tokens") != OUTPUT_CAP
+        or type(body.get("max_output_tokens")) is not int
+        or body["max_output_tokens"] != maximum
         or body.get("service_tier") != "default"
         or body.get("tools") != []
         or body.get("store") is not False
@@ -188,7 +191,7 @@ def metered(book, name, i, body, stage):
         record["output"] = [{"type": item["type"]} for item in reply.get("output", [])]
         entry["receipt"] = record
         entry["response_digest"] = key(reply)
-        usage = receipt(reply, body)
+        usage = receipt(reply, body, maximum=maximum)
         if any(c.get("provider_id") == usage["provider_id"] for c in calls):
             raise ledger.Halt("duplicate receipt")
         entry.update(
@@ -206,7 +209,7 @@ def metered(book, name, i, body, stage):
 
 
 def _verify_call(entry, body, case, stage):
-    usage = receipt(entry["receipt"], body)
+    usage = receipt(entry["receipt"], body, maximum=body["max_output_tokens"])
     if (
         entry["state"] != "settled"
         or entry["stage"] != stage

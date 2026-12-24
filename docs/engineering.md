@@ -342,6 +342,62 @@ nominal STEP files and their editable JSON histories in a new directory,
 including control models when applicable. The cases are bounded boxes
 and axial cylinders, not arbitrary sketches, assemblies or machining tests.
 
+### Adjustable motor mount pilot
+
+`ops.mount_pilot` asks for a dimensioned layout rather than a copy of a
+reference solid. There are three built-in synthetic briefs, with two square
+motor envelopes per brief. The architecture is fixed: a base, a translating
+plate and four studs. The model chooses stock dimensions, stud locations,
+and the coordinates and radii of every cut. The host turns numeric drawings
+into editable box/cylinder features. The motors and studs are **test
+fixtures**, not model-designed products.
+
+Pick one offline freeze command and use a separate new owner-only directory
+for each campaign. `freeze` minimizes stock subject to nominal constraints;
+`freeze-reserve` adds explicit margins and a guide-slot placement error.
+Both use 1,024 output tokens and a 31-cent cap. `freeze-extended` repeats
+the margin brief with 2,048 output tokens and a 47-cent cap. `freeze-compact`
+uses the same limits and adds a secondary target of less than 115% of the
+original stock volume. It sends only the baseline volumes, not the earlier
+designs. `freeze-decimal` retains the compact target and cap but requires a
+0.1 mm drawing grid and 0.6 mm radial guide clearance after the shift. Each
+campaign is a separate experiment, not a continuation of a truncated answer.
+Incomplete output is scored as a failure. Only `canary` and `finish` contact the provider. They
+send built-in text, not images or private files. Check the first receipt
+before authorizing `finish`. Both paid commands share the frozen run cap.
+
+```sh
+python -B -m ops.mount_pilot freeze-extended /private/mount
+python -B -m ops.mount_pilot canary /private/mount --approve-cents 47 --send-synthetic-briefs
+python -B -m ops.mount_pilot finish /private/mount --approve-cents 47 --send-synthetic-briefs
+python -B -m ops.mount_pilot score /private/mount
+python -B -m ops.mount_pilot replay /private/mount
+python -B -m ops.mount_pilot stress-step /private/mount
+```
+
+`score` checks both plates for interface coverage, edge and inter-cut
+ligaments, guide head containment and driver clearance. Reimported STEP
+checks include volume, openings, void probes and vertical cutter access at
+hole and slot-end centers (R1.5, 12 mm stickout). This is not a toolpath.
+`replay` rebuilds the score, pairwise path evidence, STEP models and history
+sidecars. A missing or different result is an error, not a new paid call.
+
+The loose-state fixture separates mating faces by 0.5 mm. Adjustment uses
+the same displacement for carriage and motor, so their mutual clearance
+is constant. Each moves relative to the base and four fixed studs. Service
+tests a 40 mm vertical lift at both ends and the middle of travel, with
+flange screws removed. Each design has 15 adjustment and 36 service pair
+paths. Continuous translation checks require 0.2 mm separation. The base
+anchors are assumed flush, not modeled. The tests omit thread engagement,
+clamping, load, belt and pulley geometry, wiring and structural strength.
+
+`stress` shifts only the guide-slot pattern as a group, using the eight
+nonzero combinations of -0.25, 0 and +0.25 mm in X and Y. `stress-step`
+also builds each shifted slide and checks all four stud paths. A clear
+0.2 mm motion check does **not** waive the drawing's 0.5 mm radial guide
+clearance or 3 mm web minimum. These are separate tests, not a complete
+tolerance analysis. No mount is manufacturing-qualified.
+
 ## Vision and diagnostics
 
 `data_gen.cad.astra.VisionReviewer` adapts the [critic protocol](viewport.md)

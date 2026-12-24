@@ -141,6 +141,28 @@ class PilotTests(unittest.TestCase):
             self.assertNotIn("label", entry)
             self.assertEqual(book.usage()["unknown"], 0)
 
+    def test_extended_output_is_author_only_and_fully_reserved(self):
+        wire = {**self.body, "max_output_tokens": 2048}
+        limits = {**pilot.LIMITS, "max_output": 2048}
+        with ledger.session(self.root, {"limits": limits}) as book:
+            for body, stage in ((wire, "reviewer"), (self.body, "author")):
+                with self.assertRaises(ledger.Halt):
+                    pilot.metered(book, "mount", 0, body, stage)
+            self.count.assert_not_called()
+
+            def transport(*_):
+                self.assertEqual(
+                    ledger.restore(book.path)["calls"][0]["micro_usd"], 153600
+                )
+                reply = response(wire)
+                reply["usage"].update(output_tokens=1800, total_tokens=2900)
+                return reply
+
+            self.post.side_effect = transport
+            _, entry = pilot.metered(book, "mount", 0, wire, "author")
+            pilot._verify_call(entry, wire, ["mount", 0], "author")
+            self.assertEqual(book.usage()["micro_usd"], 117500)
+
     def test_cache_writes_and_receipt_binding(self):
         answer = response(self.body)
         self.assertEqual(pilot.receipt(answer, self.body)["writes"], 100)
