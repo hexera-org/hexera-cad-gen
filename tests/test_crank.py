@@ -97,7 +97,12 @@ class CrankTests(unittest.TestCase):
         ]
         for h in (-15, 0, 15):
             metrics = crank.kinematics(10, 40, h)
-            paths = list(crank.paths([{"bounds_mm": b} for b in boxes], metrics, 0.4))
+            parts = [{"bounds_mm": b} for b in boxes]
+            paths = list(crank.paths(parts, metrics, 0.4, tight=True))
+            loose = list(crank.paths(parts, metrics, 0.4))
+            self.assertLess(
+                paths[4][2]["travel_bound_mm"], loose[4][2]["travel_bound_mm"]
+            )
 
             def points(t, metrics=metrics):
                 result = []
@@ -197,6 +202,21 @@ class CrankTests(unittest.TestCase):
             )
 
     def test_zero_or_infinite_bound_rejected(self):
-        for bad in (0, float("inf")):
+        for bad in (0, True, float("inf")):
             with self.assertRaises(ValueError):
                 insertion.trace({"travel_bound_mm": bad}, 0.1, lambda _: None)
+
+    def test_tight_relieved_rod_coverage_and_stable_rebuild(self):
+        case = (*crank_pilot.CASES[2][:-1], [34, -6])
+
+        def build():
+            with TemporaryDirectory() as tmp:
+                return crank_pilot._perturb(
+                    Path(tmp), case, [18, 62, 2, 8.1], 6, relief=(-1, 15.5, 27, 1.2)
+                )
+
+        result = build()
+        self.assertEqual(result["status"], "clear")
+        self.assertLess(result["paths"][4]["poses"], insertion.LIMIT)
+        self.assertGreaterEqual(result["paths"][4]["lower_bound_mm"], 0.5)
+        self.assertEqual(result, build())

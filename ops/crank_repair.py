@@ -216,7 +216,8 @@ def evaluate(folder, i, blobs, case, drawing, answer, original):
 def score(root, *, replay=False):
     drawings, rows = inputs(root)
     answers = mount_concepts._restore(root / "relief", *prepare(root))
-    out = root / "relief/verification"
+    # Keep the original clock-dependent trial and its unresolved corner intact.
+    out = root / "relief/verification-v2"
     if replay:
         recipes.private(out)
     elif out.exists() or out.is_symlink():

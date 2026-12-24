@@ -86,7 +86,9 @@ def measure(folder, request):
     samples = []
     if metrics["status"] == "ready":
         minimum = rule["minimum_mm"]
-        for pair, gap, bound in crank.paths(parts, metrics, minimum):
+        for pair, gap, bound in crank.paths(
+            parts, metrics, minimum, tight=request.get("tight", False)
+        ):
             samples.append(
                 [] if gap is not None else sweep(bodies, pair, metrics, bound, minimum)
             )

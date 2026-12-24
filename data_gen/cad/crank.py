@@ -164,7 +164,7 @@ def check_limits(metrics, rule):
         failures.append("return_ratio")
 
 
-def paths(parts, metrics, minimum):
+def paths(parts, metrics, minimum, *, tight=False):
     """Bound every point's speed per radian, then add relative speeds per pair."""
     r, L, h = (metrics[k] for k in ("radius_mm", "length_mm", "offset_mm"))
     q = abs(h) + r
@@ -184,6 +184,17 @@ def paths(parts, metrics, minimum):
         r + L * r / projection,
         0.0,
     ]
+    if tight:
+        # Slider derivative = r*(-sin(theta) + cos(theta)*dy/dx).
+        # By Cauchy-Schwarz its magnitude is <= r*L/projection. A point
+        # on the pivot segment interpolates endpoint velocities. Only the
+        # residual distance to that segment needs the angular speed term.
+        x0, y0, _, x1, y1, _ = boxes[1]
+        residual = (
+            math.hypot(max(0, -x0, x1 - L), max(abs(y0), abs(y1))) + insertion.GUARD_MM
+        )
+        speeds[2] = r * L / projection
+        speeds[1] = min(speeds[1], speeds[2] + residual * r / projection)
     for i, j in PAIRS:
         gap = (
             max(boxes[i][2] - boxes[j][5], boxes[j][2] - boxes[i][5])
@@ -212,7 +223,9 @@ def verify(data, request):
     reports = []
     minimum = rule["minimum_mm"]
     for (pair, gap, bound), samples in zip(
-        paths(data["parts"], metrics, minimum), data["samples"], strict=True
+        paths(data["parts"], metrics, minimum, tight=request.get("tight", False)),
+        data["samples"],
+        strict=True,
     ):
         if gap is not None:
             if samples != []:
@@ -240,13 +253,17 @@ def verify(data, request):
     return {**metrics, "status": status, "paths": reports}
 
 
-def check(blobs, rule):
+def check(blobs, rule, *, tight=False):
     contract(rule)
+    if type(tight) is not bool:
+        raise ValueError("invalid motion bound selection")
     if len(blobs) != 4 or any(
         not isinstance(b, bytes) or not 0 < len(b) <= attachment.LIMIT for b in blobs
     ):
         raise ValueError("invalid linkage STEP inputs")
     request = {"step_sha256": [attachment.digest(b) for b in blobs], "contract": rule}
+    if tight:
+        request["tight"] = True
     with TemporaryDirectory() as tmp:
         folder = Path(tmp)
         for part, blob in zip(PARTS, blobs, strict=True):
@@ -269,12 +286,12 @@ def check(blobs, rule):
     }
 
 
-def run(root, files, rule, *, replay=False):
+def run(root, files, rule, *, replay=False, tight=False):
     if replay:
         recipes.private(root)
     elif root.exists() or root.is_symlink():
         raise ValueError("expected new crank audit directory")
-    audit = check([edits._step(f) for f in files], rule)
+    audit = check([edits._step(f) for f in files], rule, tight=tight)
     raw = attachment.encode(audit)
     if replay:
         if critic._artifact(root, "audit.json") != raw:

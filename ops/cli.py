@@ -93,6 +93,11 @@ def main(argv=None):
     for arg in ("directory", "crank", "rod", "slider", "fixture", "contract"):
         crank.add_argument(arg, type=Path)
     crank.add_argument("--replay", action="store_true")
+    crank.add_argument(
+        "--tight",
+        action="store_true",
+        help="use pivot interpolation for a tighter full-cycle displacement bound",
+    )
     assembly = commands.add_parser(
         "cad-assembly",
         help="replay sessions and check static fit, straight insertion or fixed-axis rotation",
@@ -368,6 +373,7 @@ def main(argv=None):
                 [caller / getattr(args, k) for k in crank.PARTS],
                 _input(caller / args.contract),
                 replay=args.replay,
+                tight=args.tight,
             )
         elif args.command == "cad-cam":
             from data_gen.cad.cam import run as check_cam

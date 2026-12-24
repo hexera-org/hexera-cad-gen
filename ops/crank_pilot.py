@@ -11,6 +11,7 @@ from data_gen import ledger
 from data_gen.cad import crank, critic, history, recipes
 from data_gen.isolation import ROOT
 from data_gen.program import number
+from data_gen.recheck import stable_step
 from data_gen.strict import key, loads
 
 from . import astra_pilot, grid_pilot, hinge_pilot, mechanical_vision, mount_concepts
@@ -310,7 +311,11 @@ def _perturb(folder, case, drawing, index, *, relief=None):
     files.append(
         mechanical_vision.make([("add", ["z", *case[-1], 5, 4, 2])], folder / "post")
     )
-    return crank.run(folder / "sweep", files, rule)
+    # Preview exports carry the kernel clock; stabilize only this header
+    # field before hashing and measuring. Retain the complete pose evidence.
+    return crank.check(
+        [stable_step(f.read_bytes()) for f in files], rule, tight=relief is not None
+    )
 
 
 def stress(root):

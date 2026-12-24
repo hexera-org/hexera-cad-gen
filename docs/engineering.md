@@ -319,7 +319,12 @@ each angular interval and subdivides uncertain intervals. With
 `p = sqrt(L^2 - (|h| + r)^2)`, the absolute rod rotation per input radian
 is at most `r/p`. Points within distance `D` of the first rod pivot travel
 at most `r + D*r/p` per input radian. The corresponding slider bound uses
-`D=L`. `--replay` recomputes the poses and measurements, checks complete
+`D=L`. Optional `--tight` instead bounds slider speed by `r*L/p` using
+the derivative of the slider position. Velocities on the rod pivot segment
+interpolate the two endpoint velocities, so only the maximum distance from
+the segment to the rod's bounding box corners needs an additional angular
+term. Both methods use the same clearance and 513-pose budget per pair.
+`--replay` recomputes the poses and measurements, checks complete
 interval coverage and compares the private audit. A failed path includes
 the witness fraction and transforms `[x_mm,y_mm,angle_rad]` in crank, rod,
 slider order when available. Incomplete coverage cannot return `clear`.
@@ -349,6 +354,9 @@ transformed into that frame. The model may remove one rectangular edge notch
 between the pivots. Offline `score` and `replay` check edit locality, nominal
 motion and all eight rebuilt corners against the relocated post. A collision
 witness is not necessarily the closest approach or the earliest collision.
+Repaired corner sweeps use `--tight` and retain full measurements under
+`relief/verification-v2`. Their STEP hashes normalize only the preview
+exporter's clock. Earlier clock-dependent results are not overwritten.
 
 ### Eccentric cam and roller
 
