@@ -25,6 +25,10 @@ actuator angle drives the mechanism. Hexera recovers the link lengths from
 the installed STEP, solves the pushrod and rocker poses, and checks the
 resulting motion rather than prescribing the control-surface angle.
 
+The [autonomous cassette study](docs/autodrive.md) tests complete model-authored
+assemblies, a correction from measured packaging failures, independent checks
+at two installation pitches and a separate tolerance study.
+
 See [engineering review workflows](docs/engineering.md) for vision packets,
 requirements-to-measurement plans, static assembly fit, private reusable
 recipes and the mechanical inspection diagnostics. Use
