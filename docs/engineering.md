@@ -155,7 +155,7 @@ in world mm, not at an absolute coordinate. For example:
 
 This moves the cartridge 50 mm in positive Y. Other parts remain installed.
 At every parameter setting, each pair involving the moving part must clear
-the entire translation. All static checks still apply. Without `--insert`
+the entire translation. All static checks still apply. Without either motion flag
 the command only tests the installed poses. The same insertion applies to
 both versions when checking a scoped replacement.
 
@@ -185,6 +185,75 @@ replacement is shown at the original witness pose for comparison. Otherwise
 sections show the installed parts. The optional `offsets_mm` follow the row's
 `parts` order. This checks one specified straight path, not rotation, assembly
 order, sliding contact, thread engagement, or whether another route exists.
+
+### Fixed-axis rotation
+
+Use `--rotate PART PX PY PZ AX AY AZ DEG` **instead of** `--insert` to sweep
+one rigid component about a stationary line. P is any point on the axis in
+world mm. A is the direction, normalized by the host. The signed starting
+angle in degrees follows the right-hand rule about A. The supplied STEP is
+the final, zero-angle pose. A 90-degree hinge about Y, with +X swinging
+toward +Z at the open pose, can be checked like this:
+
+```sh
+./data-gen cad-assembly /private/sweep --minimum-mm 0.5 \
+  --part lid /private/lid --part boss /private/boss \
+  --rotate lid 0 0 0 0 1 0 -90 --section 32 21 24 14
+```
+
+The path runs from the stated angle to zero (the same clearance test covers
+the reverse traversal). No shortest-arc wrapping: a signed full revolution
+is supported. Use a nonzero angle of magnitude 0.000001 through 360 degrees.
+The axis and pivot stay fixed across all settings and both repair stages.
+For each setting, the host bounds the rotation radius using all eight corners
+of the replayed solid's measured box, plus a numerical guard. The isolated
+worker cross-checks this against the imported solid and rotates fresh copies.
+The furthest point travels at most radius times angular change in radians.
+This arc bound replaces linear travel in the adaptive coverage test, including
+the host's independent interval merge; endpoint chord length is insufficient.
+
+Angular failure witnesses include the actual signed angle. Requested sections
+rotate the solid before slicing in world coordinates. A passing replacement
+is shown at the prior failure angle. `--replay` recomputes the measurements,
+pose witnesses and overlays. The same uncertainty rules and 513-pose cap
+apply. A prescribed sweep is not a joint solver, proof of contact, a coupled
+motion check or evidence that a hinge can be manufactured.
+
+### Hinged-cover experiment
+
+`ops.hinge_pilot` measures synthetic cover reliefs, not a physical hinge.
+The pivot is prescribed. Each case uses a 60 × 48 × 4 mm plate, one or
+two cylindrical obstructions, and a 0.5 mm minimum clearance. The first
+three cases require cuts; a fourth is a control. Both sides of the central
+28 mm band and the hinge root are protected by independent geometry checks
+and changes are restricted to removal in two edge windows.
+
+`canary` and `finish` are **paid** and share a 103-cent allowance for four
+independent, text-only drawing requests. Both require `--send-synthetic
+--approve-cents 103` and the same private external directory. Inspect the
+first receipt before continuing. `score` and `replay` are offline. `stress`
+and `replay-stress` test the same drawings with a larger pair of boss radii
+(3 and 3.5 mm instead of 2 and 2.5 mm). These are new requirements, not
+failures against the original brief.
+
+Only the hash-pinned synthetic drafts and stress audits qualify for the
+separate **paid** `correct` experiment (`--send-sections --approve-cents 77`).
+This sends the prior drawings and actual witness cross-sections and gap
+measurements for the three affected cases. It does not send the control.
+`check-corrections` checks material removal relative to the previous lids,
+not a fresh blank. `replay-corrections` rebuilds those checks offline. Use
+`margin` to rebuild the three corrected covers and check the tighter 0.8 mm
+gap at radii 2, 2.5, 3, 3.25 and 3.5 mm. These radii are shared across
+bosses, not independent positioning or radius errors. The separate offline
+`python -B -m ops.rotation_sweep` checks the verifier itself against 24
+analytical sphere paths, including tilted axes and full revolutions.
+Each campaign is write-once. No automatic resend on failure. Example:
+
+```sh
+python -B -m ops.hinge_pilot score /private/hinge
+python -B -m ops.hinge_pilot stress /private/hinge
+python -B -m ops.hinge_pilot replay-stress /private/hinge
+```
 
 ## Resumable offline design review
 

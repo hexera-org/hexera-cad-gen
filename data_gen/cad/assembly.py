@@ -1,4 +1,4 @@
-"""Replay-gated static fit and straight insertion of co-registered component families."""
+"""Replay-gated static fit and rigid motion of co-registered component families."""
 
 from itertools import combinations, product
 from math import comb, prod
@@ -53,6 +53,10 @@ class Component:
         local = {name: values[name] for name in self.axes}
         return competition._solid(self.candidate, self.index[key(local)])
 
+    def bounds(self, values):
+        local = {name: values[name] for name in self.axes}
+        return self.candidate[2][self.index[key(local)]]["bounds"]
+
 
 def _queries(sections):
     if len(sections) > 3:
@@ -81,9 +85,14 @@ def _measure(parts, grid, minimum, queries, folder, stage, plan, *, baseline=Non
             row = {**result, "values": values, "parts": [a, b]}
             stem = f"{stage}-{len(rows)}"
             offsets = None
+            rotations = None
             if plan and plan["part"] in (a, b):
                 moving = (a, b).index(plan["part"])
-                path, samples = travel.check(left, right, moving, plan, minimum, result)
+                rotating = "start_deg" in plan
+                bounds = parts[plan["part"]].bounds(values) if rotating else None
+                path, samples = travel.check(
+                    left, right, moving, plan, minimum, result, bounds=bounds
+                )
                 filename = f"{stem}-path.json"
                 (folder / filename).write_bytes(attachment.encode(samples))
                 row["path"] = {**path, "evidence": filename}
@@ -92,17 +101,23 @@ def _measure(parts, grid, minimum, queries, folder, stage, plan, *, baseline=Non
                     row["status"] = path["status"]
                 # Compare a clear revision at the prior witness pose rather
                 # than showing an unrelated image of the installed parts.
-                pose = path.get("offset_mm")
+                field = "rotation" if rotating else "offset_mm"
+                pose = path.get(field)
                 if baseline is not None and path["status"] == "clear":
                     previous = baseline[len(rows)]
                     if previous["parts"] != [a, b] or previous["values"] != values:
                         raise ValueError("mismatched pose reference")
-                    pose = previous["path"].get("offset_mm")
-                if pose is not None:
+                    pose = previous["path"].get(field)
+                if pose is not None and rotating:
+                    rotations = [None, None]
+                    rotations[moving] = pose
+                elif pose is not None:
                     offsets = [[0, 0, 0], [0, 0, 0]]
                     offsets[moving] = pose
             if queries:
-                report, image = paired.overlay(left, right, queries, offsets=offsets)
+                report, image = paired.overlay(
+                    left, right, queries, offsets=offsets, rotations=rotations
+                )
                 if report["step_sha256"] != result["step_sha256"] or report[
                     "png_sha256"
                 ] != attachment.digest(image):
@@ -151,7 +166,7 @@ def _evaluate(parts, grid, minimum, queries, folder, replace, rule, plan):
         "manufacturing_qualified": False,
     }
     if plan:
-        audit["insertion"] = plan
+        audit["rotation" if "start_deg" in plan else "insertion"] = plan
     before = _measure(parts, grid, minimum, queries, folder, "original", plan)
     audit.update(original=before, status=_status(before))
     if replace is None:
@@ -198,6 +213,7 @@ def run(
     scope=None,
     sections=(),
     insertion=None,
+    rotation=None,
     replay=False,
 ):
     """Operator-only: no component source, private gauges or paths in the receipt."""
@@ -212,7 +228,13 @@ def run(
         raise ValueError("one named replacement and a bounded repair scope required")
     rule = critic.RepairScope(scope).rule if scope is not None else None
     queries = _queries(sections)
-    plan = travel.contract(paths, insertion)
+    if rotation is not None and insertion is not None:
+        raise ValueError("provide a single motion")
+    plan = (
+        travel.rotation_contract(paths, rotation)
+        if rotation is not None
+        else travel.contract(paths, insertion)
+    )
     sources = list(paths.values())
     if replace is not None:
         sources.append(replace[1])

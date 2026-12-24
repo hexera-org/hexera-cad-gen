@@ -2,6 +2,7 @@
 
 import json
 import math
+from itertools import chain
 from pathlib import Path
 
 import gmsh
@@ -16,10 +17,15 @@ def witness(a, b):
     occ = m.occ
     boxes = np.array([m.getBoundingBox(*body) for body in (a, b)])
     lo, hi = boxes[:, :3].max(axis=0), boxes[:, 3:].min(axis=0)
-    h = float(min(hi - lo)) * 0.002
-    if h < 0.005:
+    width = float(min(hi - lo))
+    # The old proportional size skipped any overlap box below 2.5 mm.
+    # Keep the numerical floor, but allow that cube in a smaller box.
+    h = max(0.005, width * 0.002)
+    if not math.isfinite(width) or width <= 2 * h:
         return None
-    for p in np.ndindex(15, 15, 15):
+    # Try the center first: on curved surfaces the first inside grid point
+    # can be too close to a boundary to contain the entire cube.
+    for p in chain([(7, 7, 7)], np.ndindex(15, 15, 15)):
         center = lo + (hi - lo) * (np.array(p) + 0.5) / 15
         if not all(m.isInside(*body, center) for body in (a, b)):
             continue

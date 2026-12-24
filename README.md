@@ -13,7 +13,9 @@ recipes and the mechanical inspection diagnostics. Use
 to check all pairs of co-registered component families and verify a scoped
 replacement across their joint parameter grid. Add
 [`--insert PART DX DY DZ`](docs/engineering.md#straight-insertion) to check
-one straight insertion from a starting offset to the installed STEP pose.
+one straight insertion from a starting offset to the installed STEP pose,
+or [`--rotate PART PX PY PZ AX AY AZ DEG`](docs/engineering.md#fixed-axis-rotation)
+to check a signed rotation about a fixed world axis.
 For a network-isolated model diagnostic on rendered CAD sheets, see
 [local vision inference](docs/engineering.md#local-vision-inference-experimental-no-api).
 

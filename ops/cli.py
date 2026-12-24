@@ -79,19 +79,27 @@ def main(argv=None):
     fit.add_argument("--minimum-mm", type=float, required=True)
     assembly = commands.add_parser(
         "cad-assembly",
-        help="replay component sessions and check static fits or a straight insertion across the grid",
+        help="replay sessions and check static fit, straight insertion or fixed-axis rotation",
     )
     assembly.add_argument("directory", type=Path)
     assembly.add_argument(
         "--part", nargs=2, metavar=("NAME", "SESSION"), action="append", required=True
     )
     assembly.add_argument("--minimum-mm", type=float, required=True)
-    assembly.add_argument(
+    motion = assembly.add_mutually_exclusive_group()
+    motion.add_argument(
         "--insert",
         nargs=4,
         metavar=("PART", "DX", "DY", "DZ"),
         action="append",
         help="translate one part from this starting offset in mm to its STEP pose",
+    )
+    motion.add_argument(
+        "--rotate",
+        nargs=8,
+        action="append",
+        metavar=("PART", "PX", "PY", "PZ", "AX", "AY", "AZ", "DEG"),
+        help="rotate one part from a signed starting angle to its STEP pose about a world-space pivot and axis",
     )
     assembly.add_argument("--replace", nargs=2, metavar=("NAME", "NEW_SESSION"))
     assembly.add_argument("--repair-scope", type=Path)
@@ -334,6 +342,15 @@ def main(argv=None):
             from data_gen.cad import assembly
 
             insertion = None
+            rotation = None
+            if args.rotate is not None:
+                (start,) = args.rotate
+                rotation = (
+                    start[0],
+                    list(map(float, start[1:4])),
+                    list(map(float, start[4:7])),
+                    float(start[7]),
+                )
             if args.insert is not None:
                 (start,) = args.insert
                 insertion = (start[0], [float(v) for v in start[1:]])
@@ -347,6 +364,7 @@ def main(argv=None):
                 scope=_input(caller / args.repair_scope) if args.repair_scope else None,
                 sections=args.section or [],
                 insertion=insertion,
+                rotation=rotation,
                 replay=args.replay,
             )
         elif args.command == "cad-fit":

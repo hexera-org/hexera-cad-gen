@@ -13,7 +13,7 @@ from ..isolation import ENV, kernel
 from . import slices, viewport
 
 
-def sections(step, digest, queries):
+def sections(step, digest, queries, rotation=None):
     if (
         not 1 <= len(queries) <= 3
         or not step.is_file()
@@ -27,7 +27,12 @@ def sections(step, digest, queries):
         root = Path(tmp)
         (root / "input.step").write_bytes(raw)
         subprocess.run(
-            kernel(root, "cad.section_worker", json.dumps(queries, allow_nan=False)),
+            kernel(
+                root,
+                "cad.section_worker",
+                json.dumps(queries, allow_nan=False),
+                json.dumps(rotation, allow_nan=False),
+            ),
             env=ENV,
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
@@ -86,17 +91,21 @@ def compare(before, after):
     return _render(before, after, [a["step_sha256"], b["step_sha256"]], queries)
 
 
-def overlay(first, second, queries, *, offsets=None):
+def overlay(first, second, queries, *, offsets=None, rotations=None):
     """Display two co-registered solids, highlighting shared pixels, not certifying fit."""
     with TemporaryDirectory() as tmp:
         a, b = Path(tmp) / "a.step", Path(tmp) / "b.step"
         a.write_bytes(first)
         b.write_bytes(second)
         hashes = [sha256(raw).hexdigest() for raw in (first, second)]
-        return _render(a, b, hashes, queries, assembly=True, offsets=offsets)
+        return _render(
+            a, b, hashes, queries, assembly=True, offsets=offsets, rotations=rotations
+        )
 
 
-def _render(before, after, hashes, queries, *, assembly=False, offsets=None):
+def _render(
+    before, after, hashes, queries, *, assembly=False, offsets=None, rotations=None
+):
     offset = 0
 
     def local(index):
@@ -115,6 +124,10 @@ def _render(before, after, hashes, queries, *, assembly=False, offsets=None):
         ]
 
     def sample():
+        if rotations is not None:
+            return sections(before, hashes[0], queries, rotations[0]), sections(
+                after, hashes[1], queries, rotations[1]
+            )
         return sections(before, hashes[0], local(0)), sections(
             after, hashes[1], local(1)
         )
@@ -166,6 +179,8 @@ def _render(before, after, hashes, queries, *, assembly=False, offsets=None):
         "png_sha256": sha256(image).hexdigest(),
     }
     if assembly:
+        if rotations is not None:
+            report["rotations"] = rotations
         if offsets is not None:
             report["offsets_mm"] = offsets
         return {**report, "shared_pixels": int((first & second).sum())}, image

@@ -1,6 +1,7 @@
 """Isolated local sections from anonymous STEP, with common scaling for comparisons."""
 
 import json
+import math
 import sys
 from pathlib import Path
 
@@ -10,12 +11,19 @@ import numpy as np
 from . import slices
 
 
-def main(options):
+def main(options, rotation=None):
     gmsh.initialize(["local"], readConfigFiles=False)
     gmsh.option.setNumber("General.Terminal", 0)
     gmsh.option.setString("Geometry.OCCTargetUnit", "MM")
     occ = gmsh.model.occ
-    occ.importShapes("/work/input.step")
+    shapes = occ.importShapes("/work/input.step")
+    if rotation is not None:
+        occ.rotate(
+            shapes,
+            *rotation["pivot_mm"],
+            *rotation["axis"],
+            math.radians(rotation["angle_deg"]),
+        )
     occ.synchronize()
     bodies = gmsh.model.getEntities(3)
     if not 1 <= len(bodies) <= 12 or len(gmsh.model.getEntities()) > 50000:
@@ -41,4 +49,9 @@ def main(options):
 
 
 if __name__ == "__main__":
-    raise SystemExit(main(json.loads(sys.argv[1])))
+    raise SystemExit(
+        main(
+            json.loads(sys.argv[1]),
+            json.loads(sys.argv[2]) if len(sys.argv) > 2 else None,
+        )
+    )
