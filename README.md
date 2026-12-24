@@ -56,7 +56,8 @@ with separate removal and addition windows.
 ```
 
 Supply your own trusted offline adapter. **Offline by default.** `cad-openai`
-and explicitly authorized live benchmark runs can use paid inference;
+and explicitly authorized live benchmark runs can use paid inference, as can
+the opt-in [metered Astra vision pilot](docs/engineering.md#metered-astra-vision-pilot);
 see [consent and limits](docs/session.md#paid-pilot).
 `cad-session` and `cad-openai` support [goal-only generation](docs/session.md#from-a-goal-to-a-design)
 or an externally specified task. For a generalization benchmark, use unseen

@@ -247,7 +247,7 @@ def generate(root):
     return public
 
 
-def response_label(packet, reply):
+def public_request(packet):
     text, image = packet["input"][0]["content"]
     request = loads(text["text"])
     request["instructions"] = critic.INSTRUCTIONS
@@ -256,6 +256,11 @@ def response_label(packet, reply):
     ).hex()
     if packet != astra.body(request) or request["can_request_view"]:
         raise ValueError("changed or interactive packet")
+    return request
+
+
+def response_label(packet, reply):
+    request = public_request(packet)
     decision = astra.answer(reply, request)
     if decision["verdict"] == "suspected":
         return decision["code"]

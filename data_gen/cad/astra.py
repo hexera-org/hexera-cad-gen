@@ -201,6 +201,16 @@ def body(request, *, ticket=None):
     }
 
 
+def transport_body(packet):
+    """Preserve frozen packet identity; JSON mode requires JSON in user input."""
+    wire = deepcopy(packet)
+    wire["input"][0]["content"].append(
+        {"type": "input_text", "text": "Return one JSON object."}
+    )
+    wire["reasoning"] = {"effort": "low"}
+    return wire
+
+
 def answer(response, request, *, ticket=None):
     if (
         not isinstance(response, dict)
@@ -219,7 +229,9 @@ class VisionReviewer:
             raise TypeError("metered transport required")
         self.send = metered_call
         self.repair_scope = repair_scope
-        self.digest = sha256((MODEL + INSTRUCTIONS).encode()).hexdigest()
+        self.digest = sha256(
+            (MODEL + INSTRUCTIONS + ":json-input-low-v1").encode()
+        ).hexdigest()
 
     def __call__(self, request):
-        return answer(self.send(body(request)), request)
+        return answer(self.send(transport_body(body(request))), request)

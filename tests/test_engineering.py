@@ -32,10 +32,13 @@ class EngineeringTests(unittest.TestCase):
             self.assertEqual(body["model"], "gpt-6-astra")
             self.assertFalse(body["store"])
             content = body["input"][0]["content"]
-            self.assertEqual(len(content), 1 + len(calls))
+            self.assertEqual(len(content), 2 + len(calls))
+            self.assertEqual(
+                content[-1], {"type": "input_text", "text": "Return one JSON object."}
+            )
             self.assertNotIn("secret_witness", content[0]["text"])
             self.assertNotIn("png_hex", content[0]["text"])
-            for i, image in enumerate(content[1:]):
+            for i, image in enumerate(content[1:-1]):
                 self.assertEqual(image["type"], "input_image")
                 self.assertEqual(
                     base64.b64decode(image["image_url"].split(",")[1]),

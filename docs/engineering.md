@@ -1,7 +1,8 @@
 # Engineering review tools
 
 Use the pinned interpreter and a private output directory, outside shared
-runtimes. The tools are offline. None certifies manufacturing, structural
+runtimes. The tools are offline except for explicitly authorized paid pilots.
+None certifies manufacturing, structural
 strength, tolerances under load or real-world motion.
 
 ## Measurement planning
@@ -251,6 +252,55 @@ The full grid still has to pass the independent checks. Repair scope applies
 at **every** setting: omit `minimum_change_mm3` when an unaffected setting
 should remain identical. An unchanged nominal shape alone is not evidence
 that the alternate settings are correct.
+
+## Metered Astra vision pilot
+
+`python -B -m ops.astra_pilot` is a separate paid host for two specific
+frozen synthetic campaigns, not a generic image uploader. It rejects other
+manifest hashes, including a freshly shuffled copy. A new paid run requires
+explicit transfer consent and a 200-cent per-directory cap. Keep the source,
+plan, usage ledger and results private, outside the checkout. The existing
+`cad-review` and offline diagnostic commands do not dispatch anything.
+
+```sh
+python -B -m ops.astra_pilot canary /private/frozen /private/new-run --approve-cents 200 --send-public-images
+python -B -m ops.astra_pilot finish /private/frozen /private/new-run --approve-cents 200 --send-public-images
+python -B -m ops.astra_pilot score /private/frozen /private/new-run
+```
+
+`canary` sends one public case. Inspect the receipt before using `finish`,
+which requires exactly one settled, validated canary and never resends it.
+Both the token-count and generation endpoints receive the public question
+and image. The transport explicitly requests JSON in the user input as well
+as the instructions. The original packet stays unchanged. Each generation
+is a separate default-tier request with low reasoning effort and no tools.
+`score` is offline: it checks bindings and reconstructs the private STEP
+comparisons. Scores are diagnostic labels, not release decisions.
+
+The host checks the provider input count before dispatch and reserves for
+2,048 input and 1,024 output tokens at 25 and 50 micro-USD per token,
+respectively, including a conservative allowance for cache writes. Check
+prices before reuse. This is a local cost allowance, not a provider invoice
+or an account-wide cap. Count all runs and unresolved reservations against
+your total budget. A failed transfer or unverifiable receipt retains its
+reservation and stops dispatch. Do not automatically restart a stopped run
+in a new directory. A validated receipt settles before verdict parsing.
+For an exported packet, `astra.transport_body(packet)` returns the JSON-mode
+wire copy. `VisionReviewer` already does this for its metered callback. Do not
+modify or replace stored ticket packets.
+
+The separate `replay-repairs` command is **offline only**. For the 12-case
+synthetic follow-up, supply the frozen inputs, original author run and its
+matching reviewer run. It reconstructs the author requests, verifies usage,
+rebuilds the literal edits, and compares both material differences against
+the controls. It does not run another model or replace the original score.
+
+```sh
+python -B -m ops.astra_pilot replay-repairs /private/fresh /private/author --reviews /private/reviewer
+```
+
+An exact nominal solid match is stricter than matching an underspecified
+brief. It does not establish parametric robustness or manufacturing fitness.
 
 ## Vision and diagnostics
 
