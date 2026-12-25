@@ -4,7 +4,7 @@ from dataclasses import replace
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from data_gen.cad import fourbar, link_sections
+from data_gen.cad import fourbar, link_sections, parallel_loads
 from data_gen.cad import link_loads as loads
 from data_gen.strict import key
 from ops import drive_loads, load_diagnostics
@@ -147,8 +147,8 @@ class LoadTests(unittest.TestCase):
                 "station_mm": x,
                 "remaining_mm": 30 - x,
                 "area_mm2": 100,
-                "iz_mm4": 1000,
-                "it_mm4": 1000,
+                "iz_mm4": 10**4 / 12,
+                "it_mm4": 10**4 / 12,
                 "fibres_mm": [-5, 5],
                 "offset_mm": 0,
             }
@@ -167,3 +167,30 @@ class LoadTests(unittest.TestCase):
         pins[1].update(diameter_mm=5, lands_mm={"arm": 0.001})
         r = loads.screen(self.metrics, [140, 0], sections, pins, p)
         self.assertEqual(r["limiting_mode"], "bearing")
+        data = {
+            **r,
+            "metrics": self.metrics,
+            "output_mm": [140, 0],
+            "pins": pins,
+            "sections": sections,
+        }
+        parallel_loads.verify(data, p)
+        # A wrong inertia on a rectangular slice must break agreement with
+        # the independent width formula even when bearing governs the design.
+        bad = {
+            **r["critical"]["lever_normal"],
+            "per_n": 1.1 * r["critical"]["lever_normal"]["per_n"],
+        }
+        with self.assertRaisesRegex(ValueError, "load envelope"):
+            parallel_loads.verify(
+                {**data, "critical": {**r["critical"], "lever_normal": bad}}, p
+            )
+        with self.assertRaisesRegex(ValueError, "load envelope"):
+            parallel_loads.verify(
+                {**data, "screen_limit_n": r["screen_limit_n"] * 1.01}, p
+            )
+        with self.assertRaisesRegex(ValueError, "upright"):
+            parallel_loads.verify({**data, "output_mm": [140, 2]}, p)
+        pins[0]["lands_mm"]["arm"] = -1
+        with self.assertRaisesRegex(ValueError, "incomplete"):
+            loads.screen(self.metrics, [140, 0], sections, pins, p)

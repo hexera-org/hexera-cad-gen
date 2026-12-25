@@ -6,7 +6,7 @@ import math
 from dataclasses import replace
 from pathlib import Path
 
-from data_gen.cad import attachment, critic, link_loads, recipes
+from data_gen.cad import attachment, critic, link_loads, parallel_loads, recipes
 from data_gen.isolation import ROOT
 from data_gen.strict import key, loads
 
@@ -41,6 +41,8 @@ def compare(coarse, fine, policy):
         require(coarse == fine, "different exclusions")
         return coarse
     require(coarse["product_id"] == fine["product_id"], "different CAD products")
+    parallel_loads.verify(coarse, policy)
+    parallel_loads.verify(fine, policy)
     require(
         fine["screen_limit_n"] <= coarse["screen_limit_n"] + 1e-6,
         "refinement lost critical sample",
