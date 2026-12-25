@@ -113,6 +113,59 @@ def stress(section, force):
     }
 
 
+def required_width(section, force, allowable):
+    """Centered widening at fixed thickness, centroid, station and load path."""
+    width = section["fibres_mm"][1] - section["fibres_mm"][0]
+    if not all(
+        math.isfinite(x) and x > 0 for x in (width, allowable, section["area_mm2"])
+    ):
+        raise ValueError("invalid sizing input")
+    thickness = section["area_mm2"] / width
+    axial = abs(force.real)
+    bending = abs(stress(section, force)["moment_nmm"])
+    # sigma = |N|/(t*w) + 6|M|/(t*w*w). Solve the positive root.
+    return (axial + math.sqrt(axial**2 + 24 * allowable * thickness * bending)) / (
+        2 * allowable * thickness
+    )
+
+
+def size_webs(row, policy, target):
+    """Worst required width at each original section, not an edited design."""
+    if target not in policy.forces_n:
+        raise ValueError("unsupported sizing load")
+    result = {}
+    for name, sections in row["sections"].items():
+        result[name] = [
+            {
+                "station_mm": s["station_mm"],
+                "width_mm": s["fibres_mm"][1] - s["fibres_mm"][0],
+                "minimum_width_mm": 0.0,
+            }
+            for s in sections
+        ]
+    # Normal stress is symmetric in load direction. Recompute the free body
+    # once per angle; the governing angle need not be the same at each cut.
+    for sample in row["unit_travel"]:
+        if sample["direction"] < 0:
+            continue
+        theta = math.radians(sample["angle_deg"])
+        lo, hi = row["metrics"]["limits_rad"]
+        forces = equilibrium(
+            row["metrics"], row["output_mm"], min(hi, max(lo, theta)), target
+        )["forces"]
+        for name, sections in row["sections"].items():
+            for cut, item in zip(sections, result[name], strict=True):
+                width = required_width(
+                    cut, forces[name], policy.plate_limit_mpa / policy.factor
+                )
+                if width > item["minimum_width_mm"]:
+                    item.update(minimum_width_mm=width, angle_deg=sample["angle_deg"])
+    for items in result.values():
+        for item in items:
+            item["deficit_mm"] = max(0, item["minimum_width_mm"] - item["width_mm"])
+    return result
+
+
 def column(rows, length, policy):
     """Equivalent uniform pin-ended column, using the weakest sampled inertia."""
     weak = min(min(row["iz_mm4"], row["it_mm4"]) for row in rows)
@@ -147,6 +200,15 @@ def compliance(rows, force, modulus):
 def screen(metrics, attachment, sections, pins, policy):
     if (
         len(pins) != 4
+        or len({pin["name"] for pin in pins}) != 4
+        or any(
+            not pin["lands_mm"]
+            or not all(
+                type(x) in (int, float) and math.isfinite(x) and x > 0
+                for x in (pin["diameter_mm"], *pin["lands_mm"].values())
+            )
+            for pin in pins
+        )
         or set(sections) != {"lever", "horn", "rod", "output"}
         or any(len(rows) != policy.stations for rows in sections.values())
     ):

@@ -4,7 +4,7 @@ import argparse
 import json
 import math
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -28,12 +28,12 @@ POLICY = link_loads.Policy()
 SCHEMA = "drive-loads/1"
 
 
-def load_plan():
+def load_plan(policy=POLICY, *, inset=6):
     return {
         "schema": SCHEMA,
-        "policy": asdict(POLICY),
+        "policy": asdict(policy),
         "load": "reversing tangential force at the measured output bore",
-        "end_exclusion_mm": 6,
+        "end_exclusion_mm": inset,
         "end_condition": "pinned rod, K=1",
         "acceptance": "all sampled checks at both original settings, per force",
         "manufacturing_qualified": False,
@@ -133,7 +133,7 @@ def geometry(folder, case, answer):
     return report, metrics, pins, attachment_xy
 
 
-def analyze(folder, case, answer, policy):
+def analyze(folder, case, answer, policy, *, inset=6):
     report, metrics, pins, output = geometry(folder, case, answer)
     raw = {}
     masses = {}
@@ -158,7 +158,7 @@ def analyze(folder, case, answer, policy):
     # the other attachment on the pivot side of the free body.
     v, w = complex(*c) - complex(*d), complex(*output) - complex(*d)
     require(
-        max((v.conjugate() * w).real / abs(u) for u in (v, w)) < 6,
+        max((v.conjugate() * w).real / abs(u) for u in (v, w)) < inset,
         "overlapping horn branches",
     )
     sections = {}
@@ -170,7 +170,12 @@ def analyze(folder, case, answer, policy):
     ]:
         plate = "horn" if name == "output" else name
         sections[name] = link_sections.scan(
-            raw[plate], start, end, report["members"][plate]["bounds"], policy.stations
+            raw[plate],
+            start,
+            end,
+            report["members"][plate]["bounds"],
+            policy.stations,
+            inset=inset,
         )
         if name != "output":
             mid = sections[name][policy.stations // 2]
@@ -196,7 +201,7 @@ def analyze(folder, case, answer, policy):
     }
 
 
-def summarize(rows):
+def summarize(rows, policy=POLICY):
     result = {}
     for i in range(scale_pilot.ROUNDS):
         pair = [rows[f"{i}-{label}"] for label in ("nominal", "edit")]
@@ -211,14 +216,17 @@ def summarize(rows):
             "max_moving_mass_g": max(r["moving_mass_g"] for r in pair),
             "passed_n": [
                 force
-                for j, force in enumerate(POLICY.forces_n)
+                for j, force in enumerate(policy.forces_n)
                 if all(r["cases"][j]["status"] == "pass" for r in pair)
             ],
         }
     return result
 
 
-def run(root, output, *, expected, replay=False):
+def run(root, output, *, expected, replay=False, refined=False, near_pivot=False):
+    require(not near_pivot or refined, "near-pivot sensitivity requires refined grid")
+    inset = 5.5 if near_pivot else 6
+    policy = replace(POLICY, stations=65, intervals=400) if refined else POLICY
     require(
         not output.resolve().is_relative_to(root.resolve())
         and not output.resolve().is_relative_to(ROOT),
@@ -235,11 +243,13 @@ def run(root, output, *, expected, replay=False):
             if case["status"] != "pass":
                 rows[name] = {"excluded": case["status"]}
             else:
-                jobs[name] = pool.submit(analyze, folder, case, answer, POLICY)
+                jobs[name] = pool.submit(
+                    analyze, folder, case, answer, policy, inset=inset
+                )
     rows.update({n: job.result() for n, job in jobs.items()})
-    summary = summarize(rows)
+    summary = summarize(rows, policy)
     result = {
-        "plan": load_plan(),
+        "plan": load_plan(policy, inset=inset),
         "parent_id": expected,
         "cases": {n: key(r) for n, r in rows.items()},
         "submissions": summary,
@@ -262,7 +272,7 @@ def run(root, output, *, expected, replay=False):
         "submissions": len(summary),
         "paired_passes": {
             str(f): sum(f in row.get("passed_n", []) for row in summary.values())
-            for f in POLICY.forces_n
+            for f in policy.forces_n
         },
         "replayed": replay,
     }
@@ -274,4 +284,6 @@ if __name__ == "__main__":
     parser.add_argument("output", type=Path)
     parser.add_argument("--expected", required=True)
     parser.add_argument("--replay", action="store_true")
+    parser.add_argument("--refined", action="store_true")
+    parser.add_argument("--near-pivot", action="store_true")
     print(json.dumps(run(**vars(parser.parse_args()))))

@@ -7,7 +7,7 @@ from tempfile import TemporaryDirectory
 from data_gen.cad import fourbar, link_sections
 from data_gen.cad import link_loads as loads
 from data_gen.strict import key
-from ops import drive_loads
+from ops import drive_loads, load_diagnostics
 from ops.mechanical_vision import make
 
 
@@ -85,6 +85,60 @@ class LoadTests(unittest.TestCase):
             link_sections.validate({}, {"request_id": "wrong"}, 3, 30)
         with self.assertRaisesRegex(ValueError, "end zones"):
             link_sections.stations([0, 0], [12, 0], 0, 1, 5)
+
+    def test_sizing_matches_combined_stress(self):
+        cut = {
+            "remaining_mm": 15,
+            "offset_mm": 2,
+            "area_mm2": 12,
+            "iz_mm4": 16,
+            "fibres_mm": [-2, 2],
+        }
+        for force in (100 + 0j, 100j, 50 - 10j, 20 + 70j):
+            width = loads.required_width(cut, force, 160)
+            sized = dict(
+                cut,
+                area_mm2=3 * width,
+                iz_mm4=3 * width**3 / 12,
+                fibres_mm=[-width / 2, width / 2],
+            )
+            self.assertAlmostEqual(loads.stress(sized, force)["normal_mpa"], 160)
+        with self.assertRaises(ValueError):
+            loads.required_width(cut, 1j, 0)
+
+    def test_refinement_must_bind_to_the_same_product(self):
+        with self.assertRaisesRegex(ValueError, "different CAD"):
+            load_diagnostics.compare({"product_id": "a"}, {"product_id": "b"}, self.p)
+        with self.assertRaisesRegex(ValueError, "different exclusions"):
+            load_diagnostics.compare(
+                {"excluded": "build"}, {"excluded": "checks"}, self.p
+            )
+
+    def test_near_pivot_has_distinct_stations(self):
+        _, points = link_sections.stations([0, 0], [32, 0], -2, 2, 65, inset=5.5)
+        self.assertEqual([points[i][0] for i in (0, 32, 64)], [5.5, 16, 26.5])
+        with self.assertRaises(ValueError):
+            link_sections.stations([0, 0], [32, 0], -2, 2, 65, inset=-1)
+
+    def test_excluded_drawing_cannot_get_credit(self):
+        sample = {
+            "screen_limit_n": 200,
+            "limiting_mode": "lever_normal",
+            "moving_mass_g": 12,
+            "cases": [{"status": "pass"} for _ in self.p.forces_n],
+        }
+        rows = {
+            f"{i}-{label}": sample for i in range(10) for label in ("nominal", "edit")
+        }
+        rows["0-edit"] = {"excluded": "build"}
+        rows["1-edit"] = {
+            **sample,
+            "cases": [{"status": "reject"} for _ in self.p.forces_n],
+        }
+        summary = drive_loads.summarize(rows)
+        self.assertEqual(summary["0"], {"status": "not_screened"})
+        self.assertEqual(summary["1"]["passed_n"], [])
+        self.assertEqual(summary["2"]["passed_n"], list(self.p.forces_n))
 
     def test_pin_and_bearing_are_separate(self):
         p = replace(self.p, stations=3, intervals=2)

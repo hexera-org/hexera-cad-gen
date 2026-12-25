@@ -11,7 +11,7 @@ from ..strict import key, loads
 from . import attachment, critic
 
 
-def stations(start, end, z, stop, count):
+def stations(start, end, z, stop, count, *, inset=6):
     if (
         type(count) is not int
         or not 3 <= count <= 65
@@ -22,18 +22,18 @@ def stations(start, end, z, stop, count):
         raise ValueError("invalid section request")
     a, b = (complex(*map(number, v)) for v in (start, end))
     length = abs(b - a)
-    if length <= 12:
+    if not 0 < number(inset) < length / 2:
         raise ValueError("no web outside end zones")
     u = (b - a) / length
     points = []
     for i in range(count):
-        s = 6 + (length - 12) * i / (count - 1)
+        s = inset + (length - 2 * inset) * i / (count - 1)
         point = a + u * s
         points.append([point.real, point.imag, (z + stop) / 2])
     return [u.real, u.imag, 0], points
 
 
-def validate(request, result, thickness, length):
+def validate(request, result, thickness, length, *, inset=6):
     if key(request) != result["request_id"]:
         raise ValueError("unbound section measurements")
     facts = result["facts"]
@@ -69,7 +69,7 @@ def validate(request, result, thickness, length):
             < 1e-5
         ):
             raise ValueError("nonrectangular or inconsistent section")
-        s = 6 + (length - 12) * i / (len(request["centers_mm"]) - 1)
+        s = inset + (length - 2 * inset) * i / (len(request["centers_mm"]) - 1)
         rows.append(
             {
                 **row,
@@ -82,9 +82,9 @@ def validate(request, result, thickness, length):
     return rows
 
 
-def scan(raw, start, end, bounds, count):
+def scan(raw, start, end, bounds, count, *, inset=6):
     z, stop = bounds[2::3]
-    axis, points = stations(start, end, z, stop, count)
+    axis, points = stations(start, end, z, stop, count, inset=inset)
     request = {"sha256": attachment.digest(raw), "axis": axis, "centers_mm": points}
     with TemporaryDirectory() as tmp:
         root = Path(tmp)
@@ -100,4 +100,4 @@ def scan(raw, start, end, bounds, count):
             stderr=subprocess.DEVNULL,
         )
         result = loads(critic._artifact(root, "sections.json"))
-    return validate(request, result, stop - z, math.dist(start, end))
+    return validate(request, result, stop - z, math.dist(start, end), inset=inset)
