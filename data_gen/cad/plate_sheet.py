@@ -14,7 +14,9 @@ def dimensions(joint):
         points = face_drive.centers(
             2 * d["pitch_radius"], d["holes"], d["phase"], shift=d.get("lug_inset", 1.5)
         )
-        pockets = face_drive.lands(walls, points, pocket=True)
+        pockets = face_drive.lands(
+            walls, points, pocket=True, profile=face_drive.Profile.read(d)
+        )
     if (
         len(walls) != d["holes"] + 2 + len(pockets)
         or len(joint["stations"]) != d["holes"]
@@ -53,6 +55,11 @@ def dimensions(joint):
         "thickness": -outer["rims_mm"][0][2],
         "pcd": 2 * math.hypot(*holes[0][:2]),
         "holes": holes,
+        **(
+            {"pocket_depth": -pockets[0]["rims_mm"][0][2]}
+            if "lug_target_um" in d
+            else {}
+        ),
         **(
             {"pockets": [[*w["rims_mm"][1][:2], 2 * w["radius_mm"]] for w in pockets]}
             if pockets
@@ -103,8 +110,11 @@ def render(joint):
         for i, (x, y, dia) in enumerate(holes, 1)
     )
     if "pockets" in plate:
-        lines.append("BLIND from +Z / depth 3.40")
-        lines.extend(f"{x:9.3f} {y:9.3f} Ø{dia:.2f}" for x, y, dia in plate["pockets"])
+        lines.append(f"BLIND from +Z / depth {plate.get('pocket_depth', 3.4):.2f}")
+        precision = 3 if "pocket_depth" in plate else 2
+        lines.extend(
+            f"{x:9.3f} {y:9.3f} Ø{dia:.{precision}f}" for x, y, dia in plate["pockets"]
+        )
     for i, line in enumerate(lines):
         page.append(
             f'<text xml:space="preserve" x="494" y="{134 + (26 if "pockets" in plate else 31) * i}">{line}</text>'

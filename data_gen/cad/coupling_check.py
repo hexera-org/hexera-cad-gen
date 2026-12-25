@@ -55,7 +55,14 @@ def check_faces(d, faces):
         for xy in face_drive.centers(
             d["pcd"], d["holes"], d["phase"], shift=d.get("lug_inset", 1.5)
         ):
-            match("hub", "z", False, xy, 8, length=3)
+            match(
+                "hub",
+                "z",
+                False,
+                xy,
+                2 * d.get("lug_radius", 4),
+                length=d.get("lug_height", 3),
+            )
     pin = match("pin", "x", False, [0, z], d["pin"])
     match("pin", "x", False, [0, z], d["head"], length=d["cap"])
     cross = [
@@ -137,6 +144,7 @@ def audit(
     phase=None,
     lugs=False,
     relieved=False,
+    profile=None,
 ):
     screen = coupling.screen(answer, load, change)
     shaft, _, _, pcd = load
@@ -148,9 +156,15 @@ def audit(
         rotate_pattern(recipe, "hub", phase)
         dims["phase"] = phase
     if lugs:
-        face_drive.features(recipe, "hub", relieved=relieved)
+        face_drive.features(recipe, "hub", relieved=relieved, profile=profile)
         if relieved:
             dims["lug_inset"] = face_drive.inset(pcd, True)
+        if profile:
+            dims.update(
+                lug_radius=profile.radius,
+                lug_height=profile.height,
+                lug_inset=profile.shift,
+            )
         dims["face_drive"] = True
     report = loads(critic._artifact(folder, "product.json"))
     require(

@@ -95,6 +95,11 @@ def main(argv=None):
     )
     coupling.add_argument("--replay", action="store_true")
     coupling.add_argument(
+        "--size-lugs-25um",
+        action="store_true",
+        help="search within the supplied flange OD for a 25 µm relative position error; requires --relieved-rings",
+    )
+    coupling.add_argument(
         "--relieved-rings",
         action="store_true",
         help="4.4 mm ID custom bearing rings and compliant contact checks; requires deep face drive",
@@ -451,6 +456,8 @@ def main(argv=None):
                 parser.error("--face-drive requires --strength")
             if args.relieved_rings and not (args.face_drive and args.deep_stack):
                 parser.error("--relieved-rings requires --face-drive and --deep-stack")
+            if args.size_lugs_25um and not args.relieved_rings:
+                parser.error("--size-lugs-25um requires --relieved-rings")
             if args.extended_grip and not args.deep_stack:
                 parser.error("--extended-grip requires --deep-stack")
             if args.strength is not None and (args.clamp is None or args.repair_clamp):
@@ -468,6 +475,7 @@ def main(argv=None):
                         "extended": args.extended_grip,
                         "lugs": args.face_drive,
                         "relieved": args.relieved_rings,
+                        "tolerant": args.size_lugs_25um,
                     }
                 )
                 result = build(

@@ -39,19 +39,31 @@ def solve(force, gap, radius, height, stiffness):
     return high
 
 
-def challenge(radius, torque, factor, clearance, *, stiffness, offset=0.015, shift=1.5):
+def challenge(
+    radius,
+    torque,
+    factor,
+    clearance,
+    *,
+    stiffness,
+    offset=0.015,
+    shift=1.5,
+    profile=None,
+):
     """One-lug load, two geometric constraints. No friction or equal-share credit."""
     if not 0 < number(clearance) < 1:
         raise ValueError("invalid bolt clearance")
-    rigid = face_drive.demand(radius, torque, factor, offset=offset, shift=shift)
+    rigid = face_drive.demand(
+        radius, torque, factor, offset=offset, shift=shift, profile=profile
+    )
     gap = rigid["loose_gap_mm"] - offset
-    r = (8 - 2 * rigid["radial_error_each_mm"]) / 2
+    r = (profile.radius if profile else 4) - rigid["radial_error_each_mm"]
     height = rigid["engagement_mm"]
     force = rigid["one_lug_force_n"]
     delta = solve(force, gap, r, height, stiffness)
     # Additional free-end bending of a circular cantilever under a tip load.
     # This is separate from the radial wall springs; there is no FE mesh.
-    length = 3 + rigid["axial_error_each_mm"]
+    length = (profile.height if profile else 3) + rigid["axial_error_each_mm"]
     bending = force * length**3 / (3 * 70000 * math.pi * r**4 / 4)
     travel = delta + offset + bending
     reversal = 4 * math.degrees(math.asin(travel / (2 * radius)))

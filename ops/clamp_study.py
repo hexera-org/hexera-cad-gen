@@ -13,6 +13,7 @@ from data_gen.cad import (
     critic,
     face_drive,
     face_friction,
+    face_tolerance,
     joint_strength,
     plate_sheet,
     recipes,
@@ -114,6 +115,14 @@ def upgrade(
                 "retention": retention,
             }
             failures = inherited + ["lug_" + f for f in drive["failures"]]
+            d = joint["hardware_recipe"]["dimensions"]
+            if face_drive.Profile.read(d):
+                plate = plate_sheet.dimensions(joint)
+                result25 = face_tolerance.installed(
+                    joint, plate, load[1], policy.factor
+                )
+                estimate["combined_25um"] = result25
+                failures.extend("combined_" + k for k in result25["failures"])
             if retention["status"] != "feasible":
                 failures.append("axial_retention")
         sensitivity = {

@@ -7,10 +7,10 @@ from ..program import number
 from . import lug_contact
 
 
-def equilibrium(radius, moment, offsets, sizes, stiffness):
+def equilibrium(radius, moment, offsets, sizes, stiffness, *, profile=None):
     """Frame along lug centers. Solve the loaded branch, no pilot reaction."""
     if (
-        not 10 <= number(radius) <= 25
+        not 10 <= number(radius) <= (29 if profile else 25)
         or type(moment) not in (int, float)
         or not 0 < abs(moment) <= 500000
     ):
@@ -19,15 +19,18 @@ def equilibrium(radius, moment, offsets, sizes, stiffness):
     if not all(
         type(v) in (int, float, complex)
         and math.isfinite(abs(v))
-        and abs(v) <= 0.01500001
+        and abs(v) <= (0.02500001 if profile else 0.01500001)
         for v in offsets
     ):
         raise ValueError("invalid pocket location")
     if len(sizes) != 2 or not all(abs(number(x)) <= 0.005 for x in sizes):
         raise ValueError("invalid lug size error")
     # Each coupled size corner moves the opposing pocket radius the other way.
-    radii = [4 + x for x in sizes]
-    gaps = [0.04 - 2 * x for x in sizes]
+    nominal, gap, height = (
+        (profile.radius, profile.gap, profile.height) if profile else (4, 0.04, 3)
+    )
+    radii = [nominal + x for x in sizes]
+    gaps = [gap - 2 * x for x in sizes]
     sign = math.copysign(1, moment)
 
     def state(angle):
@@ -42,8 +45,8 @@ def equilibrium(radius, moment, offsets, sizes, stiffness):
         travel = []
         pressure = []
         for r, g in zip(radii, gaps, strict=True):
-            s = lug_contact.solve(force, g, r, 2.95, stiffness)
-            bending = force * 3.05**3 / (3 * 70000 * math.pi * r**4 / 4)
+            s = lug_contact.solve(force, g, r, height - 0.05, stiffness)
+            bending = force * (height + 0.05) ** 3 / (3 * 70000 * math.pi * r**4 / 4)
             travel.append(s + bending)
             pressure.append((s - g) * stiffness)
         return abs(span) - sum(travel), rotation, normal, force, travel, max(pressure)
@@ -86,16 +89,18 @@ def equilibrium(radius, moment, offsets, sizes, stiffness):
     }
 
 
-def sweep(radius, torque, factor, clearance, shift):
+def sweep(radius, torque, factor, clearance, shift, *, profile=None):
     """Selected differential and common position errors, not a tolerance proof."""
     if not (
         0 < number(torque) <= 50
         and 1 <= number(factor) <= 10
         and 0 < number(clearance) < 1
-        and number(shift) in (1, 1.5)
+        and (number(shift) == profile.shift if profile else number(shift) in (1, 1.5))
     ):
         raise ValueError("invalid couple challenge")
     offsets = (0j, 0.015 + 0j, -0.015 + 0j, 0.015j, -0.015j)
+    if profile:
+        offsets = (0j, 0.025 + 0j, -0.025 + 0j, 0.025j, -0.025j)
     rows = []
     for k, loc, sizes in product(
         (4375, 8750, 17500),
@@ -103,7 +108,9 @@ def sweep(radius, torque, factor, clearance, shift):
         product((-0.005, 0.005), repeat=2),
     ):
         cases = [
-            equilibrium(radius, s * 1000 * torque * factor, loc, sizes, k)
+            equilibrium(
+                radius, s * 1000 * torque * factor, loc, sizes, k, profile=profile
+            )
             for s in (-1, 1)
         ]
         rows.append(

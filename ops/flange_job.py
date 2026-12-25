@@ -8,10 +8,12 @@ from data_gen.cad import (
     clamp,
     critic,
     face_drive,
+    face_tolerance,
     fastener,
     flange_joint,
     joint_strength,
     lug_contact,
+    lug_couple,
     plate_sheet,
     recipes,
 )
@@ -33,6 +35,7 @@ def run(
     extended=False,
     lugs=False,
     relieved=False,
+    tolerant=False,
 ):
     fields = ("shaft_mm", "torque_nm", "axial_n", "bolt_circle_mm")
     require(
@@ -65,14 +68,30 @@ def run(
         type(lugs) is bool and (not lugs or strength is not None),
         "face drive requires strength screen",
     )
-    if lugs:
-        face_drive.features(hardware[-1], "plate", relieved=relieved)
+    require(
+        type(tolerant) is bool and (not tolerant or relieved),
+        "25 um sizing requires relieved rings",
+    )
     if policy is not None:
         require(
             isinstance(policy, dict) and policy.keys() == vars(clamp.Policy()).keys(),
             "expected explicit clamp policy",
         )
         policy = clamp.Policy(**policy)
+    profile = None
+    if tolerant:
+        p, s, recipe = hardware
+        profile, selection = face_tolerance.select(
+            p,
+            s,
+            dims["flange"],
+            recipe["dimensions"]["plate_inner"],
+            fastener.plan(p, s)["min_radial_mm"],
+            load[1],
+            policy.factor,
+        )
+    if lugs:
+        face_drive.features(hardware[-1], "plate", relieved=relieved, profile=profile)
     if replay:
         recipes.private(output)
     elif output.exists() or output.is_symlink():
@@ -143,6 +162,7 @@ def run(
                         "face_pressure",
                         "strength",
                         "face_drive",
+                        "combined_25um",
                         "friction_only_failures",
                         "assembly_sha256",
                         "master",
@@ -176,7 +196,43 @@ def run(
                         for v in analysis["cases"].values()
                         if "face_drive" in v
                     ]
-                    if relieved:
+                    if tolerant:
+                        summary["tolerance_search"] = selection
+                        summary["target_relative_position_um"] = 25
+                        if len(rows) == 2:
+                            couple = lug_couple.sweep(
+                                load[3] / 2 - profile.shift,
+                                load[1],
+                                policy.factor,
+                                summary["stack"]["min_radial_mm"],
+                                profile.shift,
+                                profile=profile,
+                            )
+                            summary["free_plate"] = couple
+                            for label, row in analysis["cases"].items():
+                                name = label + "-installed"
+                                joint = loads(
+                                    critic._artifact(work / name, "joint.json")
+                                )
+                                offset = face_drive.inspect(
+                                    dest / name,
+                                    joint,
+                                    row["assembly_sha256"],
+                                    offset_controls=True,
+                                )
+                                cases[label]["clamp"]["offset_controls"] = offset[
+                                    "measured"
+                                ]["displaced"]
+                                if not face_tolerance.balanced(
+                                    couple, row["combined_25um"]["loads"]
+                                ):
+                                    summary["status"] = "blocked"
+                                    cases[label]["status"] = "reject"
+                                    cases[label]["failures"] = [
+                                        *cases[label]["failures"],
+                                        "free_plate",
+                                    ]
+                    elif relieved:
                         shift = hardware[-1]["dimensions"]["lug_inset"]
                         summary["contact_sensitivity"] = [
                             lug_contact.challenge(

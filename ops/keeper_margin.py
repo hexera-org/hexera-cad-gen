@@ -33,6 +33,7 @@ def challenge(
     extra_loss_mm=0,
     lugs=False,
     relieved=False,
+    profile=None,
 ):
     controls = pilot.plan()["controls"]
     nominal = controls["pin_walk_mm"]
@@ -54,6 +55,7 @@ def challenge(
         phase=phase,
         lugs=lugs,
         relieved=relieved,
+        profile=profile,
     )
     require(measured["interfaces"] == prior["interfaces"], "different cross drive")
     limit = onset(answer["hub"], answer["pin"] + 2 * answer["drill"])

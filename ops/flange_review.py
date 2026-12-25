@@ -120,8 +120,9 @@ def trial(
         recipe = coupling.recipe(dims, load[0], load[3])
         flange_joint.rotate_pattern(recipe, "hub", edit["phase"])
         relieved = "lug_inset" in hardware[-1]["dimensions"]
+        profile = face_drive.Profile.read(hardware[-1]["dimensions"])
         if lugs:
-            face_drive.features(recipe, "hub", relieved=relieved)
+            face_drive.features(recipe, "hub", relieved=relieved, profile=profile)
         result.update(
             product.run(
                 folder,
@@ -151,6 +152,7 @@ def trial(
             phase=edit["phase"],
             lugs=lugs,
             relieved=relieved,
+            profile=profile,
         )
         extra = keeper_margin.challenge(
             folder,
@@ -161,6 +163,7 @@ def trial(
             phase=edit["phase"],
             lugs=lugs,
             relieved=relieved,
+            profile=profile,
             extra_loss_mm=0.05 if lugs else 0,
         )
         result.update(drive=audit, keeper=extra)

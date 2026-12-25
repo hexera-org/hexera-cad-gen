@@ -10,6 +10,29 @@ from ..strict import key, loads
 from . import attachment, coupling_worker, journal_worker, product_worker
 
 
+def displaced(lugs, plate, radius):
+    """Offset each isolated imported projection at four cardinal position errors."""
+    occ = gmsh.model.occ
+    results = []
+    for lug in lugs:
+        x, y, _ = occ.getCenterOfMass(*lug)
+        for dx, dy in ((0.025, 0), (-0.025, 0), (0, 0.025), (0, -0.025)):
+            samples = []
+            for stroke in (-0.09, 0, 0.09):
+                angle = 2 * math.asin(stroke / (2 * radius))
+                copy = occ.copy([lug])
+                if stroke:
+                    occ.rotate(copy, 0, 0, 0, 0, 0, 1, angle)
+                occ.translate(copy, dx, dy, 0)
+                volume = coupling_worker.overlap(copy[0], plate)
+                occ.remove(copy, recursive=True)
+                samples.append(volume)
+            results.append(
+                {"center_mm": [x, y], "offset_mm": [dx, dy], "overlap_mm3": samples}
+            )
+    return results
+
+
 def measure(root, request):
     path = root / "assembly.step"
     if attachment.digest(path.read_bytes()) != request["sha256"]:
@@ -62,6 +85,11 @@ def measure(root, request):
         "seat_mm2": seat,
         "removed_mm3": math.fsum(occ.getMass(*b) for b in lugs),
         "controls": controls,
+        **(
+            {"displaced": displaced(lugs, plate, request["radius_mm"])}
+            if request.get("offset_controls")
+            else {}
+        ),
     }
 
 

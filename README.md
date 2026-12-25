@@ -33,6 +33,8 @@ These are synthetic engineering assumptions, not hardware ratings.
 For a separate [positive flange drive](docs/face-drive.md), `--face-drive`
 adds two integral lugs and blind pockets. The lugs can transmit torque after
 angular take-up; the friction-only no-slip result remains separate.
+With relieved rings, `--size-lugs-25um` [sizes the lugs for a 25 µm position
+error](docs/face-tolerance.md) without increasing the requested flange diameter.
 
 For a [moving product](docs/products.md#installed-parts-and-motion), try
 `./data-gen cad-product /tmp/aileron examples/aileron.json` or

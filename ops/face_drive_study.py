@@ -12,6 +12,8 @@ from data_gen.cad import (
     coupling,
     critic,
     face_drive,
+    face_tolerance,
+    fastener,
     flange_joint,
     flank_contact,
     joint_strength,
@@ -28,7 +30,7 @@ from .vehicle_checks import require
 PARENT = "45f1b6171a4ed65c67b091660f7630bb8cf793ecfe69c0eee1fe9093c11d8f03"
 
 
-def inputs(source, *, relieved=False):
+def inputs(source, *, relieved=False, tolerant=False):
     parent = read(source, "review.json")
     require(key(parent) == PARENT, "unexpected strength review")
     for i in parent["paired"]:
@@ -72,6 +74,11 @@ def inputs(source, *, relieved=False):
                 key(hardware[-1]) == key(joint["hardware_recipe"]),
                 "changed mounting stack",
             )
+            if tolerant:
+                if not relieved:
+                    raise ValueError("25 um sizing requires relieved rings")
+                dims = {**dims, "flange": load[3] + 16}
+                edit = {**edit, "flange": dims["flange"]}
             if relieved:
                 hardware = flange_joint.hardware(
                     dims,
@@ -82,7 +89,21 @@ def inputs(source, *, relieved=False):
                     extended=d["length"] == 30,
                     relieved=True,
                 )
-            face_drive.features(hardware[-1], "plate", relieved=relieved)
+            profile = None
+            if tolerant:
+                p, s, recipe = hardware
+                profile, _ = face_tolerance.select(
+                    p,
+                    s,
+                    dims["flange"],
+                    recipe["dimensions"]["plate_inner"],
+                    fastener.plan(p, s)["min_radial_mm"],
+                    load[1],
+                    1.5,
+                )
+            face_drive.features(
+                hardware[-1], "plate", relieved=relieved, profile=profile
+            )
             yield (
                 i + "-" + label,
                 root,
@@ -92,7 +113,7 @@ def inputs(source, *, relieved=False):
             )
 
 
-def run(source, output, *, replay=False, relieved=False):
+def run(source, output, *, replay=False, relieved=False, tolerant=False):
     recipes.private(source)
     require(
         not any(output.resolve().is_relative_to(p.resolve()) for p in (ROOT, source)),
@@ -107,7 +128,9 @@ def run(source, output, *, replay=False, relieved=False):
     base = joint_strength.Policy(**read(ROOT / "examples", "joint-strength.json"))
     jobs = {}
     parent = read(source, "review.json")
-    for label, root, name, record, args in inputs(source, relieved=relieved):
+    for label, root, name, record, args in inputs(
+        source, relieved=relieved, tolerant=tolerant
+    ):
         jobs[label] = args
         # Bind the original threaded STEP and repeat the prior adverse calculation.
         rating = grip_study.rate(root, name, record, args[0], adverse)
@@ -200,7 +223,11 @@ def run(source, output, *, replay=False, relieved=False):
             if width >= 0:
                 paired.append(i)
         summary = {
-            "schema": "face-drive-relieved/1" if relieved else "face-drive/1",
+            "schema": "face-drive-25um/1"
+            if tolerant
+            else "face-drive-relieved/1"
+            if relieved
+            else "face-drive/1",
             "parent": PARENT,
             "cases": cases,
             "checks": checks,
@@ -226,6 +253,11 @@ if __name__ == "__main__":
     parser.add_argument("source", type=Path)
     parser.add_argument("output", type=Path)
     parser.add_argument("--replay", action="store_true")
+    parser.add_argument(
+        "--tolerant",
+        action="store_true",
+        help="size the lugs at 25 um and use the maximum permitted flange OD; requires --relieved",
+    )
     parser.add_argument(
         "--relieved",
         action="store_true",

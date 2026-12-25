@@ -11,6 +11,8 @@ from data_gen.cad import (
     clamp,
     critic,
     face_drive,
+    face_tolerance,
+    fastener,
     joint_strength,
     lug_contact,
     lug_couple,
@@ -61,8 +63,11 @@ def run(source, study, *, expected):
     couples = {}
     windows = {}
     identities = {}
-    for name, root, label, old, args in face_drive_study.inputs(source):
-        load, _, _, _, original = args
+    tolerant = summary["schema"] == "face-drive-25um/1"
+    for name, root, label, old, args in face_drive_study.inputs(
+        source, relieved=tolerant, tolerant=tolerant
+    ):
+        load, dims, _, hardware, original = args
         case, record = summary["cases"][name], threaded["cases"][name]
         require(
             case["status"] == "pass"
@@ -109,17 +114,36 @@ def run(source, study, *, expected):
             "changed socket evidence",
         )
         evidence = face_drive.inspect(
-            study / "threaded" / folder, joint, record["assembly_sha256"]
+            study / "threaded" / folder,
+            joint,
+            record["assembly_sha256"],
+            offset_controls=tolerant,
         )
         drive = record["face_drive"]
         plate = plate_sheet.dimensions(joint)
+        d = joint["hardware_recipe"]["dimensions"]
+        profile = face_drive.Profile.read(d)
+        require(tolerant == (profile is not None), "wrong tolerance mode")
         require(
             critic._artifact(study / folder, "plate.svg") == plate_sheet.render(joint)
             and critic._artifact(study / folder, "parts.csv") == plate_sheet.bom(joint),
             "changed plate drawing or parts list",
         )
+        if tolerant:
+            saved = drive["evidence"]
+            face_drive.verify_motion(saved["request"], saved["measured"])
+            require(
+                {**saved["request"], "offset_controls": True} == evidence["request"]
+                and {
+                    **saved["measured"],
+                    "request_id": key(evidence["request"]),
+                    "displaced": evidence["measured"]["displaced"],
+                }
+                == evidence["measured"],
+                "different nominal controls",
+            )
         require(
-            evidence == drive["evidence"]
+            (tolerant or evidence == drive["evidence"])
             and face_drive.assess(joint, evidence, plate, load[1], policy)
             == {k: v for k, v in drive.items() if k not in ("retention", "evidence")},
             "different torque witness",
@@ -158,34 +182,79 @@ def run(source, study, *, expected):
             for v in old_joint["assembly"]["pairs"]
             if set(v["parts"]) == {"plate", "hub"}
         ]
-        loss = prior_seat - evidence["measured"]["seat_mm2"]
+        prior_plate = plate_sheet.dimensions(old_joint)
+        growth = math.pi * (plate["od"] ** 2 - prior_plate["od"] ** 2) / 4
+        loss = prior_seat + growth - evidence["measured"]["seat_mm2"]
+        pocket_r = profile.radius + profile.gap if profile else 4.04
         require(
-            math.isclose(loss, 2 * math.pi * 4.04**2, abs_tol=1e-5),
+            math.isclose(loss, 2 * math.pi * pocket_r**2, abs_tol=1e-5),
             "unexpected seat loss",
         )
         r = evidence["request"]["radius_mm"]
         shift = joint["hardware_recipe"]["dimensions"].get("lug_inset", 1.5)
         clearance = joint["stack"]["min_radial_mm"]
         model = (r, load[1], policy.factor, clearance, shift)
-        if model not in couples:
-            couples[model] = lug_couple.sweep(*model)
+        cache_key = (*model, profile)
+        target = face_tolerance.TARGET if tolerant else 0.015
+        detail = {}
+        if tolerant:
+            pattern, stack, expected_recipe = hardware
+            selected, search = face_tolerance.select(
+                pattern,
+                stack,
+                dims["flange"],
+                d["plate_inner"],
+                fastener.plan(pattern, stack)["min_radial_mm"],
+                load[1],
+                policy.factor,
+            )
+            require(
+                selected == profile
+                and key(expected_recipe) == key(joint["hardware_recipe"])
+                and face_drive.Profile.read(recipe["dimensions"]) == profile
+                and abs(plate["od"] - dims["flange"]) < 1e-5,
+                "different sized profile",
+            )
+            envelope = face_tolerance.envelope(joint, plate, load[1], policy.factor)
+            require(
+                envelope["target"] == record["combined_25um"],
+                "changed combined envelope",
+            )
+            detail = {
+                "offset_evidence": evidence,
+                "search": search,
+                "envelope": envelope,
+                "annular_growth_mm2": growth,
+            }
+        if cache_key not in couples:
+            couples[cache_key] = lug_couple.sweep(*model, profile=profile)
         elastic = {
             str(k): lug_contact.challenge(
-                r, load[1], policy.factor, clearance, stiffness=k, shift=shift
+                r,
+                load[1],
+                policy.factor,
+                clearance,
+                stiffness=k,
+                shift=shift,
+                offset=target,
+                profile=profile,
             )
             for k in (4375, 8750, 17500)
         }
         fits = {
-            str(offset): face_drive.floating(r, clearance, offset=offset, shift=shift)
+            str(offset): face_drive.floating(
+                r, clearance, offset=offset, shift=shift, profile=profile
+            )
             for offset in (0.015, 0.025, 0.030)
         }
         checks[name] = {
             "original": comparison,
             "revised": current,
             "elastic": elastic,
-            "couple": couples[model],
+            "couple": couples[cache_key],
             "fit": fits,
-            "seat_loss_mm2": 2 * math.pi * 4.04**2,
+            "seat_loss_mm2": 2 * math.pi * pocket_r**2,
+            **detail,
             "stations": record["stations"],
         }
     require(len(checks) == 32, "missing paired comparison")
@@ -226,7 +295,12 @@ def run(source, study, *, expected):
                     passed.append(i)
             groups[category][setting] = passed
     return {
-        "schema": "face-review/1",
+        "schema": "face-review-25um/1" if tolerant else "face-review/1",
+        **(
+            {"combined": face_tolerance.paired(checks, summary["paired"])}
+            if tolerant
+            else {}
+        ),
         "study_id": expected,
         "cases": checks,
         "groups": groups,
