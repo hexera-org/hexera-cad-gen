@@ -110,6 +110,30 @@ def window(*, torque_nm, axial_n, radius_mm, count, core_mm2, seat_mm2, policy):
     }
 
 
+def size_pattern(inputs, policy):
+    """Find the first larger group that clears the model. Rebuild before giving credit."""
+    window(**inputs, policy=policy)
+    selected = None
+    trials = []
+    for n in range(inputs["count"] + 1, 7):
+        result = window(**{**inputs, "count": n}, policy=policy)
+
+        # The cross-pin spans X. Maximize the least distance to its centerline
+        # over integer-degree rotations. This is not a substitute for STEP access.
+        def separation(angle, count=n):
+            return min(
+                abs(math.sin(math.radians(angle) + math.tau * i / count))
+                for i in range(count)
+            )
+
+        phase = max(range(360), key=lambda angle: round(separation(angle), 10))
+        proposal = {"holes": n, "phase": phase}
+        trials.append({**proposal, "window": result})
+        if selected is None and result["status"] == "feasible":
+            selected = proposal
+    return {"selected": selected, "trials": trials, "manufacturing_qualified": False}
+
+
 def screen(joint, installation, torque_nm, axial_n, policy):
     pair = pair_for(joint)
     plate = plate_sheet.dimensions(joint)

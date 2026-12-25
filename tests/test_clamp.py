@@ -20,6 +20,27 @@ JOINT = {
 
 
 class ClampTests(unittest.TestCase):
+    def test_minimal_pattern_and_no_solution(self):
+        result = clamp.size_pattern(JOINT, POLICY)
+        self.assertEqual(result["selected"], {"holes": 6, "phase": 30})
+        self.assertEqual(
+            [t["window"]["status"] for t in result["trials"]], ["blocked", "feasible"]
+        )
+        self.assertIsNone(
+            clamp.size_pattern(JOINT, replace(POLICY, friction=0.08))["selected"]
+        )
+        self.assertIsNone(clamp.size_pattern({**JOINT, "count": 6}, POLICY)["selected"])
+
+    def test_interlock_cannot_clear_parent_rejection(self):
+        with TemporaryDirectory() as tmp:
+            row = {"failures": ["keeper_play"], "status": "reject"}
+            result = clamp_study.upgrade(
+                Path(tmp), Path(tmp), {"nominal": (row, (18, 14, 700, 50))}, POLICY
+            )
+            self.assertEqual(result["cases"]["nominal"]["status"], "blocked")
+            self.assertIn("keeper_play", result["cases"]["nominal"]["failures"])
+            self.assertFalse(result["masters"])
+
     def test_window_edges(self):
         for count in (3, 4, 5, 6):
             result = clamp.window(**{**JOINT, "count": count}, policy=POLICY)

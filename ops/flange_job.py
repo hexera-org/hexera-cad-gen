@@ -5,6 +5,7 @@ from tempfile import TemporaryDirectory
 
 from data_gen.cad import (
     attachment,
+    clamp,
     critic,
     fastener,
     flange_joint,
@@ -13,11 +14,11 @@ from data_gen.cad import (
 )
 from data_gen.strict import key, loads
 
-from . import flange_review
+from . import clamp_study, flange_review
 from .vehicle_checks import require
 
 
-def run(output, spec, edit, *, replay=False):
+def run(output, spec, edit, *, replay=False, policy=None):
     fields = ("shaft_mm", "torque_nm", "axial_n", "bolt_circle_mm")
     require(
         isinstance(spec, dict) and set(spec) == {*fields, "dimensions"},
@@ -26,6 +27,12 @@ def run(output, spec, edit, *, replay=False):
     load = tuple(spec[k] for k in fields)
     dims = flange_joint.revise(spec["dimensions"], edit, load[0], load[3])
     hardware = flange_joint.hardware(dims, edit, load[0], load[3])
+    if policy is not None:
+        require(
+            isinstance(policy, dict) and policy.keys() == vars(clamp.Policy()).keys(),
+            "expected explicit clamp policy",
+        )
+        policy = clamp.Policy(**policy)
     if replay:
         recipes.private(output)
     elif output.exists() or output.is_symlink():
@@ -74,11 +81,41 @@ def run(output, spec, edit, *, replay=False):
                 "physical tests",
             ],
         }
+        if policy is not None:
+            dest = work / "threaded"
+            dest.mkdir(mode=0o700)
+            analysis = clamp_study.upgrade(
+                work, dest, {name: (case, load) for name, case in cases.items()}, policy
+            )
+            (dest / "summary.json").write_bytes(attachment.encode(analysis))
+            summary["threaded_id"] = key(analysis)
+            for name, result in analysis["cases"].items():
+                case = cases[name]
+                case["clamp"] = {
+                    k: result[k]
+                    for k in ("status", "window", "assembly_sha256", "master")
+                    if k in result
+                }
+                case["failures"] = result["failures"]
+                if result["status"] != "screen_pass":
+                    summary["status"] = "blocked"
+                    if case["status"] == "pass":
+                        case["status"] = "reject"
+            summary["unverified"][0] = (
+                "standard thread fit, stripping and achieved preload"
+            )
+            summary["unverified"][1] = (
+                "flange deformation and actual friction distribution"
+            )
         flange_review.publish(work, output, summary, replay)
     return {
         **summary,
         "cases": {
-            name: {k: v[k] for k in ("status", "stage", "failures", "joint") if k in v}
+            name: {
+                k: v[k]
+                for k in ("status", "stage", "failures", "joint", "clamp")
+                if k in v
+            }
             for name, v in cases.items()
         },
         "screen_id": key(summary),

@@ -94,6 +94,11 @@ def main(argv=None):
         help="mounting revision JSON: build both flanges and check installed M4 envelopes and tool paths",
     )
     coupling.add_argument("--replay", action="store_true")
+    coupling.add_argument(
+        "--clamp",
+        type=Path,
+        help="with --flange: add synthetic mating threads and screen preload using a policy JSON",
+    )
     fit = commands.add_parser(
         "cad-fit",
         help="static interference and minimum clearance of two co-registered STEP solids",
@@ -406,6 +411,8 @@ def main(argv=None):
         elif args.command == "cad-coupling":
             from . import coupling_job
 
+            if args.clamp is not None and args.flange is None:
+                parser.error("--clamp requires --flange")
             if args.flange is not None:
                 from . import flange_job
 
@@ -413,6 +420,9 @@ def main(argv=None):
                     caller / args.directory,
                     _input(caller / args.spec),
                     _input(caller / args.flange),
+                    policy=_input(caller / args.clamp)
+                    if args.clamp is not None
+                    else None,
                     replay=args.replay,
                 )
             else:

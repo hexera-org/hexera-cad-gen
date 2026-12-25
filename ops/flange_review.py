@@ -173,16 +173,20 @@ def publish(work, root, summary, replay):
         work.rename(root)
         return
     for path in work.rglob("*"):
-        if path.is_file() and path.name in (
-            "summary.json",
-            "product.json",
-            "recipe.json",
-            "model.step",
-            "model.step.json",
-            "assembly.step",
-            "joint.json",
-            "plate.svg",
-            "parts.csv",
+        if path.is_file() and (
+            path.relative_to(work).parts[0] == "threaded"
+            or path.name
+            in (
+                "summary.json",
+                "product.json",
+                "recipe.json",
+                "model.step",
+                "model.step.json",
+                "assembly.step",
+                "joint.json",
+                "plate.svg",
+                "parts.csv",
+            )
         ):
             require(
                 path.read_bytes()
