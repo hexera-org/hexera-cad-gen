@@ -88,6 +88,11 @@ def main(argv=None):
     )
     coupling.add_argument("directory", type=Path)
     coupling.add_argument("spec", type=Path)
+    coupling.add_argument(
+        "--flange",
+        type=Path,
+        help="mounting revision JSON: build both flanges and check installed M4 envelopes and tool paths",
+    )
     coupling.add_argument("--replay", action="store_true")
     fit = commands.add_parser(
         "cad-fit",
@@ -401,9 +406,21 @@ def main(argv=None):
         elif args.command == "cad-coupling":
             from . import coupling_job
 
-            result = coupling_job.run(
-                caller / args.directory, _input(caller / args.spec), replay=args.replay
-            )
+            if args.flange is not None:
+                from . import flange_job
+
+                result = flange_job.run(
+                    caller / args.directory,
+                    _input(caller / args.spec),
+                    _input(caller / args.flange),
+                    replay=args.replay,
+                )
+            else:
+                result = coupling_job.run(
+                    caller / args.directory,
+                    _input(caller / args.spec),
+                    replay=args.replay,
+                )
         elif args.command == "cad-product":
             from data_gen.cad import product
 

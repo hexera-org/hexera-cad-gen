@@ -21,6 +21,10 @@ keeper at two heights and checks their exported geometry. `cad-pin-escape`
 can flag unrestrained plain cylinders in an existing STEP assembly. Neither
 command authorizes fabrication.
 
+Use `cad-coupling --flange` to add a [mating flange and service check](docs/flange-service.md).
+The installed STEP includes the complete bolt stack. Each setting also has
+a parts list, a measured plate drawing and socket obstruction results.
+
 For a [moving product](docs/products.md#installed-parts-and-motion), try
 `./data-gen cad-product /tmp/aileron examples/aileron.json` or
 `./data-gen cad-product /tmp/guide examples/guide-carriage.json`. Open the

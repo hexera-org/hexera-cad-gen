@@ -1,12 +1,14 @@
 import unittest
+import xml.etree.ElementTree as ET
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
 from data_gen import ledger
-from data_gen.cad import coupling, fastener, flange_joint, product
-from data_gen.strict import key
+from data_gen.cad import coupling, fastener, flange_joint, plate_sheet, product
+from data_gen.strict import key, loads
 from ops import flange_access as access
+from ops import flange_job
 from ops import flange_pilot as pilot
 
 from .test_coupling import FIXTURE
@@ -15,6 +17,56 @@ EDIT = {"holes": 4, "phase": 45, "thick": 4, "plate": 9.5, "flange": 48}
 
 
 class FlangeServiceTests(unittest.TestCase):
+    def test_installed_job_and_modified_joint(self):
+        spec = {
+            "shaft_mm": 12,
+            "torque_nm": 2.4,
+            "axial_n": 200,
+            "bolt_circle_mm": 36,
+            "dimensions": FIXTURE,
+        }
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp) / "mounted"
+            result = flange_job.run(root, spec, EDIT)
+            self.assertEqual(result["status"], "screen_pass", result)
+            self.assertEqual(result["release"], "HOLD")
+            self.assertFalse(result["stack"]["threads_modeled"])
+            for label in ("nominal", "short"):
+                folder = root / (label + "-installed")
+                joint = loads((folder / "joint.json").read_bytes())
+                self.assertEqual(
+                    key(joint), result["cases"][label]["joint"]["joint_id"]
+                )
+                self.assertEqual(len(joint["members"]), 21)
+                self.assertEqual(
+                    len(
+                        ET.parse(folder / "plate.svg").findall(
+                            ".//{http://www.w3.org/2000/svg}circle"
+                        )
+                    ),
+                    7,
+                )
+                self.assertIn("M4 washer,8,", (folder / "parts.csv").read_text())
+                self.assertAlmostEqual(plate_sheet.dimensions(joint)["pcd"], 36)
+                joint["assembly"]["walls"]["plate"].pop()
+                with self.assertRaisesRegex(ValueError, "plate pattern"):
+                    plate_sheet.render(joint)
+                self.assertEqual(len(joint["assembly"]["pairs"]), 210)
+                self.assertEqual(
+                    sum("seat" in v for v in joint["assembly"]["pairs"]), 17
+                )
+                self.assertFalse(joint["access"]["blocked"])
+                self.assertEqual(len(joint["access"]["measurements"]["stations"]), 4)
+                for row in joint["stations"]:
+                    self.assertAlmostEqual(row["projection_mm"], 1.7)
+                    self.assertAlmostEqual(row["clearances_mm"]["hub"], 0.25)
+                    self.assertAlmostEqual(row["clearances_mm"]["plate"], 0.25)
+            with self.assertRaises(ValueError):
+                flange_job.run(root, spec, EDIT)
+            (root / "short-installed" / "assembly.step").write_bytes(b"changed")
+            with self.assertRaisesRegex(ValueError, "changed installed"):
+                flange_job.run(root, spec, EDIT, replay=True)
+
     def test_clocking_and_projection(self):
         for phase in (45, 120, 359):
             edit = {**EDIT, "phase": phase}

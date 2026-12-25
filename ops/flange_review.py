@@ -181,6 +181,8 @@ def publish(work, root, summary, replay):
             "model.step.json",
             "assembly.step",
             "joint.json",
+            "plate.svg",
+            "parts.csv",
         ):
             require(
                 path.read_bytes()
