@@ -15,11 +15,11 @@ from . import coupling_pilot as pilot
 from .vehicle_checks import require
 
 
-def onset(outside, hole):
+def onset(outside, hole, *, keeper_gap=0.5):
     """Centered wire, pin axis on X. First contact at the hub cross-hole lip."""
-    if not 0 < hole < outside:
+    if not 0 < hole < outside or keeper_gap not in (0.3, 0.5):
         raise ValueError("invalid cross section")
-    return 0.5 + (outside - math.sqrt(outside**2 - hole**2)) / 2
+    return keeper_gap + (outside - math.sqrt(outside**2 - hole**2)) / 2
 
 
 def challenge(
@@ -34,6 +34,7 @@ def challenge(
     lugs=False,
     relieved=False,
     profile=None,
+    keeper_gap=0.5,
 ):
     controls = pilot.plan()["controls"]
     nominal = controls["pin_walk_mm"]
@@ -56,9 +57,12 @@ def challenge(
         lugs=lugs,
         relieved=relieved,
         profile=profile,
+        keeper_gap=keeper_gap,
     )
     require(measured["interfaces"] == prior["interfaces"], "different cross drive")
-    limit = onset(answer["hub"], answer["pin"] + 2 * answer["drill"])
+    limit = onset(
+        answer["hub"], answer["pin"] + 2 * answer["drill"], keeper_gap=keeper_gap
+    )
     results = []
     for travel, row in [(nominal, prior), (controls["pin_walk_mm"], measured)]:
         volume = row["audit"]["controls_mm3"]["-1"]["keeper"]

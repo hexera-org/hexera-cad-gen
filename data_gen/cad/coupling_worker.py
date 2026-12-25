@@ -94,7 +94,7 @@ def measure(root, request):
     hub, shaft, pin, keeper = (parts[k] for k in ("hub", "shaft", "pin", "keeper"))
     d = request["dims"]
     z = d["height"] - d["end"]
-    x = d["hub"] / 2 + d["wire"] / 2 + 0.5
+    x = d["hub"] / 2 + d["wire"] / 2 + d.get("keeper_gap", 0.5)
     c = request["controls"]
     allowance = c["swept_gauge_allowance_mm"]
     # Oversized cylindrical envelopes cover the full sliding shanks, not

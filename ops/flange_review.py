@@ -112,12 +112,13 @@ def trial(
     original=None,
     *,
     lugs=False,
+    keeper_gap=0.5,
 ):
     stage = "build"
     result = {"release": "HOLD", "manufacturing_qualified": False}
     try:
         folder = work / name
-        recipe = coupling.recipe(dims, load[0], load[3])
+        recipe = coupling.recipe(dims, load[0], load[3], keeper_gap=keeper_gap)
         flange_joint.rotate_pattern(recipe, "hub", edit["phase"])
         relieved = "lug_inset" in hardware[-1]["dimensions"]
         profile = face_drive.Profile.read(hardware[-1]["dimensions"])
@@ -149,6 +150,7 @@ def trial(
             load,
             change,
             coupling_pilot.plan()["controls"],
+            keeper_gap=keeper_gap,
             phase=edit["phase"],
             lugs=lugs,
             relieved=relieved,
@@ -165,6 +167,7 @@ def trial(
             relieved=relieved,
             profile=profile,
             extra_loss_mm=0.05 if lugs else 0,
+            keeper_gap=keeper_gap,
         )
         result.update(drive=audit, keeper=extra)
         failures = list(audit["failures"])

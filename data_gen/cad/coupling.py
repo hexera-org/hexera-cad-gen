@@ -101,8 +101,10 @@ def screen(answer, load, change=0):
     }
 
 
-def recipe(answer, shaft, pcd):
+def recipe(answer, shaft, pcd, *, keeper_gap=0.5):
     validate(answer, shaft, pcd)
+    if number(keeper_gap) not in (0.3, 0.5):
+        raise ValueError("unsupported keeper stand-off")
     dimensions = {
         **answer,
         "shaft": shaft,
@@ -111,7 +113,7 @@ def recipe(answer, shaft, pcd):
         "bore": "=shaft/2+radial",
         "cross": "=pin/2+drill",
         "left": "=-hub/2-0.25",
-        "keeper": "=hub/2+wire/2+0.5",
+        "keeper": f"=hub/2+wire/2+{keeper_gap}",
         "right": "=keeper+tail",
         "bend": "=wire*1.5",
         "reach": "=pin/2+bend+wire/2+0.6",

@@ -39,6 +39,9 @@ The [machining study](docs/face-machining.md) separately sizes and finishes
 the circular edges, then rechecks the threaded STEP and cutter access.
 The [reserve and root study](docs/face-reserve.md) builds opposing size
 corners and challenges the motion budget with a local elastic section model.
+The [DR02 design review](docs/design-review.md) compares revised lug and
+keeper geometry, checks installed access, and separates flange reversal
+from free motion at the shaft pin. This is not an external sign-off.
 
 For a [moving product](docs/products.md#installed-parts-and-motion), try
 `./data-gen cad-product /tmp/aileron examples/aileron.json` or

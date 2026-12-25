@@ -19,7 +19,7 @@ def check_faces(d, faces):
     """Recover sizing inputs from cylinder normals, axes, diameters and trim areas."""
     remaining = {k: list(v) for k, v in faces.items()}
     z = d["height"] - d["end"]
-    x = d["hub"] / 2 + d["wire"] / 2 + 0.5
+    x = d["hub"] / 2 + d["wire"] / 2 + d.get("keeper_gap", 0.5)
     y = d["pin"] / 2 + 2 * d["wire"] + 0.6
 
     def match(name, axis, inner, center, dia, count=1, length=None):
@@ -145,11 +145,14 @@ def audit(
     lugs=False,
     relieved=False,
     profile=None,
+    keeper_gap=0.5,
 ):
     screen = coupling.screen(answer, load, change)
     shaft, _, _, pcd = load
     dims = {**answer, "shaft": shaft, "pcd": pcd, "height": answer["height"] + change}
-    recipe = coupling.recipe(answer, shaft, pcd)
+    recipe = coupling.recipe(answer, shaft, pcd, keeper_gap=keeper_gap)
+    if keeper_gap != 0.5:
+        dims["keeper_gap"] = keeper_gap
     if phase is not None:
         from .flange_joint import rotate_pattern
 
