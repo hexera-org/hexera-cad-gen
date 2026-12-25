@@ -32,7 +32,7 @@ from .strength_study import read
 from .vehicle_checks import require
 
 
-def inspect(folder, joint, installed):
+def inspect(folder, joint, installed, *, offset_um=25, size_delta=0):
     raw = critic._artifact(folder, "assembly.step", thread_study.LIMIT)
     d = joint["hardware_recipe"]["dimensions"]
     p = face_drive.Profile.read(d)
@@ -57,11 +57,15 @@ def inspect(folder, joint, installed):
         "signatures": sig,
         "bound_threads": True,
     }
+    if offset_um != 25 or size_delta:
+        request.update(offset_um=offset_um, size_delta_mm=size_delta)
     with TemporaryDirectory() as tmp:
         work = Path(tmp)
         (work / "assembly.step").write_bytes(raw)
         measured = thread._worker(work, "cad.face_drive_worker", request, "face.json")
-        engagement = lug_finish.verify(request, measured, d)
+        engagement = lug_finish.verify(
+            request, measured, d, offset_um=offset_um, size_delta=size_delta
+        )
         sockets = thread._worker(work, "cad.socket_worker", access, "access.json")
         require(not flange_access.verify(access, sockets), "blocked socket")
     # Remove only the two sharp lands from the source wall list. The

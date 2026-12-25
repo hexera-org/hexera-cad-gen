@@ -62,7 +62,8 @@ def tool(body, land, pocket):
 
     def probe(clearance):
         if pocket:
-            # Axis orbits at r-2. The union of all disks fills the center.
+            # Bound the entire r-2 orbit by its outer disk, including any
+            # unswept central core when the pocket exceeds 4 mm radius.
             gauge = (3, occ.addCylinder(x, y, z + 0.02, 0, 0, 12, r - clearance))
         else:
             # Axis orbits at r+2 on the underside of the bare hub.

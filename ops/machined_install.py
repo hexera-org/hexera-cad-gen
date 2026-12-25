@@ -24,7 +24,7 @@ from .strength_study import read
 from .vehicle_checks import require
 
 
-def finish(joint, source, rows):
+def finish(joint, source, rows, *, size_delta=0):
     d = joint["hardware_recipe"]["dimensions"]
     p = face_drive.Profile.read(d)
     require(p and p.height == 3.4, "unexpected machining profile")
@@ -36,6 +36,9 @@ def finish(joint, source, rows):
         "signatures": rows,
         "centers": points,
     }
+    if size_delta:
+        require(0 < abs(size_delta) <= 0.005, "unsupported size corner")
+        request.update(size_delta_mm=size_delta, radius=p.radius, gap=p.gap)
     with TemporaryDirectory() as tmp:
         stage = Path(tmp)
         (stage / "source.step").write_bytes(source)
@@ -48,11 +51,13 @@ def finish(joint, source, rows):
     )
     for part in rows:
         pocket = part == "plate"
-        change = (
-            2 * lug_finish.delta(p.radius + (p.gap if pocket else 0), pocket)
-            if part in ("plate", "hub")
-            else 0
-        )
+        change = 0
+        if part in ("plate", "hub"):
+            original = p.radius + (p.gap if pocket else 0)
+            r = original + (-size_delta if pocket else size_delta)
+            change = 2 * lug_finish.delta(r, pocket) + math.tau * (
+                r**2 - original**2
+            ) * (-3.8 if pocket else 3.4)
         if part == "hub":
             # Splitting the seat changes integration of distant cross bores.
             # Check each isolated projection and the full-body roundtrip.

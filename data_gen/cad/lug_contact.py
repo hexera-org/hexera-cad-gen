@@ -50,12 +50,19 @@ def challenge(
     shift=1.5,
     profile=None,
     land_loss=0,
+    radial_error=0.005,
 ):
     """One-lug load, two geometric constraints. No friction or equal-share credit."""
     if not 0 < number(clearance) < 1:
         raise ValueError("invalid bolt clearance")
     rigid = face_drive.demand(
-        radius, torque, factor, offset=offset, shift=shift, profile=profile
+        radius,
+        torque,
+        factor,
+        offset=offset,
+        shift=shift,
+        profile=profile,
+        radial_error=radial_error,
     )
     gap = rigid["loose_gap_mm"] - offset
     r = (profile.radius if profile else 4) - rigid["radial_error_each_mm"]

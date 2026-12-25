@@ -10,13 +10,13 @@ from ..strict import key, loads
 from . import attachment, coupling_worker, journal_worker, product_worker
 
 
-def displaced(lugs, plate, radius):
+def displaced(lugs, plate, radius, offset=0.025):
     """Offset each isolated imported projection at four cardinal position errors."""
     occ = gmsh.model.occ
     results = []
     for lug in lugs:
         x, y, _ = occ.getCenterOfMass(*lug)
-        for dx, dy in ((0.025, 0), (-0.025, 0), (0, 0.025), (0, -0.025)):
+        for dx, dy in ((offset, 0), (-offset, 0), (0, offset), (0, -offset)):
             samples = []
             for stroke in (-0.09, 0, 0.09):
                 angle = 2 * math.asin(stroke / (2 * radius))
@@ -92,7 +92,14 @@ def measure(root, request):
         "controls": controls,
         **extra,
         **(
-            {"displaced": displaced(lugs, plate, request["radius_mm"])}
+            {
+                "displaced": displaced(
+                    lugs,
+                    plate,
+                    request["radius_mm"],
+                    request.get("offset_um", 25) / 1000,
+                )
+            }
             if request.get("offset_controls")
             else {}
         ),

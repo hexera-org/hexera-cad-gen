@@ -55,7 +55,12 @@ def compare(joint, record, policy):
         size = joint["mouth_chamfer_mm"]
         if size != 0.20 or len(plate["pockets"]) != 2:
             raise ValueError("unexpected pocket relief")
-        plate["pockets"] = [[x, y, d + 2 * size] for x, y, d in plate["pockets"]]
+        delta = joint.get("lug_size_delta_mm", 0)
+        if not -0.005 <= delta <= 0.005:
+            raise ValueError("invalid pocket size corner")
+        plate["pockets"] = [
+            [x, y, d + 2 * (size - delta)] for x, y, d in plate["pockets"]
+        ]
     radius = effective_radius(plate, seat["area_mm2"])
     inputs = record["inputs"]
     if (

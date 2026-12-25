@@ -16,13 +16,18 @@ MOUTH_LOSS = MOUTH + ERROR
 LAND_LOSS = MOUTH_LOSS + TIP + ERROR
 
 
-def check(profile, *args, offset=0.025):
+def check(profile, *args, offset=0.025, radial_error=0.005):
     # The root lies inside a 45 degree relief triangle. Keep the bottom
     # radius completely beyond the longest possible projection.
     if ROOT + ERROR >= MOUTH - ERROR or FLOOR + ERROR >= 0.4 - 2 * 0.05:
         raise ValueError("finish interference")
     return face_tolerance.check(
-        profile, *args, offset=offset, land_loss=LAND_LOSS, mouth_loss=MOUTH_LOSS
+        profile,
+        *args,
+        offset=offset,
+        land_loss=LAND_LOSS,
+        mouth_loss=MOUTH_LOSS,
+        radial_error=radial_error,
     )
 
 
@@ -106,13 +111,13 @@ def delta(radius, pocket):
     return fillet - chamfer
 
 
-def overlap(stroke, profile):
+def overlap(stroke, profile, *, size_delta=0):
     """Integrate the interfering lens including the two 45-degree runouts."""
-    r = profile.radius
-    b = r + profile.gap
-    if not 0 <= stroke <= 0.116:
+    r = profile.radius + size_delta
+    b = profile.radius + profile.gap - size_delta
+    if not 0 <= stroke <= 0.121:
         raise ValueError("unsupported finish probe")
-    if stroke <= profile.gap:
+    if stroke <= profile.gap - 2 * size_delta:
         return 0.0
 
     def section(a, b):
@@ -142,9 +147,9 @@ def overlap(stroke, profile):
     return straight + math.fsum(areas) * end / n
 
 
-def verify_section(group, xy, profile, *, pocket):
+def verify_section(group, xy, profile, *, pocket, size_delta=0):
     """Require continuous, full circular trims and both adjacent planes."""
-    r = profile.radius + (profile.gap if pocket else 0)
+    r = profile.radius + (profile.gap - size_delta if pocket else size_delta)
     h = profile.height + (0.4 if pocket else 0)
     f, c, sign = (FLOOR, MOUTH, -1) if pocket else (ROOT, TIP, 1)
     major = r + sign * f
@@ -196,10 +201,18 @@ def verify_section(group, xy, profile, *, pocket):
     return [v["center_mm"][2] for v in group["Cylinder"]["rims"]]
 
 
-def verify(request, measured, d):
+def verify(request, measured, d, *, offset_um=25, size_delta=0):
     p = face_drive.Profile.read(d)
-    face_drive.verify_motion(request, measured, finished=True)
-    face_drive.verify_offsets(request, measured, d, finished=True)
+    if (
+        type(offset_um) is not int
+        or not 25 <= offset_um <= 30
+        or not -0.005 <= size_delta <= 0.005
+    ):
+        raise ValueError("invalid finish challenge")
+    face_drive.verify_motion(request, measured, finished=True, size_delta=size_delta)
+    face_drive.verify_offsets(
+        request, measured, d, finished=True, offset_um=offset_um, size_delta=size_delta
+    )
     points = sorted(
         face_drive.centers(2 * d["pitch_radius"], d["holes"], d["phase"], shift=p.shift)
     )
@@ -208,7 +221,7 @@ def verify(request, measured, d):
         raise ValueError("seated interference")
     engagement = []
     for xy, hub, plate in zip(points, data["hub"], data["plate"], strict=True):
-        a, b = verify_section(hub, xy, p, pocket=False)
-        c, e = verify_section(plate, xy, p, pocket=True)
+        a, b = verify_section(hub, xy, p, pocket=False, size_delta=size_delta)
+        c, e = verify_section(plate, xy, p, pocket=True, size_delta=size_delta)
         engagement.append(min(b, e) - max(a, c))
     return min(engagement)

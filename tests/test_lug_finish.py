@@ -120,9 +120,9 @@ class FinishTests(unittest.TestCase):
                 gmsh.write(str(path))
             finally:
                 gmsh.finalize()
-            raw, rows = machined_install.finish(
-                {"hardware_recipe": {"dimensions": dims}}, path.read_bytes(), sig
-            )
+            source = path.read_bytes()
+            joint = {"hardware_recipe": {"dimensions": dims}}
+            raw, rows = machined_install.finish(joint, source, sig)
             path.write_bytes(raw)
             req = {
                 "signatures": rows,
@@ -151,3 +151,24 @@ class FinishTests(unittest.TestCase):
             data["finish"]["plate"][0]["Cylinder"]["rims"][0]["center_mm"][2] -= 0.01
             with self.assertRaisesRegex(ValueError, "trim"):
                 lug_finish.verify(req, data, dims)
+            for um, delta in ((27, 0.004), (30, -0.002)):
+                raw, rows = machined_install.finish(
+                    joint, source, sig, size_delta=delta
+                )
+                path.write_bytes(raw)
+                req.update(
+                    signatures=rows,
+                    sha256=attachment.digest(raw),
+                    offset_um=um,
+                    size_delta_mm=delta,
+                )
+                data = thread._worker(folder, "cad.face_drive_worker", req, "face.json")
+                self.assertAlmostEqual(
+                    lug_finish.verify(req, data, dims, offset_um=um, size_delta=delta),
+                    3.1,
+                )
+                with self.assertRaises(ValueError):
+                    lug_finish.verify(req, data, dims)
+                data["displaced"][0]["offset_mm"] = [0.025, 0]
+                with self.assertRaises(ValueError):
+                    lug_finish.verify(req, data, dims, offset_um=um, size_delta=delta)

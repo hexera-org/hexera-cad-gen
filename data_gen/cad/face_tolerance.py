@@ -33,10 +33,16 @@ def check(
     offset=TARGET,
     land_loss=0,
     mouth_loss=0,
+    radial_error=0.005,
 ):
     """Use the same one-lug force, web allowances and compliance as the original."""
     radius = pcd / 2 - profile.shift
-    args = {"offset": offset, "shift": profile.shift, "profile": profile}
+    args = {
+        "offset": offset,
+        "shift": profile.shift,
+        "profile": profile,
+        "radial_error": radial_error,
+    }
     rigid = face_drive.demand(radius, torque, factor, **args)
     if not (
         0 <= number(land_loss) < rigid["engagement_mm"] and number(mouth_loss) >= 0

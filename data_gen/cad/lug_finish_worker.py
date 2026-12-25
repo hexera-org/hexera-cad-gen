@@ -40,6 +40,24 @@ def apply(body, points, z, size, rounded):
     return result
 
 
+def resize(parts, points, radius, gap, delta):
+    """Replace sharp projections and sockets on copies of the verified stock."""
+    occ = gmsh.model.occ
+    slab = (3, occ.addBox(-50, -50, -10, 100, 100, 10))
+    (hub,), _ = occ.cut([parts["hub"]], [slab])
+    plate = parts["plate"]
+    for x, y in points:
+        # Fill the blind pocket into surrounding stock before reboring.
+        plug = (3, occ.addCylinder(x, y, -3.9, 0, 0, 3.9, radius + gap + 0.1))
+        (plate,), _ = occ.fuse([plate], [plug])
+        pocket = (3, occ.addCylinder(x, y, -3.8, 0, 0, 4, radius + gap - delta))
+        (plate,), _ = occ.cut([plate], [pocket])
+        lug = (3, occ.addCylinder(x, y, -3.4, 0, 0, 3.6, radius + delta))
+        (hub,), _ = occ.fuse([hub], [lug])
+    occ.synchronize()
+    parts.update(hub=hub, plate=plate)
+
+
 def build(root, request):
     source = root / "source.step"
     if attachment.digest(source.read_bytes()) != request["sha256"]:
@@ -52,6 +70,10 @@ def build(root, request):
     occ.synchronize()
     parts = thread_install_worker.match(request["signatures"])
     points = request["centers"]
+    if "size_delta_mm" in request:
+        resize(
+            parts, points, request["radius"], request["gap"], request["size_delta_mm"]
+        )
     for kind, z, f, c in (
         ("hub", -3.4, lug_finish.ROOT, lug_finish.TIP),
         ("plate", -3.8, lug_finish.FLOOR, lug_finish.MOUTH),

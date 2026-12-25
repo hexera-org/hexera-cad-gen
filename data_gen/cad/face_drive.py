@@ -2,6 +2,7 @@
 
 import math
 from dataclasses import asdict, dataclass
+from functools import partial
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -132,7 +133,7 @@ def lands(walls, points, *, pocket, profile=None):
     return result
 
 
-def verify_motion(request, measured, *, finished=False):
+def verify_motion(request, measured, *, finished=False, size_delta=0):
     profile = Profile(**request["profile"]) if "profile" in request else None
     radius, height = (profile.radius, profile.height) if profile else (4, 3)
     volume = math.pi * radius**2 * height
@@ -140,10 +141,15 @@ def verify_motion(request, measured, *, finished=False):
     if finished:
         from . import lug_finish
 
-        if not profile or not request.get("finished"):
+        if (
+            not profile
+            or not request.get("finished")
+            or request.get("size_delta_mm", 0) != size_delta
+        ):
             raise ValueError("missing finish controls")
-        volume += lug_finish.delta(radius, False)
-        model = lug_finish.overlap
+        radius += size_delta
+        volume = math.pi * radius**2 * height + lug_finish.delta(radius, False)
+        model = partial(lug_finish.overlap, size_delta=size_delta)
     if key(request) != measured["request_id"] or set(measured["controls"]) != {
         "-1",
         "1",
@@ -206,17 +212,21 @@ def inspect(folder, joint, digest, *, offset_controls=False):
     return {"request": request, "measured": measured}
 
 
-def verify_offsets(request, measured, dimensions, *, finished=False):
+def verify_offsets(
+    request, measured, dimensions, *, finished=False, offset_um=25, size_delta=0
+):
     model = lens
     if finished:
         from . import lug_finish
 
         if not request.get("finished"):
             raise ValueError("missing finish controls")
-        model = lug_finish.overlap
+        model = partial(lug_finish.overlap, size_delta=size_delta)
     profile = Profile.read(dimensions)
     if (
         not profile
+        or request.get("offset_um", 25) != offset_um
+        or request.get("size_delta_mm", 0) != size_delta
         or request.get("offset_controls") is not True
         or key(request) != measured["request_id"]
         or request.get("profile") != asdict(profile)
@@ -232,8 +242,9 @@ def verify_offsets(request, measured, dimensions, *, finished=False):
         shift=profile.shift,
     )
     remaining = list(measured["displaced"])
+    offset = offset_um / 1000
     for xy in points:
-        for dx, dy in ((0.025, 0), (-0.025, 0), (0, 0.025), (0, -0.025)):
+        for dx, dy in ((offset, 0), (-offset, 0), (0, offset), (0, -offset)):
             (row,) = [
                 v
                 for v in remaining
