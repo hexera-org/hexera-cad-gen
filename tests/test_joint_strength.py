@@ -4,6 +4,8 @@ from dataclasses import replace
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
+import numpy as np
+
 from data_gen.cad import clamp, fastener, flange_joint, flank_contact, thread
 from data_gen.cad import joint_strength as strength
 from data_gen.strict import loads
@@ -42,6 +44,24 @@ def model(pair=DEEP, radius=23.795, policy=POLICY):
 
 
 class StrengthTests(unittest.TestCase):
+    def test_scalar_winding_is_alignment_independent_and_sensitive(self):
+        from data_gen.cad.thread_scan_worker import rail_lead
+
+        for pitch in (0.7, -0.7, 0.70000005):
+            turns = np.arange(379) / 48
+            theta = 2 * math.pi * (turns + 0.067)
+            rail = np.stack([np.cos(theta), np.sin(theta), pitch * turns], axis=1)
+            ref = rail_lead(rail, scalar=True)
+            self.assertAlmostEqual(ref, pitch, places=13)
+            for shift in range(8):
+                buf = np.zeros(rail.size + 8)
+                aligned = buf[shift : shift + rail.size].reshape(rail.shape)
+                aligned[:] = rail
+                self.assertEqual(rail_lead(aligned, scalar=True), ref)
+            rail[1] = rail[0]
+            with self.assertRaisesRegex(ValueError, "unresolved"):
+                rail_lead(rail, scalar=True)
+
     def test_replay_rejects_geometry_change_and_extra_artifact(self):
         with TemporaryDirectory() as tmp:
             a, b = Path(tmp) / "a", Path(tmp) / "b"

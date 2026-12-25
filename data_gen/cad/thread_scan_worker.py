@@ -3,6 +3,7 @@
 import math
 import re
 import sys
+from itertools import pairwise
 from pathlib import Path
 
 import gmsh
@@ -37,6 +38,26 @@ def knots(raw):
             raise ValueError("unexpected thread knots")
         counts.append(n)
     return sorted(counts)
+
+
+def rail_lead(rail, *, scalar):
+    """Recover winding from the measured axial rail, without rounding the lead."""
+    if scalar:
+        # Vector atan2 may differ by one ulp with array alignment. For the
+        # new deep stacks use scalar atan2 and sum principal increments in
+        # a fixed order. The verified rail advances at most 1/48 turn per sample.
+        angles = [math.atan2(y, x) for x, y, _ in rail]
+        increments = [math.remainder(b - a, math.tau) for a, b in pairwise(angles)]
+        if not all(0 < abs(v) < math.pi / 4 for v in increments):
+            raise ValueError("unresolved helical rail")
+        winding = math.fsum(increments)
+    else:
+        # Preserve the original pair and cartridge evidence format.
+        angles = np.unwrap(np.arctan2(rail[:, 1], rail[:, 0]))
+        winding = angles[-1] - angles[0]
+    if not math.isfinite(winding) or not winding:
+        raise ValueError("invalid helical winding")
+    return float(math.tau * (rail[-1, 2] - rail[0, 2]) / winding)
 
 
 def read_face(face, pair, kind, dz, angle, origin):
@@ -96,8 +117,7 @@ def read_face(face, pair, kind, dz, angle, origin):
     mid = m.getValue(*face, [2, n / 2]) - origin
     if not (normal[:2] @ mid[:2]) * (-1 if nut else 1) > 0:
         raise ValueError("inverted flank")
-    rail = np.unwrap(np.arctan2(xyz[:, 0, 1], xyz[:, 0, 0]))
-    lead = float(math.tau * (xyz[-1, 0, 2] - xyz[0, 0, 2]) / (rail[-1] - rail[0]))
+    lead = rail_lead(xyz[:, 0, :], scalar=pair.shank == 2 and pair.nut in (5.2, 5.5))
     return {
         "quarter": side,
         "signed_lead_mm": lead,

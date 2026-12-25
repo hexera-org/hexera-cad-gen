@@ -57,6 +57,11 @@ relaxed to obtain a repair.
   member at every station. Recheck the scan span, sample count, residual and
   pull/reverse witnesses. Recover grip and nut height from the matching stack.
   Refuse mixed hardware tuples. Do not infer strength from a STEP filename.
+  The two new deep stacks recover lead by scalar azimuth differences along
+  each sampled rail, summed in order. A vectorized angle evaluation differed
+  by one floating-point unit on identical STEP bytes in an initial replay.
+  No measurement rounding or replay tolerance was introduced. Original
+  20 mm and cartridge pairs keep their earlier reader for historical replay.
 * Reduce the screw crest radius to `R` and increase the internal crest radius
   to `r` using profile error plus 0.015 mm per member. Credit engagement `L`
   equal to nut height minus 0.04 mm height error and one pitch total end loss.
