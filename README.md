@@ -41,6 +41,11 @@ The [bolted cartridge study](docs/bolted.md) adds a backing plate, hex-head
 bolts, paired washers and nuts to each accepted cartridge. It verifies
 intentional face contacts separately from shank clearances and interference.
 
+The [helical engagement study](docs/threads.md) replaces those smooth proxies
+with a matched pair in a separate export. It checks screw motion, straight-pull
+interference and the installed bearing faces. These are synthetic threads,
+not a standard fastener specification or a load rating.
+
 See [engineering review workflows](docs/engineering.md) for vision packets,
 requirements-to-measurement plans, static assembly fit, private reusable
 recipes and the mechanical inspection diagnostics. Use

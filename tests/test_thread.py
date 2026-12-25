@@ -63,9 +63,8 @@ class ThreadTests(unittest.TestCase):
             parts = loads((out / "result.json").read_bytes())["members"]
             scans = loads((out / "scan.json").read_bytes())["scans"]
             self.assertTrue(math.isclose(scans["nut"]["nut"][0]["signed_lead_mm"], 1))
-            for hand in (-1,):
-                with self.assertRaisesRegex(ValueError, "screw surface"):
-                    thread.validate(replace(p, hand=hand), parts, scans)
+            with self.assertRaisesRegex(ValueError, "screw surface"):
+                thread.validate(replace(p, hand=-1), parts, scans)
             scans["controls"]["straight"]["inside"][0] = 0
             with self.assertRaisesRegex(ValueError, "interference"):
                 thread.validate(p, parts, scans)
