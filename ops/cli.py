@@ -77,6 +77,18 @@ def main(argv=None):
     product.add_argument("recipe", type=Path)
     product.add_argument("--dimensions", type=Path)
     product.add_argument("--replay", action="store_true")
+    escape = commands.add_parser(
+        "cad-pin-escape",
+        help="look for free axial escape of plain cylinders in an installed STEP",
+    )
+    escape.add_argument("assembly", type=Path)
+    coupling = commands.add_parser(
+        "cad-coupling",
+        help="build and challenge an editable cross-pinned shaft assembly",
+    )
+    coupling.add_argument("directory", type=Path)
+    coupling.add_argument("spec", type=Path)
+    coupling.add_argument("--replay", action="store_true")
     fit = commands.add_parser(
         "cad-fit",
         help="static interference and minimum clearance of two co-registered STEP solids",
@@ -382,6 +394,16 @@ def main(argv=None):
                 replay=args.replay,
                 tight=args.tight,
             )
+        elif args.command == "cad-pin-escape":
+            from data_gen.cad import pin_escape
+
+            result = pin_escape.inspect(caller / args.assembly)
+        elif args.command == "cad-coupling":
+            from . import coupling_job
+
+            result = coupling_job.run(
+                caller / args.directory, _input(caller / args.spec), replay=args.replay
+            )
         elif args.command == "cad-product":
             from data_gen.cad import product
 
@@ -577,6 +599,10 @@ def main(argv=None):
         print(f"data-gen: CAD operation failed ({type(exc).__name__})", file=sys.stderr)
         return 1
     print(json.dumps(result, sort_keys=True))
+    if args.command == "cad-pin-escape":
+        return 2 if result["free_both_ways"] else 3
+    if args.command == "cad-coupling":
+        return int(result["status"] != "screen_pass")
     if args.command == "cad-review":
         return int(
             result["status"]

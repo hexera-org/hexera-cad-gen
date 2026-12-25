@@ -5,7 +5,7 @@ from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
 from data_gen import ledger
-from data_gen.cad import coupling, coupling_check, product
+from data_gen.cad import coupling, coupling_check, pin_escape, product
 from data_gen.strict import key, loads
 from ops import coupling_pilot as pilot
 
@@ -15,6 +15,30 @@ FIXTURE = dict(
 
 
 class CouplingTests(unittest.TestCase):
+    def test_detect_unretained_pin_and_obstruction(self):
+        def component(name, shape, bounds):
+            return {
+                "name": name,
+                "program": [{"op": "add", "id": "blank", "shape": shape}],
+                "bounds": bounds,
+                "regions": [{"id": "stock", "expect": "material", "shape": shape}],
+            }
+
+        pin = component("pin", ["z", 0, 0, -1, 10, 2], [-2, -2, -1, 2, 2, 9])
+        hub = component("hub", ["ring_z", 0, 0, 0, 8, 2.2, 5], [-5, -5, 0, 5, 5, 8])
+        cap = component("stop", ["box", -4, -4, 12, 8, 8, 2], [-4, -4, 12, 4, 4, 14])
+        with TemporaryDirectory() as tmp:
+            for members, expected in [
+                ([pin, hub], "free_axial_escape"),
+                ([pin, hub, cap], "inconclusive"),
+            ]:
+                folder = Path(tmp) / expected
+                product.run(folder, {"dimensions": {}, "parts": members})
+                row = pin_escape.inspect(folder / "assembly.step")
+                self.assertEqual(row["status"], expected)
+                self.assertEqual(row["candidates"], 1)
+                self.assertFalse(row["manufacturing_qualified"])
+
     def test_installed_retention_and_mutations(self):
         with TemporaryDirectory() as tmp:
             folder = Path(tmp) / "coupling"
