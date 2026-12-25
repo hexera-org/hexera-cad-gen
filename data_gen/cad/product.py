@@ -335,7 +335,7 @@ def assemble(
         elif fit.verdict(row, 0) != "clear":
             raise ValueError("overlapping or unresolved product interface")
         row["parts"] = [names[i] for i in pair]
-    if journals:
+    if journals or declared:
         report["walls"] = dict(zip(names, report["walls"], strict=True))
     (folder / filename).write_bytes(step)
     return report

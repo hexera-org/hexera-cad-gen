@@ -37,6 +37,10 @@ The separate [mounting and service study](docs/mount-screen.md) checks
 bolt circles, seats and tool access on imported STEP, then tests whether a
 sleeve can actually travel into and out of its housing from either end.
 
+The [bolted cartridge study](docs/bolted.md) adds a backing plate, hex-head
+bolts, paired washers and nuts to each accepted cartridge. It verifies
+intentional face contacts separately from shank clearances and interference.
+
 See [engineering review workflows](docs/engineering.md) for vision packets,
 requirements-to-measurement plans, static assembly fit, private reusable
 recipes and the mechanical inspection diagnostics. Use

@@ -28,11 +28,11 @@ def signature(bodies):
     return sorted(rows, key=lambda r: tuple(round(v, 6) for v in r[:4]))
 
 
-def identify(bodies, signature_row):
+def identify(bodies, signature_row, measured=None):
     """Recover a unique member after compound reimport, never by tag."""
     matches = []
     for body in bodies:
-        row = signature([body])[0]
+        row = measured[body] if measured is not None else signature([body])[0]
         if (
             math.isclose(row[0], signature_row[0], rel_tol=1e-7, abs_tol=1e-6)
             and math.dist(row[1:4], signature_row[1:4]) <= 1e-5
@@ -124,7 +124,8 @@ def check(root, request):
     output = {}
     contacts = {}
     if "seats" in request:
-        ordered = [identify(gmsh.model.getEntities(3), s) for s in signatures]
+        measured = {body: signature([body])[0] for body in gmsh.model.getEntities(3)}
+        ordered = [identify(measured, s, measured) for s in signatures]
         if len(set(ordered)) != len(parts):
             raise ValueError("ambiguous seated members")
         for spec in request["seats"]:
@@ -132,11 +133,12 @@ def check(root, request):
             contacts[tuple(sorted((i, j)))] = seat_area(
                 ordered[i], ordered[j], spec["z_mm"]
             )
-    if request.get("journals"):
+    if request.get("journals") or contacts:
         from . import journal_worker
 
-        bodies = gmsh.model.getEntities(3)
-        ordered = [identify(bodies, row) for row in signatures]
+        if not contacts:
+            bodies = gmsh.model.getEntities(3)
+            ordered = [identify(bodies, row) for row in signatures]
         if len(set(ordered)) != len(parts):
             raise ValueError("ambiguous journal members")
         output["walls"] = [journal_worker.walls(body) for body in ordered]
@@ -152,9 +154,24 @@ def check(root, request):
         bodies.append(body)
     occ.synchronize()
     rows = []
+    boxes = [gmsh.model.getBoundingBox(*body) for body in bodies] if contacts else []
     for i, j in combinations(range(len(bodies)), 2):
         a, b = bodies[i], bodies[j]
-        row = {"indices": [i, j], **fit_worker.measure(a, b)}
+        # Strictly disjoint enclosing boxes prove zero common volume. Still
+        # measure the STEP distance, and never shortcut a requested seat.
+        if (
+            boxes
+            and (i, j) not in contacts
+            and any(
+                boxes[u][k + 3] + 1e-5 < boxes[v][k]
+                for k in range(3)
+                for u, v in ((i, j), (j, i))
+            )
+        ):
+            result = {**fit_worker.separation(a, b), "overlap_mm3": 0.0}
+        else:
+            result = fit_worker.measure(a, b)
+        row = {"indices": [i, j], **result}
         if (i, j) in contacts:
             row["area_mm2"] = contacts[i, j]
         rows.append(row)
