@@ -5,8 +5,8 @@ from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
 from data_gen import ledger
-from data_gen.cad import coupling, product
-from data_gen.strict import key
+from data_gen.cad import coupling, coupling_check, product
+from data_gen.strict import key, loads
 from ops import coupling_pilot as pilot
 
 FIXTURE = dict(
@@ -15,6 +15,50 @@ FIXTURE = dict(
 
 
 class CouplingTests(unittest.TestCase):
+    def test_installed_retention_and_mutations(self):
+        with TemporaryDirectory() as tmp:
+            folder = Path(tmp) / "coupling"
+            recipe = coupling.recipe(FIXTURE, 12, 36)
+            result = product.run(folder, recipe)
+            controls = pilot.plan()["controls"]
+            row = coupling_check.audit(
+                folder, result["product_id"], FIXTURE, pilot.LOADS[0], 0, controls
+            )
+            self.assertEqual(row["failures"], [])
+            self.assertFalse(row["manufacturing_qualified"])
+            self.assertAlmostEqual(row["interfaces"]["wire_radial_mm"], 0.1)
+            report = loads((folder / "product.json").read_bytes())
+            request = {
+                "controls": controls,
+                "dims": {**FIXTURE, "shaft": 12, "pcd": 36},
+                "volumes": {k: v["volume_mm3"] for k, v in report["members"].items()},
+                "sha256": report["assembly"]["assembly_sha256"],
+            }
+            raw = row["audit"]
+            for direction, mode, value in [
+                ("-1", "keeper", 0),
+                ("1", "head", 0),
+                ("-1", "shaft_twist", 0),
+                ("1", "unlocked_pull", 1),
+            ]:
+                with patch.dict(raw["controls_mm3"][direction], {mode: value}):
+                    self.assertEqual(
+                        coupling_check.verify(raw, request)[1], [mode + ":" + direction]
+                    )
+            with (
+                patch.dict(raw["corridors"]["pin"]["shaft"], {"overlap_mm3": 0.01}),
+                self.assertRaisesRegex(ValueError, "blocked"),
+            ):
+                coupling_check.verify(raw, request)
+            raw["cylinders"]["hub"].pop()
+            with self.assertRaises(ValueError):
+                coupling_check.verify(raw, request)
+            (folder / "assembly.step").write_bytes(b"changed")
+            with self.assertRaisesRegex(ValueError, "changed assembly"):
+                coupling_check.audit(
+                    folder, result["product_id"], FIXTURE, pilot.LOADS[0], 0, controls
+                )
+
     def test_budget(self):
         frozen = pilot.plan()
         self.assertEqual(len(set(frozen["wires"])), 16)
