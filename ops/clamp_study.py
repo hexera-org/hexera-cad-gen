@@ -7,7 +7,7 @@ from dataclasses import replace
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from data_gen.cad import attachment, clamp, critic, recipes, thread
+from data_gen.cad import attachment, clamp, critic, face_friction, recipes, thread
 from data_gen.isolation import ROOT
 from data_gen.strict import key, loads
 
@@ -18,7 +18,7 @@ PARENT = "1ae8728ee8caf57de00df552ab0f7fd928bde3e3d43ce1ce34cd4b4e75e9f63d"
 FRICTION = (0.08, 0.10, 0.15, 0.20, 0.25)
 
 
-def upgrade(source, work, pairs, policy):
+def upgrade(source, work, pairs, policy, *, check_face=False):
     """pairs maps configuration name to (verified smooth case, load tuple)."""
     masters = {}
     reports = {}
@@ -72,6 +72,11 @@ def upgrade(source, work, pairs, policy):
             failures.append("parent")
         if estimate["window"]["status"] != "feasible":
             failures.append("preload_window")
+        if check_face:
+            face = face_friction.compare(joint, estimate, policy)
+            estimate["face_pressure"] = face
+            if face["window"]["status"] != "feasible":
+                failures.append("face_preload_window")
         sensitivity = {
             str(mu): clamp.window(
                 **estimate["inputs"], policy=replace(policy, friction=mu)

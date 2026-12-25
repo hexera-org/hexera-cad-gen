@@ -95,6 +95,11 @@ def main(argv=None):
     )
     coupling.add_argument("--replay", action="store_true")
     coupling.add_argument(
+        "--repair-clamp",
+        action="store_true",
+        help="keep the submitted design and test larger bolt patterns on preload failures only",
+    )
+    coupling.add_argument(
         "--clamp",
         type=Path,
         help="with --flange: add synthetic mating threads and screen preload using a policy JSON",
@@ -413,10 +418,13 @@ def main(argv=None):
 
             if args.clamp is not None and args.flange is None:
                 parser.error("--clamp requires --flange")
+            if args.repair_clamp and args.clamp is None:
+                parser.error("--repair-clamp requires --clamp and --flange")
             if args.flange is not None:
                 from . import flange_job
 
-                result = flange_job.run(
+                build = flange_job.repair if args.repair_clamp else flange_job.run
+                result = build(
                     caller / args.directory,
                     _input(caller / args.spec),
                     _input(caller / args.flange),

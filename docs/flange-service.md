@@ -4,6 +4,8 @@
 clearance envelopes. A screw can pull out of the modeled nut. This study
 does not verify thread retention, preload, load transfer through the flange,
 fatigue, materials, or suitability for production.
+For a separate threaded assembly and a preload sensitivity check, see the
+[clamp screen](clamp.md). The original smooth study below is unchanged.
 
 ## Build a design
 

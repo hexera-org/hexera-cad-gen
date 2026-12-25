@@ -24,6 +24,9 @@ command authorizes fabrication.
 Use `cad-coupling --flange` to add a [mating flange and service check](docs/flange-service.md).
 The installed STEP includes the complete bolt stack. Each setting also has
 a parts list, a measured plate drawing and socket obstruction results.
+Add `--clamp examples/clamp-screen.json` to [check synthetic mating threads
+and compare two friction models](docs/clamp.md). `--repair-clamp` keeps the
+submission and tests larger bolt groups separately on preload failures.
 
 For a [moving product](docs/products.md#installed-parts-and-motion), try
 `./data-gen cad-product /tmp/aileron examples/aileron.json` or

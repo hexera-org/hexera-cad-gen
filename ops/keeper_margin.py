@@ -22,10 +22,16 @@ def onset(outside, hole):
     return 0.5 + (outside - math.sqrt(outside**2 - hole**2)) / 2
 
 
-def challenge(folder, prior, answer, load, change, *, phase=None):
+def challenge(folder, prior, answer, load, change, *, phase=None, extra_loss_mm=0):
     controls = pilot.plan()["controls"]
     nominal = controls["pin_walk_mm"]
     allowance = prior["interfaces"]["wire_radial_mm"]
+    if (
+        type(extra_loss_mm) not in (int, float)
+        or not 0 <= extra_loss_mm < nominal - allowance
+    ):
+        raise ValueError("invalid extra lost motion")
+    allowance += extra_loss_mm
     controls["pin_walk_mm"] = round(nominal - allowance, 8)
     measured = coupling_check.audit(
         folder, prior["product_id"], answer, load, change, controls, phase=phase

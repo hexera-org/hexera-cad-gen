@@ -85,15 +85,23 @@ def run(output, spec, edit, *, replay=False, policy=None):
             dest = work / "threaded"
             dest.mkdir(mode=0o700)
             analysis = clamp_study.upgrade(
-                work, dest, {name: (case, load) for name, case in cases.items()}, policy
+                work,
+                dest,
+                {name: (case, load) for name, case in cases.items()},
+                policy,
+                check_face=True,
             )
-            (dest / "summary.json").write_bytes(attachment.encode(analysis))
-            summary["threaded_id"] = key(analysis)
             for name, result in analysis["cases"].items():
                 case = cases[name]
                 case["clamp"] = {
                     k: result[k]
-                    for k in ("status", "window", "assembly_sha256", "master")
+                    for k in (
+                        "status",
+                        "window",
+                        "face_pressure",
+                        "assembly_sha256",
+                        "master",
+                    )
                     if k in result
                 }
                 case["failures"] = result["failures"]
@@ -101,6 +109,8 @@ def run(output, spec, edit, *, replay=False, policy=None):
                     summary["status"] = "blocked"
                     if case["status"] == "pass":
                         case["status"] = "reject"
+            (dest / "summary.json").write_bytes(attachment.encode(analysis))
+            summary["threaded_id"] = key(analysis)
             summary["unverified"][0] = (
                 "standard thread fit, stripping and achieved preload"
             )
@@ -119,5 +129,72 @@ def run(output, spec, edit, *, replay=False, policy=None):
             for name, v in cases.items()
         },
         "screen_id": key(summary),
+        "replayed": replay,
+    }
+
+
+def repair(output, spec, edit, *, policy, replay=False):
+    """Keep the submitted design and every trial. Stop at the first verified pair."""
+    require(isinstance(policy, dict), "explicit policy required")
+    if replay:
+        recipes.private(output)
+    elif output.exists() or output.is_symlink():
+        raise ValueError("new repair directory required")
+    with TemporaryDirectory(dir=output.parent) as tmp:
+        root = output if replay else Path(tmp)
+
+        def build(name, revision):
+            result = run(root / name, spec, revision, policy=policy, replay=replay)
+            # Invocation metadata is not part of the recorded design.
+            result.pop("replayed")
+            return result
+
+        original = build("submitted", edit)
+        options = []
+        selected = "submitted" if original["status"] == "screen_pass" else None
+        trials = {"submitted": original}
+        failures = {f for row in original["cases"].values() for f in row["failures"]}
+        if failures and failures <= {"preload_window", "face_preload_window"}:
+            analysis = loads(
+                critic._artifact(root / "submitted" / "threaded", "summary.json")
+            )
+            require(key(analysis) == original["threaded_id"], "changed sizing source")
+            proposals = clamp.size_pattern(
+                analysis["cases"]["nominal"]["inputs"], clamp.Policy(**policy)
+            )
+            for candidate in proposals["trials"]:
+                options.append(candidate)
+                if candidate["window"]["status"] != "feasible":
+                    continue
+                revision = {**edit, **{k: candidate[k] for k in ("holes", "phase")}}
+                name = f"engineering-{revision['holes']}"
+                trials[name] = build(name, revision)
+                if trials[name]["status"] == "screen_pass":
+                    selected = name
+                    break
+        report = {
+            "schema": "local-clamp-repair/1",
+            "selected": selected,
+            "options": options,
+            "status": "screen_pass" if selected else "blocked",
+            "trials": trials,
+            "release": "HOLD",
+            "manufacturing_qualified": False,
+        }
+        raw = attachment.encode(report)
+        if replay:
+            require(
+                critic._artifact(root, "repair.json") == raw,
+                "changed repair selection",
+            )
+        else:
+            (root / "repair.json").write_bytes(raw)
+            root.rename(output)
+    return {
+        **report,
+        "trials": {
+            k: {"edit": v["edit"], "status": v["status"], "screen_id": v["screen_id"]}
+            for k, v in trials.items()
+        },
         "replayed": replay,
     }

@@ -16,6 +16,26 @@ from .vehicle_checks import require
 BASE = "3bb5d89014dc5ff34492762729e4d50aacaf3a7ee573a4030f9fe8fca77f85dc"
 
 
+def reference(source, name, case, prior):
+    root = source / name
+    report = loads(critic._artifact(root, "product.json"))
+    recipe = loads(critic._artifact(root, "recipe.json"))
+    joint = loads(critic._artifact(source / (name + "-installed"), "joint.json"))
+    require(
+        key(report) == case["product_id"] == joint["source_id"]
+        and key(recipe) == report["recipe_id"]
+        and key(joint) == case["joint"]["joint_id"] == prior["source_id"],
+        "changed reference geometry",
+    )
+    dims = {k: recipe["dimensions"][k] for k in coupling.FIELDS}
+    edit = {k: dims[k] for k in ("flange", "thick", "holes")}
+    edit.update(
+        plate=joint["hardware_recipe"]["dimensions"]["plate"],
+        phase=recipe["dimensions"]["phase"],
+    )
+    return report, dims, edit, joint
+
+
 def run(source, baseline, output, *, replay=False):
     for folder in (source, baseline):
         recipes.private(folder)
@@ -40,23 +60,7 @@ def run(source, baseline, output, *, replay=False):
         if "preload_window" not in prior["failures"]:
             continue
         load = coupling_pilot.LOADS[int(name[:2]) % 4]
-        root = source / name
-        case = parent["cases"][name]
-        report = loads(critic._artifact(root, "product.json"))
-        recipe = loads(critic._artifact(root, "recipe.json"))
-        joint = loads(critic._artifact(source / (name + "-installed"), "joint.json"))
-        require(
-            key(report) == case["product_id"]
-            and key(recipe) == report["recipe_id"]
-            and key(joint) == case["joint"]["joint_id"] == prior["source_id"],
-            "changed reference geometry",
-        )
-        dims = {k: recipe["dimensions"][k] for k in coupling.FIELDS}
-        edit = {k: dims[k] for k in ("flange", "thick", "holes")}
-        edit.update(
-            plate=joint["hardware_recipe"]["dimensions"]["plate"],
-            phase=recipe["dimensions"]["phase"],
-        )
+        report, dims, edit, _ = reference(source, name, parent["cases"][name], prior)
         proposal = clamp.size_pattern(prior["inputs"], clamp.Policy())
         require(proposal["selected"] is not None, "no feasible pattern")
         revised = {**edit, **proposal["selected"]}
