@@ -31,11 +31,24 @@ def check(
     factor,
     *,
     offset=TARGET,
+    land_loss=0,
+    mouth_loss=0,
 ):
     """Use the same one-lug force, web allowances and compliance as the original."""
     radius = pcd / 2 - profile.shift
     args = {"offset": offset, "shift": profile.shift, "profile": profile}
     rigid = face_drive.demand(radius, torque, factor, **args)
+    if not (
+        0 <= number(land_loss) < rigid["engagement_mm"] and number(mouth_loss) >= 0
+    ):
+        raise ValueError("invalid edge allowance")
+    if land_loss:
+        rigid["engagement_mm"] -= land_loss
+        rigid["projected_bearing_mpa"] = rigid["one_lug_force_n"] / (
+            2
+            * (profile.radius - rigid["radial_error_each_mm"])
+            * rigid["engagement_mm"]
+        )
     nearest = math.hypot(
         radius - pcd / 2 * math.cos(math.pi / holes),
         pcd / 2 * math.sin(math.pi / holes),
@@ -45,6 +58,7 @@ def check(
         - profile.radius
         - profile.gap
         - 0.06
+        - mouth_loss
     )
     if web <= 0:
         raise ValueError("interrupted torque ligament")
@@ -64,7 +78,9 @@ def check(
     if fit["status"] != "clear":
         failures.append("floating_fit")
     elastic = [
-        lug_contact.challenge(radius, torque, factor, clearance, stiffness=k, **args)
+        lug_contact.challenge(
+            radius, torque, factor, clearance, stiffness=k, land_loss=land_loss, **args
+        )
         for k in STIFFNESS
     ]
     failures.extend(sorted({f for v in elastic for f in v["failures"]}))

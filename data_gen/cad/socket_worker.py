@@ -20,6 +20,13 @@ def measure(folder, request):
     occ.importShapes(str(path), format="step")
     occ.synchronize()
     parts = thread_install_worker.match(request["signatures"])
+    boxes = {}
+    if request.get("bound_threads"):
+        boxes = {
+            name: list(gmsh.model.getBoundingBox(*body))
+            for name, body in parts.items()
+            if name.startswith(("nut_", "bolt_"))
+        }
     result = []
     for i, (x, y) in enumerate(request["centers"]):
         station = {}
@@ -33,10 +40,17 @@ def measure(folder, request):
                 k: b for k, b in parts.items() if k not in {f"bolt_{i}", f"nut_{i}"}
             }
             station[side] = coupling_worker.gauge(
-                (x, y, z), (0, 0, dz), request["radius"], targets
+                (x, y, z),
+                (0, 0, dz),
+                request["radius"],
+                {k: b for k, b in targets.items() if k not in boxes},
             )
         result.append(station)
-    return {"request_id": key(request), "stations": result}
+    return {
+        "request_id": key(request),
+        "stations": result,
+        **({"thread_boxes": boxes} if boxes else {}),
+    }
 
 
 if __name__ == "__main__":

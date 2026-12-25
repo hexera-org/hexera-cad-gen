@@ -82,6 +82,7 @@ def run(root, request):
     return {
         "request_id": key(request),
         "sha256": attachment.digest(raw),
+        **({"signatures": signatures} if request.get("return_signatures") else {}),
         "solids": len(installed),
         "stations": stations,
     }

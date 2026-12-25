@@ -93,7 +93,9 @@ def origins(joint, pair):
     return result
 
 
-def install(root, work, name, record, pair, masters, *, check_interlock=False):
+def install(
+    root, work, name, record, pair, masters, *, check_interlock=False, finish=None
+):
     folder = root / name
     recipes.private(folder)
     joint = loads(critic._artifact(folder, "joint.json"))
@@ -105,15 +107,20 @@ def install(root, work, name, record, pair, masters, *, check_interlock=False):
         == joint["assembly_sha256"],
         "changed source cartridge",
     )
+    rows = signatures(joint)
+    if finish is not None:
+        source, rows = finish(joint, source, rows)
     inputs = {"source": source, **masters}
     request = {
         "dimensions": asdict(pair),
-        "signatures": signatures(joint),
+        "signatures": rows,
         "origins": origins(joint, pair),
         "hashes": {k: attachment.digest(v) for k, v in inputs.items()},
     }
     if check_interlock:
         request["check_interlock"] = True
+    if finish is not None:
+        request["return_signatures"] = True
     with TemporaryDirectory() as tmp:
         stage = Path(tmp)
         for k, v in inputs.items():

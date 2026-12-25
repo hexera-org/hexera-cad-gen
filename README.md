@@ -35,6 +35,8 @@ adds two integral lugs and blind pockets. The lugs can transmit torque after
 angular take-up; the friction-only no-slip result remains separate.
 With relieved rings, `--size-lugs-25um` [sizes the lugs for a 25 µm position
 error](docs/face-tolerance.md) without increasing the requested flange diameter.
+The [machining study](docs/face-machining.md) separately sizes and finishes
+the circular edges, then rechecks the threaded STEP and cutter access.
 
 For a [moving product](docs/products.md#installed-parts-and-motion), try
 `./data-gen cad-product /tmp/aileron examples/aileron.json` or

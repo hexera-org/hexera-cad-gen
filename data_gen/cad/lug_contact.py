@@ -49,6 +49,7 @@ def challenge(
     offset=0.015,
     shift=1.5,
     profile=None,
+    land_loss=0,
 ):
     """One-lug load, two geometric constraints. No friction or equal-share credit."""
     if not 0 < number(clearance) < 1:
@@ -58,7 +59,9 @@ def challenge(
     )
     gap = rigid["loose_gap_mm"] - offset
     r = (profile.radius if profile else 4) - rigid["radial_error_each_mm"]
-    height = rigid["engagement_mm"]
+    if not 0 <= number(land_loss) < rigid["engagement_mm"]:
+        raise ValueError("no straight engagement")
+    height = rigid["engagement_mm"] - land_loss
     force = rigid["one_lug_force_n"]
     delta = solve(force, gap, r, height, stiffness)
     # Additional free-end bending of a circular cantilever under a tip load.

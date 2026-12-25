@@ -30,7 +30,7 @@ from .vehicle_checks import require
 PARENT = "45f1b6171a4ed65c67b091660f7630bb8cf793ecfe69c0eee1fe9093c11d8f03"
 
 
-def inputs(source, *, relieved=False, tolerant=False):
+def inputs(source, *, relieved=False, tolerant=False, selector=face_tolerance.select):
     parent = read(source, "review.json")
     require(key(parent) == PARENT, "unexpected strength review")
     for i in parent["paired"]:
@@ -92,7 +92,7 @@ def inputs(source, *, relieved=False, tolerant=False):
             profile = None
             if tolerant:
                 p, s, recipe = hardware
-                profile, _ = face_tolerance.select(
+                profile, _ = selector(
                     p,
                     s,
                     dims["flange"],

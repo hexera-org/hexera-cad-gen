@@ -32,11 +32,40 @@ def centers(pcd, count, phase):
 def verify(request, evidence):
     require(key(request) == evidence["request_id"], "unbound tool measurements")
     blocked = []
+    boxes = {}
+    if request.get("bound_threads"):
+        boxes = evidence["thread_boxes"]
+        expected = {
+            f"{part}_{i}"
+            for part in ("bolt", "nut")
+            for i in range(len(request["centers"]))
+        }
+        require(
+            set(boxes) == expected and expected <= set(request["signatures"]),
+            "missing threaded neighbor",
+        )
     for i, (xy, station) in enumerate(
         zip(request["centers"], evidence["stations"], strict=True)
     ):
         require(set(station) == {"upper", "lower"}, "missing approach")
         expected = set(request["signatures"]) - {f"bolt_{i}", f"nut_{i}"}
+        for name in expected.intersection(boxes):
+            box = boxes[name]
+            require(
+                len(box) == 6
+                and all(math.isfinite(x) for x in box)
+                and all(box[j] < box[j + 3] for j in range(3)),
+                "invalid STEP bounds",
+            )
+            # The entire infinite cylinder must miss the STEP bounding box.
+            distance = math.hypot(
+                *(max(box[j] - v, 0, v - box[j + 3]) for j, v in enumerate(xy))
+            )
+            require(
+                distance > request["radius"] + 1e-6,
+                "threaded socket clearance unresolved",
+            )
+        expected -= set(boxes)
         for side, rows in station.items():
             require(set(rows) == expected, "missing obstruction check")
             for name, row in rows.items():

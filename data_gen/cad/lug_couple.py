@@ -7,7 +7,9 @@ from ..program import number
 from . import lug_contact
 
 
-def equilibrium(radius, moment, offsets, sizes, stiffness, *, profile=None):
+def equilibrium(
+    radius, moment, offsets, sizes, stiffness, *, profile=None, land_loss=0
+):
     """Frame along lug centers. Solve the loaded branch, no pilot reaction."""
     if (
         not 10 <= number(radius) <= (29 if profile else 25)
@@ -29,6 +31,8 @@ def equilibrium(radius, moment, offsets, sizes, stiffness, *, profile=None):
     nominal, gap, height = (
         (profile.radius, profile.gap, profile.height) if profile else (4, 0.04, 3)
     )
+    if not 0 <= number(land_loss) < height - 0.05:
+        raise ValueError("no straight engagement")
     radii = [nominal + x for x in sizes]
     gaps = [gap - 2 * x for x in sizes]
     sign = math.copysign(1, moment)
@@ -45,7 +49,7 @@ def equilibrium(radius, moment, offsets, sizes, stiffness, *, profile=None):
         travel = []
         pressure = []
         for r, g in zip(radii, gaps, strict=True):
-            s = lug_contact.solve(force, g, r, height - 0.05, stiffness)
+            s = lug_contact.solve(force, g, r, height - 0.05 - land_loss, stiffness)
             bending = force * (height + 0.05) ** 3 / (3 * 70000 * math.pi * r**4 / 4)
             travel.append(s + bending)
             pressure.append((s - g) * stiffness)
@@ -89,7 +93,7 @@ def equilibrium(radius, moment, offsets, sizes, stiffness, *, profile=None):
     }
 
 
-def sweep(radius, torque, factor, clearance, shift, *, profile=None):
+def sweep(radius, torque, factor, clearance, shift, *, profile=None, land_loss=0):
     """Selected differential and common position errors, not a tolerance proof."""
     if not (
         0 < number(torque) <= 50
@@ -109,7 +113,13 @@ def sweep(radius, torque, factor, clearance, shift, *, profile=None):
     ):
         cases = [
             equilibrium(
-                radius, s * 1000 * torque * factor, loc, sizes, k, profile=profile
+                radius,
+                s * 1000 * torque * factor,
+                loc,
+                sizes,
+                k,
+                profile=profile,
+                land_loss=land_loss,
             )
             for s in (-1, 1)
         ]

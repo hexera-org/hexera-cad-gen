@@ -53,6 +53,11 @@ def measure(root, request):
     hub, plate = selected["hub"], selected["plate"]
     walls = {k: journal_worker.walls(v) for k, v in selected.items()}
     seat = product_worker.seat_area(plate, hub, 0)
+    extra = {}
+    if request.get("finished"):
+        from . import lug_scan_worker
+
+        extra["finish"] = lug_scan_worker.inspect(selected)
     # Remove the material below the seating plane on a copy, not on the
     # installed hub. Isolate each original protrusion for a per-lug witness.
     slab = (3, occ.addBox(-50, -50, -10, 100, 100, 10))
@@ -85,6 +90,7 @@ def measure(root, request):
         "seat_mm2": seat,
         "removed_mm3": math.fsum(occ.getMass(*b) for b in lugs),
         "controls": controls,
+        **extra,
         **(
             {"displaced": displaced(lugs, plate, request["radius_mm"])}
             if request.get("offset_controls")

@@ -94,6 +94,10 @@ def render(joint):
             f'<text stroke="none" text-anchor="middle" x="{scale * x:.4f}" y="{5 - scale * y:.4f}">{i}</text>'
         )
     for x, y, dia in plate.get("pockets", []):
+        if "mouth_chamfer_mm" in joint:
+            page.append(
+                f'<circle cx="{scale * x:.4f}" cy="{-scale * y:.4f}" r="{scale * (dia / 2 + joint["mouth_chamfer_mm"]):.4f}" fill="white"/>'
+            )
         page.append(
             f'<circle cx="{scale * x:.4f}" cy="{-scale * y:.4f}" r="{scale * dia / 2:.4f}" fill="#f5c071"/>'
         )
@@ -118,6 +122,10 @@ def render(joint):
     for i, line in enumerate(lines):
         page.append(
             f'<text xml:space="preserve" x="494" y="{134 + (26 if "pockets" in plate else 31) * i}">{line}</text>'
+        )
+    if "mouth_chamfer_mm" in joint:
+        page.append(
+            '<text x="32" y="497">Pockets: mouth C0.20 × 45° · floor R0.20</text>'
         )
     page.extend(
         [

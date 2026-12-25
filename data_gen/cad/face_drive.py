@@ -132,9 +132,18 @@ def lands(walls, points, *, pocket, profile=None):
     return result
 
 
-def verify_motion(request, measured):
+def verify_motion(request, measured, *, finished=False):
     profile = Profile(**request["profile"]) if "profile" in request else None
     radius, height = (profile.radius, profile.height) if profile else (4, 3)
+    volume = math.pi * radius**2 * height
+    model = lens
+    if finished:
+        from . import lug_finish
+
+        if not profile or not request.get("finished"):
+            raise ValueError("missing finish controls")
+        volume += lug_finish.delta(radius, False)
+        model = lug_finish.overlap
     if key(request) != measured["request_id"] or set(measured["controls"]) != {
         "-1",
         "1",
@@ -142,7 +151,7 @@ def verify_motion(request, measured):
         raise ValueError("incomplete rotation controls")
     if not math.isclose(
         measured["removed_mm3"],
-        2 * math.pi * radius**2 * height,
+        2 * volume,
         abs_tol=1e-5,
         rel_tol=1e-7,
     ):
@@ -159,7 +168,9 @@ def verify_motion(request, measured):
             row["clear_mm3"] != 0
             or row["bare_mm3"] != 0
             or len(hits) != 2
-            or not all(math.isclose(v, lens(0.09, profile), abs_tol=1e-5) for v in hits)
+            or not all(
+                math.isclose(v, model(0.09, profile), abs_tol=1e-5) for v in hits
+            )
             or not math.isclose(
                 row["locked_mm3"], math.fsum(hits), abs_tol=1e-5, rel_tol=1e-6
             )
@@ -195,7 +206,14 @@ def inspect(folder, joint, digest, *, offset_controls=False):
     return {"request": request, "measured": measured}
 
 
-def verify_offsets(request, measured, dimensions):
+def verify_offsets(request, measured, dimensions, *, finished=False):
+    model = lens
+    if finished:
+        from . import lug_finish
+
+        if not request.get("finished"):
+            raise ValueError("missing finish controls")
+        model = lug_finish.overlap
     profile = Profile.read(dimensions)
     if (
         not profile
@@ -229,7 +247,7 @@ def verify_offsets(request, measured, dimensions):
                 delta = complex(*xy) * (
                     complex(math.cos(angle), math.sin(angle)) - 1
                 ) + complex(dx, dy)
-                expected = lens(abs(delta), profile)
+                expected = model(abs(delta), profile)
                 if not math.isclose(volume, expected, abs_tol=1e-5) or (
                     volume != 0 if stroke == 0 else volume <= 0.001
                 ):

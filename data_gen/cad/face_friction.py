@@ -51,6 +51,11 @@ def compare(joint, record, policy):
         for r in joint["assembly"]["pairs"]
         if set(r["parts"]) == {"plate", "hub"}
     ]
+    if "mouth_chamfer_mm" in joint:
+        size = joint["mouth_chamfer_mm"]
+        if size != 0.20 or len(plate["pockets"]) != 2:
+            raise ValueError("unexpected pocket relief")
+        plate["pockets"] = [[x, y, d + 2 * size] for x, y, d in plate["pockets"]]
     radius = effective_radius(plate, seat["area_mm2"])
     inputs = record["inputs"]
     if (
