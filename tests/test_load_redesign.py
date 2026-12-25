@@ -9,6 +9,7 @@ from data_gen.strict import key
 from ops import redesign_pilot as pilot
 from ops import redesign_reserve as reserve
 from ops import redesign_review as review
+from ops import redesign_stress as stress_test
 
 
 class RedesignTests(unittest.TestCase):
@@ -76,6 +77,16 @@ class RedesignTests(unittest.TestCase):
         }
         before = key(source)
         changed = pilot.apply(source, {"stations": [[0, 6], [10, 5], [30, 4]]})
+        baseline, reduced = stress_test.reduced(
+            source, {"stations": [[0, 6], [10, 5], [30, 4]]}
+        )
+        self.assertEqual(baseline, changed)
+        self.assertEqual(reduced["parts"][2], changed["parts"][2])
+        for old, new in zip(changed["parts"][:2], reduced["parts"][:2], strict=True):
+            a, b = (part["program"][0]["shape"] for part in (old, new))
+            self.assertEqual(a[:6], b[:6])
+            self.assertEqual(a[7::2], b[7::2])
+            self.assertEqual(b[6::2], [2.975, 2.475, 1.975, -1.975, -2.475, -2.975])
         self.assertEqual(key(source), before)
         self.assertEqual(changed["parts"][2], source["parts"][2])
         for p, x in zip(changed["parts"][:2], (0, "$pitch"), strict=True):
