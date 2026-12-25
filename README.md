@@ -1,10 +1,34 @@
 # Hexera CAD Generation
 
+## Run the complete flange workflow
+
+```sh
+./data-gen production
+```
+
+This is the single entry point for the two current coupling designs. It builds
+from checked-in dimensions, exports finished STEP, runs the engineering screens
+and an offline visual reviewer, and prints the path to **Hexera.zip**. Extract
+it and open **index.html**. No prior benchmark directories, individual stage
+commands, API credentials or paid inference are needed. Each invocation creates
+a fresh private run under `artifacts`. Existing commands below remain available
+for individual experiments and diagnostics.
+
+Use the pinned Linux runtime. The launcher respects `PYTHON`, otherwise tries
+the checkout's `.venv`, then the workspace `.analysis-venv`, then `python3`.
+The [local model](docs/engineering.md#local-vision-inference-experimental-no-api)
+must already be installed in the standard Hugging Face cache or identified by
+`HEXERA_VISION_SNAPSHOT`. Missing or invalid weights, failed controls and
+unavailable views produce a nonzero result, never an implicit visual pass.
+The ZIP includes the visual trace and measurements. A completed review is
+**not manufacturing approval**. See [review scope](docs/viewport.md#production-assembly-review).
+
 Hexera generates editable parametric parts from design goals, checks the
 exported STEP geometry, and repairs manufacturing issues within limits you
 set. The `data-gen` CLI preserves the editable source alongside measured
 results. These checks do not certify manufacturability or physical performance;
-Hexera does not configure analyses, generate meshes, or run solvers here.
+the flange workflow includes local elastic section sensitivity, not a validated
+3D structural solution.
 
 Use [`cad-product`](docs/products.md) to regenerate several parts from shared
 dimensions and export both individual histories and a multi-solid STEP. Try

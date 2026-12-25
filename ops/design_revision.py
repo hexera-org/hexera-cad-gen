@@ -68,6 +68,20 @@ def run(source, machining, output, *, replay=False):
         for i, p in PROFILES.items()
         for h in ("nominal", "short")
     }
+
+    def reference(name):
+        joint = read(machining / "stock" / (name + "-installed"), "joint.json")
+        require(
+            key(joint) == parent["cases"][name]["joint"]["joint_id"],
+            "wrong hardware parent",
+        )
+        return clamp.pair_for(joint)
+
+    return build_jobs(output, jobs, reference, reserve_study.REVIEW, replay=replay)
+
+
+def build_jobs(output, jobs, reference, parent_id, *, replay=False):
+    """Shared CAD build for the frozen benchmark and standalone production inputs."""
     with TemporaryDirectory(dir=output.parent) as tmp:
         work = Path(tmp)
         dest = work / "threaded"
@@ -79,12 +93,7 @@ def run(source, machining, output, *, replay=False):
             family = name[:2]
             if family not in masters:
                 path = dest / f"pair-{family}"
-                joint = read(machining / "stock" / (name + "-installed"), "joint.json")
-                require(
-                    key(joint) == parent["cases"][name]["joint"]["joint_id"],
-                    "wrong hardware parent",
-                )
-                pair = clamp.pair_for(joint)
+                pair = reference(name)
                 thread.run(path, pair)
                 masters[family] = (
                     pair,
@@ -116,7 +125,10 @@ def run(source, machining, output, *, replay=False):
             joint = read(work / label, "joint.json")
             pair, raw = masters[name[:2]]
             require(
-                joint["members"]["shaft"] == original["members"]["shaft"]
+                (
+                    original is None
+                    or joint["members"]["shaft"] == original["members"]["shaft"]
+                )
                 and pair == clamp.pair_for(joint),
                 "changed shaft or thread",
             )
@@ -150,7 +162,7 @@ def run(source, machining, output, *, replay=False):
         summary = {
             "schema": "design-revision/2",
             "cases": cases,
-            "parent": reserve_study.REVIEW,
+            "parent": parent_id,
             "keeper_gap_mm": KEEPER_GAP,
             "corners_mm": CORNERS,
             "release": "HOLD",

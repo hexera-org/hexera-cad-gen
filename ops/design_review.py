@@ -170,12 +170,16 @@ def inspect(study, name, case, kind, policy, materials):
 def run(machining, study, expected):
     recipes.private(study)
     prior, _, stock = reserve_study.parents(machining)
+    return inspect_jobs(study, expected, prior, stock, reserve_study.REVIEW)
+
+
+def inspect_jobs(study, expected, prior, stock, parent_id):
     summary = read(study)
     names = [i + "-" + label for i in dr.PROFILES for label in ("nominal", "short")]
     require(
         key(summary) == expected
         and summary["schema"] == "design-revision/2"
-        and summary["parent"] == reserve_study.REVIEW
+        and summary["parent"] == parent_id
         and set(summary["cases"]) == set(names)
         and summary["corners_mm"] == dr.CORNERS
         and summary["keeper_gap_mm"] == dr.KEEPER_GAP,
@@ -210,7 +214,14 @@ def run(machining, study, expected):
                 and case["load"][1:3]
                 == [old["inputs"]["torque_nm"], old["inputs"]["axial_n"]]
                 and abs(plate["od"] - old["plate"]["od"]) < 1e-6
-                and plate["holes"] == old["plate"]["holes"],
+                and (
+                    plate["holes"] == old["plate"]["holes"]
+                    if stock is not None
+                    else (
+                        len(plate["holes"]) == old["plate"]["count"]
+                        and abs(plate["pcd"] - old["plate"]["pcd"]) < 1e-6
+                    )
+                ),
                 "changed envelope",
             )
             args = (
@@ -229,7 +240,9 @@ def run(machining, study, expected):
                 }
             cases[name] = {
                 "model": model_id,
-                "keeper_before": stock["cases"][name]["keeper"],
+                "keeper_before": stock["cases"][name]["keeper"]
+                if stock is not None
+                else None,
                 "keeper_after": case["stock"]["keeper"],
                 "corners": {k: jobs[name, k].result() for k in dr.CORNERS},
             }

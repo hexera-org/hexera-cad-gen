@@ -1,0 +1,454 @@
+"""Bounded offline visual tool loop over finished, identified STEP members."""
+
+import os
+import subprocess
+import sys
+import zlib
+from concurrent.futures import ThreadPoolExecutor
+from html import escape
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+import numpy as np
+
+from data_gen.cad import (
+    assembly_scene_worker,
+    attachment,
+    critic,
+    slices,
+    thread,
+    viewport,
+)
+from data_gen.strict import key
+
+from . import design_revision as dr
+from . import local_vision as lv
+from .strength_study import read
+from .vehicle_checks import require
+
+FAMILIES = {"00": "Compact", "03": "High-load"}
+TOOLS = {"A": "keeper", "B": "shaft", "C": "lug"}
+QUESTIONS = {
+    "keeper": "Gold wire, orange pin. Can the rigid wire slide horizontally through the pin as shown? A: bent ends obstruct insertion. B: straight path open. C: unclear.",
+    "shaft": "Orange cross-pin, grey shaft, blue hub. Does the pin pass through the shaft? A: yes. B: missing or displaced. C: unclear.",
+    "lug": "Blue hub, green plate. Is there a white gap under the lug tip? A: visible gap. B: bottomed out. C: unclear.",
+}
+ANSWERS = {
+    "keeper": ("suspected insertion obstruction", "appears open"),
+    "shaft": ("pin visible through shaft", "suspected missing or displaced pin"),
+    "lug": ("tip gap visible", "suspected bottom contact"),
+}
+NAVIGATE = "Inspect this CAD assembly. Which hidden interface most needs a section next? A: keeper wire and pin end. B: shaft cross-bore. C: torque lug and blind pocket."
+DETAIL = {
+    "keeper": "Can you see two bent legs on a U-shaped wire?",
+    "shaft": "Is a transverse hole visible in the shaft?",
+    "pin": "Can you see a transverse keeper hole near the small end of the pin?",
+    "hub": "Are two bosses visible on the flange face?",
+    "plate": "Are two larger circular recesses visible among the mounting holes?",
+    "assembly": "Can you see a wire keeper at the pin end?",
+}
+
+
+def pixels(raw):
+    """Only consume the internal unfiltered, single-IDAT RGB format."""
+    n = int.from_bytes(raw[16:20], "big")
+    require(
+        n in (192, 321, 641) and n == int.from_bytes(raw[20:24], "big"),
+        "invalid visual panel",
+    )
+    rows = np.frombuffer(zlib.decompress(raw[41:-16]), np.uint8).reshape(n, 1 + n * 3)
+    require(not rows[:, 0].any(), "unsupported PNG filter")
+    ix = ((np.arange(280) + 0.5) * n / 280).astype(int)
+    return rows[:, 1:].reshape(n, n, 3)[ix[:, None], ix]
+
+
+def scene(folder, request):
+    return thread._worker(folder, "cad.assembly_scene_worker", request, "scene.json")
+
+
+def prepare(study, package, family):
+    name = family + "-nominal"
+    src = study / "threaded/nominal" / (name + "-installed")
+    record = read(study)["cases"][name]["corners"]["nominal"]
+    inst = read(src, "installation.json")
+    raw = critic._artifact(src, "assembly.step", 32 * 1024**2)
+    require(
+        key(inst) == record["installation_id"]
+        and attachment.digest(raw) == inst["sha256"] == record["assembly_sha256"],
+        "changed visual source",
+    )
+    folder = package / FAMILIES[family]
+    folder.mkdir(mode=0o700)
+    path = folder / "assembly.step"
+    path.write_bytes(raw)
+    req = {"signatures": inst["signatures"], "sha256": inst["sha256"]}
+    dims = read(study / name, "recipe.json")["dimensions"]
+    with TemporaryDirectory() as tmp:
+        work = Path(tmp)
+        (work / "assembly.step").write_bytes(raw)
+        members = scene(work, req)["members"]
+        require(
+            set(members) == set(assembly_scene_worker.PARTS), "missing visual member"
+        )
+        for k, member in members.items():
+            part = critic._artifact(work, k + ".step", 32 * 1024**2)
+            require(attachment.digest(part) == member["sha256"], "changed part")
+            (folder / (k + ".step")).write_bytes(part)
+    return folder, req, dims, members
+
+
+def camera(folder, stem, part, digest, options):
+    report, image = viewport.inspect(
+        folder / (part + ".step"), options, expected=digest
+    )
+    require(
+        report["png_sha256"] == attachment.digest(image)
+        and report["views"]["custom"]["visible_pixels"] > 0
+        and not report["detail_limited"],
+        "unavailable visual sample",
+    )
+    (folder / (stem + ".png")).write_bytes(image)
+    (folder / (stem + ".json")).write_bytes(attachment.encode(report))
+    return {
+        "tool": "camera",
+        "part": part,
+        "image": stem,
+        "camera": options,
+        "coverage": report["status"],
+        "sha256": report["png_sha256"],
+        "step_sha256": digest,
+    }
+
+
+def cut(context, which):
+    folder, req, d, _ = context
+    z = d["height"] - d["end"]
+    x = d["hub"] / 2 + d["wire"] / 2 + dr.KEEPER_GAP
+    arm = d["pcd"] / 2 - d["lug_inset"]
+    specs = {
+        "keeper": ("x", [x, 0, z + 2], 17, ["pin", "keeper"]),
+        "shaft": ("z", [0, 0, z], 42, ["hub", "shaft", "pin", "keeper"]),
+        "lug": ("y", [arm, 0, -1.6], 11, ["hub", "plate"]),
+    }
+    axis, focus, width, keys = specs[which]
+    spec = {"axis": axis, "focus": focus, "width": width, "keys": keys}
+    with TemporaryDirectory() as tmp:
+        work = Path(tmp)
+        (work / "assembly.step").write_bytes(
+            critic._artifact(folder, "assembly.step", 32 * 1024**2)
+        )
+        data = scene(work, {**req, "section": spec})
+        raw = critic._artifact(work, "section.rgb", slices.SIDE**2 * 3)
+    rgb = np.frombuffer(raw, np.uint8).reshape(slices.SIDE, slices.SIDE, 3)
+    require(
+        all(
+            np.any(np.all(rgb == assembly_scene_worker.COLORS[k], axis=2)) for k in keys
+        ),
+        "missing section color",
+    )
+    image = slices.png(rgb)
+    (folder / (which + ".png")).write_bytes(image)
+    return {
+        "tool": "section",
+        "image": which,
+        "step_sha256": req["sha256"],
+        "sha256": attachment.digest(image),
+        "spec": spec,
+        **data,
+    }
+
+
+def decide(files, contexts, views, questions):
+    images = []
+    for ctx, view in zip(contexts, views, strict=True):
+        raw = critic._artifact(ctx[0], view["image"] + ".png")
+        require(attachment.digest(raw) == view["sha256"], "stale visual input")
+        images.append(pixels(raw))
+    batch = lv.infer(files, np.stack(images), questions, "ABC")
+    return {"questions": questions, "images": [v["sha256"] for v in views], **batch}
+
+
+def snapshot():
+    default = (
+        Path.home()
+        / ".cache/huggingface/hub"
+        / ("models--" + lv.MODEL.replace("/", "--"))
+        / "snapshots"
+        / lv.REVISION
+    )
+    return Path(os.environ.get("HEXERA_VISION_SNAPSHOT", default))
+
+
+def run(study, package):
+    audit = {
+        "model": lv.MODEL,
+        "revision": lv.REVISION,
+        "worker": attachment.digest(lv.WORKER.read_bytes()),
+        "status": "unavailable",
+        "release": "HOLD",
+        "cases": {},
+        "turns": [],
+    }
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        contexts = list(pool.map(lambda k: prepare(study, package, k), FAMILIES))
+        for family, (_, req, _, members) in zip(FAMILIES, contexts, strict=True):
+            audit["cases"][family] = {
+                "sha256": req["sha256"],
+                "members": members,
+                "views": [],
+            }
+        phase = "overview"
+        try:
+
+            def overview(ctx):
+                return camera(
+                    ctx[0],
+                    "overview",
+                    "assembly",
+                    ctx[1]["sha256"],
+                    {"direction": [0.8, -1.5, 0.58], "mode": "faces", "zoom": 1.25},
+                )
+
+            views = list(pool.map(overview, contexts))
+            for row, view in zip(audit["cases"].values(), views, strict=True):
+                row["views"].append(view)
+            phase = "local checkpoint"
+            files = lv.weights(snapshot())
+            phase = "visual controls"
+            audit["controls"] = lv.infer(files, *lv._colors())
+            require(
+                [p["choice"] for p in audit["controls"]["predictions"]] == ["A", "B"],
+                "failed visual controls",
+            )
+            phase = "camera selection"
+            turn = decide(files, contexts, views, [NAVIGATE] * len(contexts))
+            audit["turns"].append(turn)
+            choices = [TOOLS[p["choice"]] for p in turn["predictions"]]
+            print(
+                "[production] local reviewer selected: " + ", ".join(choices),
+                file=sys.stderr,
+                flush=True,
+            )
+            phase = "selected sections"
+            views = list(pool.map(cut, contexts, choices))
+            for row, view in zip(audit["cases"].values(), views, strict=True):
+                row["views"].append(view)
+            phase = "section interpretation"
+            turn = decide(files, contexts, views, [QUESTIONS[k] for k in choices])
+            audit["turns"].append(turn)
+            for row, which, prediction in zip(
+                audit["cases"].values(), choices, turn["predictions"], strict=True
+            ):
+                row["finding"] = (*ANSWERS[which], "unclear")[
+                    "ABC".index(prediction["choice"])
+                ]
+            phase = "follow-up camera"
+            # Let the next action depend on the selected section, not a fixed
+            # list of screenshots. The remaining interfaces are still mandatory.
+            questions = []
+            for which in choices:
+                first = followup(which, "A")[0]
+                second = followup(which, "B")[0]
+                questions.append(
+                    "This CAD section shows the "
+                    + which
+                    + f" interface. Choose the most useful follow-up view. A: isolate {first}. B: isolate {second}. C: rotate the assembled joint to a side view."
+                )
+            turn = decide(files, contexts, views, questions)
+            audit["turns"].append(turn)
+            for ctx, row, which, prediction in zip(
+                contexts,
+                audit["cases"].values(),
+                choices,
+                turn["predictions"],
+                strict=True,
+            ):
+                part, options = followup(which, prediction["choice"])
+                digest = (
+                    row["sha256"]
+                    if part == "assembly"
+                    else row["members"][part]["sha256"]
+                )
+                row["views"].append(camera(ctx[0], "detail", part, digest, options))
+            phase = "follow-up interpretation"
+            details = [r["views"][2] for r in audit["cases"].values()]
+            turn = decide(
+                files,
+                contexts,
+                details,
+                [DETAIL[v["part"]] + " A: yes. B: no. C: unclear." for v in details],
+            )
+            audit["turns"].append(turn)
+            for row, pred in zip(
+                audit["cases"].values(), turn["predictions"], strict=True
+            ):
+                row["detail_question"] = DETAIL[row["views"][2]["part"]]
+                row["detail_answer"] = {"A": "yes", "B": "no", "C": "unclear"}[
+                    pred["choice"]
+                ]
+            phase = "coverage backstop"
+            for ctx, row in zip(contexts, audit["cases"].values(), strict=True):
+                for which in TOOLS.values():
+                    if which != row["views"][1]["image"]:
+                        row["views"].append(cut(ctx, which))
+            for index in (3, 4):
+                views = [r["views"][index] for r in audit["cases"].values()]
+                turn = decide(
+                    files, contexts, views, [QUESTIONS[v["image"]] for v in views]
+                )
+                audit["turns"].append(turn)
+                for row, view, pred in zip(
+                    audit["cases"].values(), views, turn["predictions"], strict=True
+                ):
+                    row.setdefault("additional", {})[view["image"]] = (
+                        *ANSWERS[view["image"]],
+                        "unclear",
+                    )["ABC".index(pred["choice"])]
+            require(
+                attachment.digest(lv.WORKER.read_bytes()) == audit["worker"],
+                "changed reviewer",
+            )
+            audit["status"] = "reviewed"
+        except (
+            OSError,
+            RuntimeError,
+            subprocess.SubprocessError,
+            ValueError,
+            KeyError,
+            IndexError,
+            zlib.error,
+        ) as exc:
+            audit["reason"] = f"{phase}: {type(exc).__name__}"
+    return audit
+
+
+def followup(which, choice):
+    parts = {
+        "keeper": ("keeper", "pin"),
+        "shaft": ("shaft", "pin"),
+        "lug": ("hub", "plate"),
+    }
+    if choice == "C":
+        return "assembly", {"direction": [1, 0, 0], "mode": "faces", "zoom": 1.2}
+    part = parts[which]["AB".index(choice)]
+    eye = {
+        "hub": [0.5, -1, -0.8],
+        "plate": [0.5, -1, 0.8],
+        "pin": [0.25, -1, 0.2],
+        "keeper": [1, -0.3, 0.25],
+        "shaft": [1, -0.3, 0.4],
+    }[part]
+    return part, {"direction": eye, "detail": True, "cad_normals": True}
+
+
+def reconcile(checks, visual):
+    """Keep the original prediction and require investigation of false clears."""
+    issues = []
+    for family, label in FAMILIES.items():
+        case = visual["cases"][family]
+        nominal = checks["cases"][family + "-nominal"]["corners"]["nominal"]
+        require(
+            case["sha256"] == nominal["evidence"]["request"]["sha256"], "stale review"
+        )
+        if visual["status"] != "reviewed":
+            continue
+        answers = {case["views"][1]["image"]: case["finding"], **case["additional"]}
+        require(set(answers) == set(TOOLS.values()), "incomplete section decisions")
+        if (
+            answers["keeper"] == "appears open"
+            and nominal["process"]["formed_straight_insertion"] == "blocked"
+        ):
+            issues.append(
+                {
+                    "assembly": label,
+                    "feature": "keeper",
+                    "decision": "blocked",
+                    "action": "Visual false clear: STEP interference blocks straight insertion of the formed wire. Review in-place forming or replace the keeper.",
+                    "step_sha256": case["sha256"],
+                }
+            )
+    return issues
+
+
+def report(package, checks, visual):
+    issues = reconcile(checks, visual)
+    (package / "conflicts.json").write_bytes(attachment.encode(issues))
+    pages = [
+        """<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Hexera | Assembly review</title><style>body{max-width:1000px;margin:auto;padding:3%;font:16px/1.5 system-ui;color:#15364b;background:#f3f7fa}section{padding:18px;background:white;margin:20px auto;border:1px solid #cedce4}b{color:#a63811}figure{margin:0}div{display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:10px}img{width:100%}figcaption,small{font-size:13px}a{color:#00655d}</style><b>HOLD · NOT FOR MANUFACTURE</b><h1>Hexera / Assembly review</h1>"""
+    ]
+    pages.append(
+        f"<p>Offline visual run: {escape(visual['status'])}. {escape(visual.get('reason', ''))} Model selections are advisory. Partial camera coverage cannot certify the assembly. Only nominal assemblies receive visual review.</p>"
+    )
+    pages.append(
+        "<p>Sections: blue hub, green plate, grey shaft, orange pin, gold wire. White denotes empty space. Do not measure clearances from these pixels.</p>"
+    )
+    for issue in issues:
+        pages.append(f"<p><b>{issue['assembly']} / {issue['action']}</b></p>")
+    for family, label in FAMILIES.items():
+        row = checks["cases"][family + "-nominal"]
+        nominal = row["corners"]["nominal"]
+        folder = package / label
+        (folder / "Plate.svg").write_text(nominal["sheet"])
+        (folder / "BOM.csv").write_text(nominal["bom"])
+        case = visual["cases"][family]
+        require(
+            nominal["evidence"]["request"]["sha256"]
+            == case["sha256"]
+            == attachment.digest((folder / "assembly.step").read_bytes()),
+            "visual and engineering artifacts differ",
+        )
+        pages.append(
+            f'<section><h2>{label}</h2><p><a href="{label}/assembly.step">Assembly STEP</a> · <a href="{label}/Plate.svg">Inspection drawing</a> · <a href="{label}/BOM.csv">BOM</a></p><div>'
+        )
+        for view in case["views"]:
+            stem = view["image"]
+            require(
+                attachment.digest((folder / (stem + ".png")).read_bytes())
+                == view["sha256"],
+                "stale view",
+            )
+            caption = stem + " / " + view.get("part", view["tool"])
+            pages.append(
+                f'<figure><img alt="{caption}" src="{label}/{stem}.png"><figcaption>{caption}</figcaption></figure>'
+            )
+        pages.append("</div>")
+        if "finding" in case:
+            pages.append(
+                f"<p>Model selected {case['views'][1]['image']}: {case['finding']}.</p>"
+            )
+        if "detail_answer" in case:
+            pages.append(
+                f"<p>Follow-up: {case['views'][2]['part']}. {case['detail_question']} Model: {case['detail_answer']}.</p>"
+            )
+        for name, answer in case.get("additional", {}).items():
+            pages.append(f"<p>Additional section / {name}: {answer}.</p>")
+        for k, member in case["members"].items():
+            require(
+                attachment.digest((folder / (k + ".step")).read_bytes())
+                == member["sha256"],
+                "stale member",
+            )
+        pages.append(
+            "<p>Standalone STEP: "
+            + " · ".join(f'<a href="{label}/{k}.step">{k}</a>' for k in case["members"])
+            + "</p>"
+        )
+        for name, model in checks["models"][row["model"]].items():
+            worst = max(
+                s["motion"][law]["reversal_deg"]
+                for s in model["sections"].values()
+                for law in ("uniform", "tip_biased")
+            )
+            size = model["target"]["loads"]["radial_error_each_mm"] * 1000
+            pages.append(
+                f"<p>{name} ±{size:g} µm per radius: {worst:.4f}° worst one-lug flange reversal. Flags: {', '.join(model['flange_failures']) or 'none in this screen'}.</p>"
+            )
+        process = nominal["process"]
+        pages.append(
+            f"<p><b>Design feedback:</b> fixed-pin free arc ≥{process['fixed_pin_free_arc_deg']:.2f}°. Revisit the input joint for a whole-drive 0.5° limit. Formed keeper straight insertion: {process['formed_straight_insertion']}. Check forming and removal. Validate local stress, actual hardware and process capability before release.</p></section>"
+        )
+    pages.append(
+        '<a href="visual.json">Reviewer trace</a> · <a href="engineering.json">Engineering evidence</a></html>'
+    )
+    (package / "index.html").write_text("\n".join(pages))
+    return issues

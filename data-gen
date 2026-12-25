@@ -3,4 +3,12 @@ set -eu
 export DATA_GEN_CALLER="$PWD"
 cd "$(dirname "$0")"
 export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1
+if [ "${1:-}" = production ]; then
+    umask 077
+    if [ -z "${PYTHON:-}" ]; then
+        for candidate in "$PWD/.venv/bin/python" "$PWD/../.analysis-venv/bin/python"; do
+            if [ -x "$candidate" ]; then PYTHON=$candidate; break; fi
+        done
+    fi
+fi
 exec "${PYTHON:-python3}" -B -m ops.cli "$@"

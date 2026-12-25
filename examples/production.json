@@ -1,0 +1,20 @@
+{
+  "00": {
+    "load": [12, 2.4, 200, 36],
+    "dimensions": {
+      "hub": 21, "height": 24, "flange": 52, "thick": 7.5, "holes": 4,
+      "pin": 5, "end": 6.5, "head": 8, "cap": 2, "wire": 0.8,
+      "tail": 3, "radial": 0.06, "drill": 0.06
+    },
+    "plate": 6, "phase": 45, "extended": false
+  },
+  "03": {
+    "load": [18, 14, 700, 50],
+    "dimensions": {
+      "hub": 29, "height": 24, "flange": 66, "thick": 6.5, "holes": 6,
+      "pin": 8, "end": 8, "head": 11, "cap": 2, "wire": 0.8,
+      "tail": 3, "radial": 0.06, "drill": 0.06
+    },
+    "plate": 7, "phase": 30, "extended": true
+  }
+}

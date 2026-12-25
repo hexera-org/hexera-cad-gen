@@ -1,5 +1,33 @@
 # Offline STEP inspection
 
+## Production assembly review
+
+`./data-gen production` runs the assembly reviewer by default. The two nominal
+threaded STEP compounds, not a stock model or saved gallery, supply the pixels.
+The builder checks both heights and nominal/tight/loose sizes. No preexisting
+benchmark evidence is needed. Visual sampling is limited to the nominal height
+at nominal size. This workflow does not replace the separate part-session gate.
+
+The offline, hash-pinned Ministral adapter uses bounded multiple-choice actions.
+It receives RGB pixels and a question, not CAD files or engineering verdicts.
+After red/blue controls it selects a material section from the assembly view,
+answers a question on that section, selects an isolated member or a rotated
+assembly view and inspects the result. The other two sections are mandatory
+backstops and are interpreted separately. The section colors are by member;
+small gaps can disappear in a 192-pixel raster. The model is not a free-form
+CAD author. Its answers are advisory, can be wrong or unclear and never
+override an engineering failure. If the model calls the formed keeper path
+open and STEP interference blocks it, the report highlights the false clear
+and records the correction in `conflicts.json` without rewriting the original
+prediction. No automatic design changes or external calls.
+
+The archive contains a browser report, both nominal assemblies, one exemplar
+per part type in installed coordinates, inspection sheets, BOMs, images, tool
+choices, raw model scores and engineering evidence. `review_package_created`
+means the workflow finished, not that every part passed. `incomplete` means a
+stage failed. All outcomes retain HOLD. Worker intermediates stay in the private
+run directory; share only the archive if appropriate.
+
 Use the existing pinned interpreter and Linux sandbox. No graphics driver or API
 credentials are required. Choose new output paths in a private directory.
 

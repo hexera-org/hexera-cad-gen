@@ -16,6 +16,15 @@ from data_gen.strict import loads
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="data-gen", description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
+    production = commands.add_parser(
+        "production",
+        help="build, check, visually review and package both flange drives offline",
+    )
+    production.add_argument(
+        "--output",
+        type=Path,
+        help="new output directory; otherwise create a private run in artifacts",
+    )
     commands.add_parser("test", help="run CAD regression tests")
     review = commands.add_parser(
         "cad-review",
@@ -387,7 +396,13 @@ def main(argv=None):
         )
     try:
         caller = Path(os.environ.get("DATA_GEN_CALLER", Path.cwd()))
-        if args.command == "cad-review":
+        if args.command == "production":
+            from . import production
+
+            result = production.run(
+                caller, caller / args.output if args.output else None
+            )
+        elif args.command == "cad-review":
             from data_gen.cad import handoff
 
             directory = caller / args.directory
@@ -689,6 +704,8 @@ def main(argv=None):
         print(f"data-gen: CAD operation failed ({type(exc).__name__})", file=sys.stderr)
         return 1
     print(json.dumps(result, sort_keys=True))
+    if args.command == "production":
+        return int(result["status"] != "review_package_created")
     if args.command == "cad-pin-escape":
         return 2 if result["free_both_ways"] else 3
     if args.command == "cad-coupling":
