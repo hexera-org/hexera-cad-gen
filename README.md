@@ -37,6 +37,10 @@ The offline [cassette load screen](docs/drive-loads.md) uses STEP web sections
 and the measured pivot locations to compare bending, axial load, rod buckling,
 pin shear and bearing pressure. The synthetic inputs are not service ratings.
 
+The [load-driven redesign experiment](docs/load-redesign.md) gives Astra
+measured stress feedback and asks it to reshape two failing arms. The offline
+review compares material, geometry, motion, mass and load at both pitches.
+
 The separate [mounting and service study](docs/mount-screen.md) checks
 bolt circles, seats and tool access on imported STEP, then tests whether a
 sleeve can actually travel into and out of its housing from either end.

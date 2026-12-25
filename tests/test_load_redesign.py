@@ -7,6 +7,7 @@ from unittest.mock import patch
 from data_gen import ledger
 from data_gen.strict import key
 from ops import redesign_pilot as pilot
+from ops import redesign_reserve as reserve
 from ops import redesign_review as review
 
 
@@ -157,3 +158,27 @@ class RedesignTests(unittest.TestCase):
             [v["attempt"] for v in review.rank(rows)["4"]], ["4-3", "4-2", "4-0"]
         )
         self.assertEqual(review.rank(rows)["7"], [])
+
+    def test_width_reserve_is_not_a_repair(self):
+        profile = [[0, 5], [30, 5]]
+        before = key(profile)
+        data = reserve.sensitivity(profile)
+        self.assertEqual(before, key(profile))
+        self.assertGreater(data["max_uniform_loss_mm"], 0)
+        minimum = 5 - data["max_uniform_loss_mm"]
+        self.assertAlmostEqual(
+            review.peak([[0, minimum], [30, minimum]])["limit_n"], pilot.TARGET
+        )
+        self.assertLess(data["reduced_n"]["0.05"], data["reduced_n"]["0.01"])
+        self.assertEqual(
+            reserve.sensitivity([[0, 3], [30, 3]])["max_uniform_loss_mm"], 0
+        )
+
+    def test_internal_maximum_is_not_just_a_station(self):
+        stations = [[0, 5.8], [20, 3], [30, 3]]
+        result = review.peak(stations)
+        self.assertTrue(5.5 < result["station_mm"] < 20)
+        self.assertLess(
+            result["limit_n"],
+            160 / (20 / 30 / 4 * (math.tan(math.radians(25)) / 3 + 60 / 9)),
+        )
