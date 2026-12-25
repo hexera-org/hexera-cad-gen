@@ -95,6 +95,21 @@ def main(argv=None):
     )
     coupling.add_argument("--replay", action="store_true")
     coupling.add_argument(
+        "--extended-grip",
+        action="store_true",
+        help="high-load 30 mm screw, spacers and annular plate; requires --deep-stack",
+    )
+    coupling.add_argument(
+        "--strength",
+        type=Path,
+        help="explicit thread strength and settlement policy; requires --clamp",
+    )
+    coupling.add_argument(
+        "--deep-stack",
+        action="store_true",
+        help="custom 22 mm screw and 5.2 mm nut; requires --strength",
+    )
+    coupling.add_argument(
         "--repair-clamp",
         action="store_true",
         help="keep the submitted design and test larger bolt patterns on preload failures only",
@@ -420,10 +435,25 @@ def main(argv=None):
                 parser.error("--clamp requires --flange")
             if args.repair_clamp and args.clamp is None:
                 parser.error("--repair-clamp requires --clamp and --flange")
+            if args.deep_stack and args.strength is None:
+                parser.error("--deep-stack requires --strength")
+            if args.extended_grip and not args.deep_stack:
+                parser.error("--extended-grip requires --deep-stack")
+            if args.strength is not None and (args.clamp is None or args.repair_clamp):
+                parser.error("--strength requires --clamp, without --repair-clamp")
             if args.flange is not None:
                 from . import flange_job
 
                 build = flange_job.repair if args.repair_clamp else flange_job.run
+                options = (
+                    {}
+                    if args.strength is None
+                    else {
+                        "strength": _input(caller / args.strength),
+                        "deep": args.deep_stack,
+                        "extended": args.extended_grip,
+                    }
+                )
                 result = build(
                     caller / args.directory,
                     _input(caller / args.spec),
@@ -432,6 +462,7 @@ def main(argv=None):
                     if args.clamp is not None
                     else None,
                     replay=args.replay,
+                    **options,
                 )
             else:
                 result = coupling_job.run(

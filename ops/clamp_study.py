@@ -7,7 +7,15 @@ from dataclasses import replace
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from data_gen.cad import attachment, clamp, critic, face_friction, recipes, thread
+from data_gen.cad import (
+    attachment,
+    clamp,
+    critic,
+    face_friction,
+    joint_strength,
+    recipes,
+    thread,
+)
 from data_gen.isolation import ROOT
 from data_gen.strict import key, loads
 
@@ -18,7 +26,7 @@ PARENT = "1ae8728ee8caf57de00df552ab0f7fd928bde3e3d43ce1ce34cd4b4e75e9f63d"
 FRICTION = (0.08, 0.10, 0.15, 0.20, 0.25)
 
 
-def upgrade(source, work, pairs, policy, *, check_face=False):
+def upgrade(source, work, pairs, policy, *, check_face=False, strength=None):
     """pairs maps configuration name to (verified smooth case, load tuple)."""
     masters = {}
     reports = {}
@@ -77,6 +85,13 @@ def upgrade(source, work, pairs, policy, *, check_face=False):
             estimate["face_pressure"] = face
             if face["window"]["status"] != "feasible":
                 failures.append("face_preload_window")
+        if strength is not None:
+            rating = joint_strength.screen(
+                joint, installed, load[1], load[2], policy, strength
+            )
+            estimate["strength"] = rating
+            if rating["status"] != "feasible":
+                failures.append("strength_window")
         sensitivity = {
             str(mu): clamp.window(
                 **estimate["inputs"], policy=replace(policy, friction=mu)

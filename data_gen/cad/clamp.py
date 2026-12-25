@@ -31,16 +31,15 @@ class Policy:
 
 def pair_for(joint):
     d = joint["hardware_recipe"]["dimensions"]
-    if any(
+    stacks = {(20, 3.2, 0.8): 9, (22, 5.2, 0.8): 12, (30, 5.5, 4.8): 12}
+    stack = (d["length"], d["nut"], d["washer"])
+    if stack not in stacks or any(
         d[k] != v
         for k, v in {
-            "length": 20,
             "flats": 7,
             "head": 2.8,
-            "nut": 3.2,
             "shank": 2,
             "inner": 2.15,
-            "washer": 0.8,
         }.items()
     ):
         raise ValueError("unsupported hardware stack")
@@ -53,14 +52,14 @@ def pair_for(joint):
     ):
         raise ValueError("inconsistent thread projection")
     return thread.Pair(
-        length=20,
+        length=d["length"],
         head=2.8,
         flats=7,
         shank=2,
-        nut=3.2,
+        nut=d["nut"],
         projection=projection,
         pitch=0.7,
-        turns=9,
+        turns=stacks[stack],
         depth=0.30,
         relief=0.08,
     )

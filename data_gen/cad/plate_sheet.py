@@ -106,6 +106,25 @@ def bom(joint):
         raise ValueError("incomplete bill of materials")
     rows = ["item,quantity,dimensional_reference,release"]
     rows.extend(f"{part},1,custom,HOLD" for part in sorted(parts))
+    d = joint["hardware_recipe"]["dimensions"]
+    if (d["length"], d["nut"], d["washer"]) == (30, 5.5, 4.8):
+        rows.extend(
+            [
+                f"4x30 screw envelope,{n},custom synthetic,HOLD",
+                f"5.5 mm deep nut envelope,{n},custom synthetic,HOLD",
+                f"4.3 ID x 9 OD x 4.8 spacer,{2 * n},custom,HOLD",
+            ]
+        )
+        return ("\n".join(rows) + "\n").encode()
+    if (d["length"], d["nut"]) == (22, 5.2):
+        rows.extend(
+            [
+                f"4x22 screw envelope,{n},custom synthetic,HOLD",
+                f"5.2 mm deep nut envelope,{n},custom synthetic,HOLD",
+                f"M4 washer,{2 * n},Fabory 51420.040.001,HOLD",
+            ]
+        )
+        return ("\n".join(rows) + "\n").encode()
     rows.extend(
         [
             f"M4x20 hex screw envelope,{n},Fabory 51010.040.020,HOLD",

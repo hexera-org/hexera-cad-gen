@@ -1,0 +1,11 @@
+{
+  "shaft_mm": 18,
+  "torque_nm": 14,
+  "axial_n": 700,
+  "bolt_circle_mm": 50,
+  "dimensions": {
+    "hub": 29, "height": 24, "flange": 62, "thick": 6.5, "holes": 6,
+    "pin": 8, "end": 8, "head": 11, "cap": 2, "wire": 0.8,
+    "tail": 3, "radial": 0.06, "drill": 0.06
+  }
+}

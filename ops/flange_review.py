@@ -84,7 +84,9 @@ def assemble(folder, dest, report, hardware, install):
         "manufacturing_qualified": False,
         "release": "HOLD",
     }
-    joint["access"] = flange_access.inspect(dest, joint, points, p.top, s.plate)
+    joint["access"] = flange_access.inspect(
+        dest, joint, points, p.top, s.plate, washer=s.washer
+    )
     (dest / "joint.json").write_bytes(attachment.encode(joint))
     return {
         "joint_id": key(joint),
@@ -188,11 +190,14 @@ def publish(work, root, summary, replay):
                 "parts.csv",
             )
         ):
-            require(
-                path.read_bytes()
-                == critic._artifact(root, str(path.relative_to(work)), 32 * 1024**2),
-                "changed installed evidence",
-            )
+            relative = str(path.relative_to(work))
+            actual = path.read_bytes()
+            saved = critic._artifact(root, relative, 32 * 1024**2)
+            if actual != saved:
+                raise ValueError(
+                    f"changed installed evidence: {root.name}/{relative} "
+                    f"({attachment.digest(saved)} vs {attachment.digest(actual)})"
+                )
 
 
 def run(campaign, margin, access, output, *, replay=False):

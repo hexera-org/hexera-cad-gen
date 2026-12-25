@@ -55,7 +55,13 @@ def revise(original, edit, shaft, pcd):
     return dims
 
 
-def hardware(dims, edit, shaft, pcd):
+def hardware(dims, edit, shaft, pcd, *, deep=False, extended=False):
+    if extended and (
+        not deep
+        or (shaft, pcd, dims["flange"], dims["holes"]) != (18, 50, 66, 6)
+        or dims["thick"] + edit["plate"] != 13.5
+    ):
+        raise ValueError("unsupported extended grip")
     p = Pattern(
         count=dims["holes"],
         pitch_radius=pcd / 2,
@@ -73,14 +79,14 @@ def hardware(dims, edit, shaft, pcd):
         shank=2,
         flats=7,
         head=2.8,
-        washer=0.8,
+        washer=4.8 if extended else 0.8,
         washer_id_radius=2.15,
         washer_radius=4.5,
-        nut=3.2,
+        nut=5.5 if extended else 5.2 if deep else 3.2,
         thread_envelope_gap=0.12,
         socket_radius=5.55,
         pitch=0.7,
-        lengths=(20,),
+        lengths=(30,) if extended else (22,) if deep else (20,),
         length_error=0.10,
         plate_error=0.08,
         flange_error=0.08,
@@ -91,6 +97,8 @@ def hardware(dims, edit, shaft, pcd):
         offset=0.02,
     )
     recipe = fastener.hardware(p, s)
+    if extended:
+        recipe["dimensions"]["plate_inner"] = 15
     recipe["dimensions"]["plate_outer"] = dims["flange"] / 2
     rotate_pattern(recipe, "plate", edit["phase"])
     return p, s, recipe

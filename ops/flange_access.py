@@ -58,7 +58,7 @@ def verify(request, evidence):
     return blocked
 
 
-def inspect(folder, report, points, thick, plate=6):
+def inspect(folder, report, points, thick, plate=6, *, washer=0.8):
     raw = critic._artifact(folder, "assembly.step", 32 * 1024**2)
     require(
         attachment.digest(raw) == report["assembly"]["assembly_sha256"],
@@ -68,8 +68,8 @@ def inspect(folder, report, points, thick, plate=6):
         "sha256": attachment.digest(raw),
         "signatures": thread_study.signatures(report),
         "centers": points,
-        "upper": thick + 0.8 + 0.02,
-        "lower": -plate - 0.8 - 0.02,
+        "upper": thick + washer + 0.02,
+        "lower": -plate - washer - 0.02,
         "radius": RADIUS,
     }
     with TemporaryDirectory() as tmp:

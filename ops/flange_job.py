@@ -9,6 +9,7 @@ from data_gen.cad import (
     critic,
     fastener,
     flange_joint,
+    joint_strength,
     plate_sheet,
     recipes,
 )
@@ -18,7 +19,17 @@ from . import clamp_study, flange_review
 from .vehicle_checks import require
 
 
-def run(output, spec, edit, *, replay=False, policy=None):
+def run(
+    output,
+    spec,
+    edit,
+    *,
+    replay=False,
+    policy=None,
+    strength=None,
+    deep=False,
+    extended=False,
+):
     fields = ("shaft_mm", "torque_nm", "axial_n", "bolt_circle_mm")
     require(
         isinstance(spec, dict) and set(spec) == {*fields, "dimensions"},
@@ -26,7 +37,22 @@ def run(output, spec, edit, *, replay=False, policy=None):
     )
     load = tuple(spec[k] for k in fields)
     dims = flange_joint.revise(spec["dimensions"], edit, load[0], load[3])
-    hardware = flange_joint.hardware(dims, edit, load[0], load[3])
+    require(
+        type(deep) is bool and (not deep or strength is not None),
+        "deep stack requires strength screen",
+    )
+    if strength is not None:
+        require(
+            policy is not None
+            and isinstance(strength, dict)
+            and strength.keys() == joint_strength.Policy.__annotations__.keys(),
+            "expected explicit strength and clamp policies",
+        )
+        strength = joint_strength.Policy(**strength)
+    require(type(extended) is bool, "invalid grip option")
+    hardware = flange_joint.hardware(
+        dims, edit, load[0], load[3], deep=deep, extended=extended
+    )
     if policy is not None:
         require(
             isinstance(policy, dict) and policy.keys() == vars(clamp.Policy()).keys(),
@@ -90,6 +116,7 @@ def run(output, spec, edit, *, replay=False, policy=None):
                 {name: (case, load) for name, case in cases.items()},
                 policy,
                 check_face=True,
+                strength=strength,
             )
             for name, result in analysis["cases"].items():
                 case = cases[name]
@@ -99,6 +126,7 @@ def run(output, spec, edit, *, replay=False, policy=None):
                         "status",
                         "window",
                         "face_pressure",
+                        "strength",
                         "assembly_sha256",
                         "master",
                     )
@@ -117,6 +145,13 @@ def run(output, spec, edit, *, replay=False, policy=None):
             summary["unverified"][1] = (
                 "flange deformation and actual friction distribution"
             )
+            if strength is not None:
+                summary["deep_stack"] = deep
+                if extended:
+                    summary["extended_grip"] = True
+                summary["unverified"][0] = (
+                    "actual thread strength, stiffness, fit, settlement and preload"
+                )
         flange_review.publish(work, output, summary, replay)
     return {
         **summary,

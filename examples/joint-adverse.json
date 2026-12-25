@@ -1,0 +1,9 @@
+{
+  "bolt_modulus_mpa": 200000,
+  "member_modulus_mpa": 70000,
+  "bolt_shear_mpa": 170,
+  "nut_shear_mpa": 150,
+  "flank_pressure_mpa": 300,
+  "peak_factor": 1.875,
+  "settlement_mm": 0.003
+}
