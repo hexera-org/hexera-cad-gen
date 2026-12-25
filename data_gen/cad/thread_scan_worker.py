@@ -125,7 +125,7 @@ def read_body(body, pair, kind, pose, origin=(0, 0, 0)):
     return sorted(rows, key=lambda r: r["quarter"])
 
 
-def controls(bodies, pair):
+def controls(bodies, pair, origin=(0, 0, 0)):
     # At mid-height, locate material inside both the original crest and
     # the displaced nut root. Query both imported solids in their local frames.
     m = gmsh.model
@@ -141,7 +141,8 @@ def controls(bodies, pair):
         world = point(theta, z)
         local = point(theta - math.radians(pose["angle_deg"]), z - pose["dz_mm"])
         hits = [
-            m.isInside(*body, p) for body, p in zip(bodies, [world, local], strict=True)
+            m.isInside(*body, [x + offset for x, offset in zip(p, origin, strict=True)])
+            for body, p in zip(bodies, [world, local], strict=True)
         ]
         results[name] = {
             "pose": pose,

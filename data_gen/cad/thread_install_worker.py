@@ -69,6 +69,8 @@ def run(root, request):
         rows["nut_seat_mm2"] = product_worker.seat_area(
             nut, installed[f"lower_{i}"], origin[2] + pair.projection + pair.nut
         )
+        if request.get("check_interlock"):
+            rows["controls"] = thread_scan_worker.controls([bolt, nut], pair, origin)
         stations.append(rows)
     if sorted(
         item["spans"]

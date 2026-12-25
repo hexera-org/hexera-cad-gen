@@ -38,7 +38,7 @@ class Pair:
             or self.hand not in (-1, 1)
             or type(self.turns) is not int
             or not 4 <= self.turns <= 12
-            or not 0.75 <= self.pitch <= 2
+            or not 0.7 <= self.pitch <= 2
             or not 2 <= self.shank <= 6
             or not 0.25 <= self.depth / self.pitch <= 0.5
             or not 0.06 <= self.relief <= 0.5 * self.depth
@@ -185,10 +185,18 @@ def validate(pair, parts, scans):
                     raise ValueError("inconsistent screw surface")
                 leads.append(row["signed_lead_mm"])
                 samples += row["samples"]
-    if set(scans["controls"]) != set(pair.controls()):
+    validate_controls(pair, scans["controls"])
+    return {
+        "signed_lead_range_mm": [min(leads), max(leads)],
+        "surface_samples": samples,
+    }
+
+
+def validate_controls(pair, controls):
+    if set(controls) != set(pair.controls()):
         raise ValueError("missing interference controls")
     for name, pose in pair.controls().items():
-        row = scans["controls"][name]
+        row = controls[name]
         if row["inside"] != [1, 1] or pose != row["pose"]:
             raise ValueError("unconfirmed interference")
         x, y, z = row["point_mm"]
@@ -221,10 +229,6 @@ def validate(pair, parts, scans):
                 )
             if not inside:
                 raise ValueError("witness outside thread")
-    return {
-        "signed_lead_range_mm": [min(leads), max(leads)],
-        "surface_samples": samples,
-    }
 
 
 def run(folder, pair, *, replay=False):

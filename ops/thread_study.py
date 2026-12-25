@@ -48,7 +48,7 @@ def origins(joint, pair):
         "different hardware dimensions",
     )
     require(
-        4 <= len(joint["stations"]) <= 7 and dims["holes"] == len(joint["stations"]),
+        3 <= len(joint["stations"]) <= 7 and dims["holes"] == len(joint["stations"]),
         "unexpected number of stations",
     )
     # A new bolt lies inside the previous smooth bolt envelope. Only the
@@ -93,7 +93,7 @@ def origins(joint, pair):
     return result
 
 
-def install(root, work, name, record, pair, masters):
+def install(root, work, name, record, pair, masters, *, check_interlock=False):
     folder = root / name
     recipes.private(folder)
     joint = loads(critic._artifact(folder, "joint.json"))
@@ -112,6 +112,8 @@ def install(root, work, name, record, pair, masters):
         "origins": origins(joint, pair),
         "hashes": {k: attachment.digest(v) for k, v in inputs.items()},
     }
+    if check_interlock:
+        request["check_interlock"] = True
     with TemporaryDirectory() as tmp:
         stage = Path(tmp)
         for k, v in inputs.items():
@@ -131,6 +133,8 @@ def install(root, work, name, record, pair, masters):
         - math.pi * joint["hardware_recipe"]["dimensions"]["inner"] ** 2
     )
     for station in data["stations"]:
+        if check_interlock:
+            thread.validate_controls(pair, station["controls"])
         require(
             max(abs(station[k] - seat) for k in ("head_seat_mm2", "nut_seat_mm2"))
             < 1e-5,
