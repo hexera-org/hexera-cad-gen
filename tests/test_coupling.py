@@ -7,6 +7,7 @@ from unittest.mock import patch
 from data_gen import ledger
 from data_gen.cad import coupling, coupling_check, pin_escape, product
 from data_gen.strict import key, loads
+from ops import coupling_job, keeper_margin
 from ops import coupling_pilot as pilot
 
 FIXTURE = dict(
@@ -15,6 +16,21 @@ FIXTURE = dict(
 
 
 class CouplingTests(unittest.TestCase):
+    def test_keeper_play_blocks_false_pass(self):
+        self.assertGreater(keeper_margin.onset(25, 8.08) + 0.1, 1.25)
+        self.assertLess(keeper_margin.onset(25, 8.08), 1.25)
+        self.assertGreater(keeper_margin.onset(27, 9.08), 1.25)
+        with self.assertRaises(ValueError):
+            keeper_margin.onset(20, 20)
+        case = {"audit": {}, "failures": [], "status": "pass"}
+        with patch.object(
+            keeper_margin, "challenge", return_value={"meets_shift_control": False}
+        ):
+            row = coupling_job.require_keeper(None, case, FIXTURE, pilot.LOADS[0], 0)
+        self.assertEqual(row["status"], "reject")
+        self.assertEqual(row["failures"], ["keeper_play"])
+        self.assertEqual(case["failures"], [])
+
     def test_detect_unretained_pin_and_obstruction(self):
         def component(name, shape, bounds):
             return {

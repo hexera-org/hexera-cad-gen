@@ -6,8 +6,23 @@ from tempfile import TemporaryDirectory
 from data_gen.cad import attachment, coupling, critic, recipes
 from data_gen.strict import key, loads
 
-from . import coupling_review
+from . import coupling_review, keeper_margin
 from .vehicle_checks import require
+
+
+def require_keeper(folder, case, dims, load, change):
+    if "audit" not in case:
+        return case
+    sensitivity = keeper_margin.challenge(folder, case, dims, load, change)
+    failures = list(case["failures"])
+    if not sensitivity["meets_shift_control"]:
+        failures.append("keeper_play")
+    return {
+        **case,
+        "keeper_margin": sensitivity,
+        "status": "reject" if failures else "pass",
+        "failures": failures,
+    }
 
 
 def run(output, spec, *, replay=False):
@@ -39,6 +54,9 @@ def run(output, spec, *, replay=False):
                 cases[label] = coupling_review.evaluate(
                     work / label, dims, load, change, prior
                 )
+            cases[label] = require_keeper(
+                work / label, cases[label], dims, load, change
+            )
         passed = all(c["status"] == "pass" for c in cases.values())
         report = {
             "spec": spec,
@@ -68,7 +86,7 @@ def run(output, spec, *, replay=False):
         "cases": {
             k: {
                 name: v[name]
-                for name in ("status", "failures", "total_g", "screen")
+                for name in ("status", "failures", "total_g", "screen", "keeper_margin")
                 if name in v
             }
             for k, v in cases.items()

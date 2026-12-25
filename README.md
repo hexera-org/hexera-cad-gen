@@ -15,6 +15,12 @@ the [swept, tapered airfoil tooling master](examples/foil-stations.json):
 ./data-gen cad-product /tmp/wing-master examples/foil-stations.json --replay
 ```
 
+For a mechanical assembly, start with the [cross-drive check](docs/positive-drive.md).
+`cad-coupling` builds an editable shaft, flanged hub, transverse pin and wire
+keeper at two heights and checks their exported geometry. `cad-pin-escape`
+can flag unrestrained plain cylinders in an existing STEP assembly. Neither
+command authorizes fabrication.
+
 For a [moving product](docs/products.md#installed-parts-and-motion), try
 `./data-gen cad-product /tmp/aileron examples/aileron.json` or
 `./data-gen cad-product /tmp/guide examples/guide-carriage.json`. Open the
