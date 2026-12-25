@@ -13,6 +13,7 @@ from data_gen.cad import (
     coupling,
     coupling_check,
     critic,
+    face_drive,
     fastener,
     flange_joint,
     placement,
@@ -99,13 +100,28 @@ def assemble(folder, dest, report, hardware, install):
     }
 
 
-def trial(work, name, load, dims, edit, hardware, change, install, original=None):
+def trial(
+    work,
+    name,
+    load,
+    dims,
+    edit,
+    hardware,
+    change,
+    install,
+    original=None,
+    *,
+    lugs=False,
+):
     stage = "build"
     result = {"release": "HOLD", "manufacturing_qualified": False}
     try:
         folder = work / name
         recipe = coupling.recipe(dims, load[0], load[3])
         flange_joint.rotate_pattern(recipe, "hub", edit["phase"])
+        relieved = "lug_inset" in hardware[-1]["dimensions"]
+        if lugs:
+            face_drive.features(recipe, "hub", relieved=relieved)
         result.update(
             product.run(
                 folder,
@@ -133,6 +149,8 @@ def trial(work, name, load, dims, edit, hardware, change, install, original=None
             change,
             coupling_pilot.plan()["controls"],
             phase=edit["phase"],
+            lugs=lugs,
+            relieved=relieved,
         )
         extra = keeper_margin.challenge(
             folder,
@@ -141,6 +159,9 @@ def trial(work, name, load, dims, edit, hardware, change, install, original=None
             load,
             change,
             phase=edit["phase"],
+            lugs=lugs,
+            relieved=relieved,
+            extra_loss_mm=0.05 if lugs else 0,
         )
         result.update(drive=audit, keeper=extra)
         failures = list(audit["failures"])

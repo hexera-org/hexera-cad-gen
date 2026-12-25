@@ -128,6 +128,26 @@ def evaluate(window, geometry, spring, policy):
     }
 
 
+def retention(rating, window):
+    """Only axial retention after torque take-up; not a frictional no-slip pass."""
+    opening = window["factored_opening_per_bolt_n"]
+    retained = window["retained_fraction"]
+    # Require residual compression at least equal to the factored opening
+    # force, on top of settlement and the full external unloading bound.
+    loss = max(m["spring"]["settlement_loss_n"] for m in rating["models"].values())
+    low = (2 * opening + loss) / retained
+    high = rating["maximum_target_per_bolt_n"]
+    return {
+        "minimum_target_per_bolt_n": low,
+        "maximum_target_per_bolt_n": high,
+        "window_width_n": high - low,
+        "residual_floor_n": opening,
+        "status": "feasible" if high >= low else "blocked",
+        "manufacturing_qualified": False,
+        "release": "HOLD",
+    }
+
+
 def screen(joint, installation, torque, axial, preload, policy):
     pair = clamp.pair_for(joint)
     plate = plate_sheet.dimensions(joint)

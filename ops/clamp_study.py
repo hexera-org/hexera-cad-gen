@@ -11,8 +11,10 @@ from data_gen.cad import (
     attachment,
     clamp,
     critic,
+    face_drive,
     face_friction,
     joint_strength,
+    plate_sheet,
     recipes,
     thread,
 )
@@ -26,8 +28,14 @@ PARENT = "1ae8728ee8caf57de00df552ab0f7fd928bde3e3d43ce1ce34cd4b4e75e9f63d"
 FRICTION = (0.08, 0.10, 0.15, 0.20, 0.25)
 
 
-def upgrade(source, work, pairs, policy, *, check_face=False, strength=None):
+def upgrade(
+    source, work, pairs, policy, *, check_face=False, strength=None, lugs=False
+):
     """pairs maps configuration name to (verified smooth case, load tuple)."""
+    require(
+        not lugs or (check_face and strength is not None),
+        "lug study requires both clamp models and strength",
+    )
     masters = {}
     reports = {}
     jobs = {}
@@ -78,6 +86,7 @@ def upgrade(source, work, pairs, policy, *, check_face=False, strength=None):
         failures = list(case["failures"])
         if case["status"] != "pass" and not failures:
             failures.append("parent")
+        inherited = list(failures)
         if estimate["window"]["status"] != "feasible":
             failures.append("preload_window")
         if check_face:
@@ -92,6 +101,21 @@ def upgrade(source, work, pairs, policy, *, check_face=False, strength=None):
             estimate["strength"] = rating
             if rating["status"] != "feasible":
                 failures.append("strength_window")
+        if lugs:
+            evidence = face_drive.inspect(work / name, joint, result["assembly_sha256"])
+            drive = face_drive.assess(
+                joint, evidence, plate_sheet.dimensions(joint), load[1], policy
+            )
+            retention = joint_strength.retention(rating, estimate["window"])
+            estimate["friction_only_failures"] = failures[len(inherited) :]
+            estimate["face_drive"] = {
+                **drive,
+                "evidence": evidence,
+                "retention": retention,
+            }
+            failures = inherited + ["lug_" + f for f in drive["failures"]]
+            if retention["status"] != "feasible":
+                failures.append("axial_retention")
         sensitivity = {
             str(mu): clamp.window(
                 **estimate["inputs"], policy=replace(policy, friction=mu)

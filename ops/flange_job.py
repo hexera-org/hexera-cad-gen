@@ -7,9 +7,11 @@ from data_gen.cad import (
     attachment,
     clamp,
     critic,
+    face_drive,
     fastener,
     flange_joint,
     joint_strength,
+    lug_contact,
     plate_sheet,
     recipes,
 )
@@ -29,6 +31,8 @@ def run(
     strength=None,
     deep=False,
     extended=False,
+    lugs=False,
+    relieved=False,
 ):
     fields = ("shaft_mm", "torque_nm", "axial_n", "bolt_circle_mm")
     require(
@@ -50,9 +54,19 @@ def run(
         )
         strength = joint_strength.Policy(**strength)
     require(type(extended) is bool, "invalid grip option")
-    hardware = flange_joint.hardware(
-        dims, edit, load[0], load[3], deep=deep, extended=extended
+    require(
+        type(relieved) is bool and (not relieved or (lugs and deep)),
+        "relieved rings require deep face drive",
     )
+    hardware = flange_joint.hardware(
+        dims, edit, load[0], load[3], deep=deep, extended=extended, relieved=relieved
+    )
+    require(
+        type(lugs) is bool and (not lugs or strength is not None),
+        "face drive requires strength screen",
+    )
+    if lugs:
+        face_drive.features(hardware[-1], "plate", relieved=relieved)
     if policy is not None:
         require(
             isinstance(policy, dict) and policy.keys() == vars(clamp.Policy()).keys(),
@@ -68,7 +82,7 @@ def run(
         install = flange_review.library(work, [hardware[-1]])
         cases = {
             name: flange_review.trial(
-                work, name, load, dims, edit, hardware, delta, install
+                work, name, load, dims, edit, hardware, delta, install, lugs=lugs
             )
             for name, delta in [("nominal", 0), ("short", -2)]
         }
@@ -117,6 +131,7 @@ def run(
                 policy,
                 check_face=True,
                 strength=strength,
+                lugs=lugs,
             )
             for name, result in analysis["cases"].items():
                 case = cases[name]
@@ -127,6 +142,8 @@ def run(
                         "window",
                         "face_pressure",
                         "strength",
+                        "face_drive",
+                        "friction_only_failures",
                         "assembly_sha256",
                         "master",
                     )
@@ -147,6 +164,40 @@ def run(
             )
             if strength is not None:
                 summary["deep_stack"] = deep
+                if lugs:
+                    summary["torque_path"] = (
+                        "integral lugs after clearance take-up; no friction credit"
+                    )
+                    summary["unverified"].append(
+                        "lug root fatigue, local contact, alignment and impact on reversal"
+                    )
+                    rows = [
+                        v["face_drive"]["retention"]
+                        for v in analysis["cases"].values()
+                        if "face_drive" in v
+                    ]
+                    if relieved:
+                        shift = hardware[-1]["dimensions"]["lug_inset"]
+                        summary["contact_sensitivity"] = [
+                            lug_contact.challenge(
+                                load[3] / 2 - shift,
+                                load[1],
+                                policy.factor,
+                                summary["stack"]["min_radial_mm"],
+                                stiffness=k,
+                                shift=shift,
+                            )
+                            for k in (4375, 8750, 17500)
+                        ]
+                        if any(v["failures"] for v in summary["contact_sensitivity"]):
+                            summary["status"] = "blocked"
+                    if len(rows) == 2:
+                        width = min(v["maximum_target_per_bolt_n"] for v in rows) - max(
+                            v["minimum_target_per_bolt_n"] for v in rows
+                        )
+                        summary["common_retention_width_n"] = width
+                        if width < 0:
+                            summary["status"] = "blocked"
                 if extended:
                     summary["extended_grip"] = True
                 summary["unverified"][0] = (

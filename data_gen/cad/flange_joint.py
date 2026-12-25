@@ -55,7 +55,7 @@ def revise(original, edit, shaft, pcd):
     return dims
 
 
-def hardware(dims, edit, shaft, pcd, *, deep=False, extended=False):
+def hardware(dims, edit, shaft, pcd, *, deep=False, extended=False, relieved=False):
     if extended and (
         not deep
         or (shaft, pcd, dims["flange"], dims["holes"]) != (18, 50, 66, 6)
@@ -80,7 +80,7 @@ def hardware(dims, edit, shaft, pcd, *, deep=False, extended=False):
         flats=7,
         head=2.8,
         washer=4.8 if extended else 0.8,
-        washer_id_radius=2.15,
+        washer_id_radius=2.2 if relieved else 2.15,
         washer_radius=4.5,
         nut=5.5 if extended else 5.2 if deep else 3.2,
         thread_envelope_gap=0.12,

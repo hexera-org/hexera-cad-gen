@@ -22,7 +22,18 @@ def onset(outside, hole):
     return 0.5 + (outside - math.sqrt(outside**2 - hole**2)) / 2
 
 
-def challenge(folder, prior, answer, load, change, *, phase=None, extra_loss_mm=0):
+def challenge(
+    folder,
+    prior,
+    answer,
+    load,
+    change,
+    *,
+    phase=None,
+    extra_loss_mm=0,
+    lugs=False,
+    relieved=False,
+):
     controls = pilot.plan()["controls"]
     nominal = controls["pin_walk_mm"]
     allowance = prior["interfaces"]["wire_radial_mm"]
@@ -34,7 +45,15 @@ def challenge(folder, prior, answer, load, change, *, phase=None, extra_loss_mm=
     allowance += extra_loss_mm
     controls["pin_walk_mm"] = round(nominal - allowance, 8)
     measured = coupling_check.audit(
-        folder, prior["product_id"], answer, load, change, controls, phase=phase
+        folder,
+        prior["product_id"],
+        answer,
+        load,
+        change,
+        controls,
+        phase=phase,
+        lugs=lugs,
+        relieved=relieved,
     )
     require(measured["interfaces"] == prior["interfaces"], "different cross drive")
     limit = onset(answer["hub"], answer["pin"] + 2 * answer["drill"])

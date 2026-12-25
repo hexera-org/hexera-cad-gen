@@ -95,6 +95,16 @@ def main(argv=None):
     )
     coupling.add_argument("--replay", action="store_true")
     coupling.add_argument(
+        "--relieved-rings",
+        action="store_true",
+        help="4.4 mm ID custom bearing rings and compliant contact checks; requires deep face drive",
+    )
+    coupling.add_argument(
+        "--face-drive",
+        action="store_true",
+        help="integral torque lugs and blind plate sockets; requires --strength; allows angular take-up",
+    )
+    coupling.add_argument(
         "--extended-grip",
         action="store_true",
         help="high-load 30 mm screw, spacers and annular plate; requires --deep-stack",
@@ -437,6 +447,10 @@ def main(argv=None):
                 parser.error("--repair-clamp requires --clamp and --flange")
             if args.deep_stack and args.strength is None:
                 parser.error("--deep-stack requires --strength")
+            if args.face_drive and args.strength is None:
+                parser.error("--face-drive requires --strength")
+            if args.relieved_rings and not (args.face_drive and args.deep_stack):
+                parser.error("--relieved-rings requires --face-drive and --deep-stack")
             if args.extended_grip and not args.deep_stack:
                 parser.error("--extended-grip requires --deep-stack")
             if args.strength is not None and (args.clamp is None or args.repair_clamp):
@@ -452,6 +466,8 @@ def main(argv=None):
                         "strength": _input(caller / args.strength),
                         "deep": args.deep_stack,
                         "extended": args.extended_grip,
+                        "lugs": args.face_drive,
+                        "relieved": args.relieved_rings,
                     }
                 )
                 result = build(

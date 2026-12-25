@@ -1,0 +1,8 @@
+{
+  "friction": 0.08,
+  "scatter": 0.25,
+  "loss": 0.10,
+  "factor": 1.5,
+  "tensile_limit_mpa": 300,
+  "seat_limit_mpa": 100
+}

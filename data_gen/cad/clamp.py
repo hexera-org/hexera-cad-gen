@@ -39,7 +39,7 @@ def pair_for(joint):
             "flats": 7,
             "head": 2.8,
             "shank": 2,
-            "inner": 2.15,
+            "inner": 2.2 if "lug_inset" in d else 2.15,
         }.items()
     ):
         raise ValueError("unsupported hardware stack")

@@ -7,7 +7,7 @@ from tempfile import TemporaryDirectory
 
 from ..isolation import ENV, kernel
 from ..strict import key, loads
-from . import attachment, coupling, critic, fit
+from . import attachment, coupling, critic, face_drive, fit
 
 
 def require(ok, label):
@@ -51,6 +51,11 @@ def check_faces(d, faces):
         a = math.radians(d.get("phase", 0)) + j * math.tau / d["holes"]
         center = [d["pcd"] / 2 * f(a) for f in (math.cos, math.sin)]
         match("hub", "z", True, center, 4.5, length=d["thick"])
+    if d.get("face_drive"):
+        for xy in face_drive.centers(
+            d["pcd"], d["holes"], d["phase"], shift=d.get("lug_inset", 1.5)
+        ):
+            match("hub", "z", False, xy, 8, length=3)
     pin = match("pin", "x", False, [0, z], d["pin"])
     match("pin", "x", False, [0, z], d["head"], length=d["cap"])
     cross = [
@@ -121,7 +126,18 @@ def verify(raw, request):
     return measured, sorted(failures)
 
 
-def audit(folder, product_id, answer, load, change, controls, *, phase=None):
+def audit(
+    folder,
+    product_id,
+    answer,
+    load,
+    change,
+    controls,
+    *,
+    phase=None,
+    lugs=False,
+    relieved=False,
+):
     screen = coupling.screen(answer, load, change)
     shaft, _, _, pcd = load
     dims = {**answer, "shaft": shaft, "pcd": pcd, "height": answer["height"] + change}
@@ -131,6 +147,11 @@ def audit(folder, product_id, answer, load, change, controls, *, phase=None):
 
         rotate_pattern(recipe, "hub", phase)
         dims["phase"] = phase
+    if lugs:
+        face_drive.features(recipe, "hub", relieved=relieved)
+        if relieved:
+            dims["lug_inset"] = face_drive.inset(pcd, True)
+        dims["face_drive"] = True
     report = loads(critic._artifact(folder, "product.json"))
     require(
         key(report) == product_id

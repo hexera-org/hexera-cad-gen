@@ -30,6 +30,9 @@ submission and tests larger bolt groups separately on preload failures.
 Use `--strength examples/joint-strength.json` with `--clamp` for the
 [thread shear, flank pressure and settlement screen](docs/joint-strength.md).
 These are synthetic engineering assumptions, not hardware ratings.
+For a separate [positive flange drive](docs/face-drive.md), `--face-drive`
+adds two integral lugs and blind pockets. The lugs can transmit torque after
+angular take-up; the friction-only no-slip result remains separate.
 
 For a [moving product](docs/products.md#installed-parts-and-motion), try
 `./data-gen cad-product /tmp/aileron examples/aileron.json` or

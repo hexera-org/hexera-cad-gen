@@ -2,16 +2,27 @@
 
 import math
 
-from . import journal
+from . import face_drive, journal
 
 
 def dimensions(joint):
     walls = joint["assembly"]["walls"]["plate"]
     journal.validate_walls(walls)
     d = joint["hardware_recipe"]["dimensions"]
-    if len(walls) != d["holes"] + 2 or len(joint["stations"]) != d["holes"]:
+    pockets = []
+    if "lug_radius" in d:
+        points = face_drive.centers(
+            2 * d["pitch_radius"], d["holes"], d["phase"], shift=d.get("lug_inset", 1.5)
+        )
+        pockets = face_drive.lands(walls, points, pocket=True)
+    if (
+        len(walls) != d["holes"] + 2 + len(pockets)
+        or len(joint["stations"]) != d["holes"]
+    ):
         raise ValueError("unexpected plate pattern")
     pending = list(walls)
+    for wall in pockets:
+        pending.remove(wall)
 
     def take(inner, xy, r):
         (wall,) = [
@@ -42,6 +53,11 @@ def dimensions(joint):
         "thickness": -outer["rims_mm"][0][2],
         "pcd": 2 * math.hypot(*holes[0][:2]),
         "holes": holes,
+        **(
+            {"pockets": [[*w["rims_mm"][1][:2], 2 * w["radius_mm"]] for w in pockets]}
+            if pockets
+            else {}
+        ),
     }
 
 
@@ -70,6 +86,10 @@ def render(joint):
         page.append(
             f'<text stroke="none" text-anchor="middle" x="{scale * x:.4f}" y="{5 - scale * y:.4f}">{i}</text>'
         )
+    for x, y, dia in plate.get("pockets", []):
+        page.append(
+            f'<circle cx="{scale * x:.4f}" cy="{-scale * y:.4f}" r="{scale * dia / 2:.4f}" fill="#f5c071"/>'
+        )
     page.append("</g>")
     lines = [
         f"OD {plate['od']:.2f}    ID {plate['id']:.2f}",
@@ -82,9 +102,12 @@ def render(joint):
         f"{i:02}   {x:9.3f}  {y:9.3f}  {dia:8.2f}"
         for i, (x, y, dia) in enumerate(holes, 1)
     )
+    if "pockets" in plate:
+        lines.append("BLIND from +Z / depth 3.40")
+        lines.extend(f"{x:9.3f} {y:9.3f} Ø{dia:.2f}" for x, y, dia in plate["pockets"])
     for i, line in enumerate(lines):
         page.append(
-            f'<text xml:space="preserve" x="494" y="{134 + 31 * i}">{line}</text>'
+            f'<text xml:space="preserve" x="494" y="{134 + (26 if "pockets" in plate else 31) * i}">{line}</text>'
         )
     page.extend(
         [
@@ -107,6 +130,15 @@ def bom(joint):
     rows = ["item,quantity,dimensional_reference,release"]
     rows.extend(f"{part},1,custom,HOLD" for part in sorted(parts))
     d = joint["hardware_recipe"]["dimensions"]
+    if "lug_inset" in d:
+        rows.extend(
+            [
+                f"4x{d['length']} screw envelope,{n},custom synthetic,HOLD",
+                f"{d['nut']} mm deep nut envelope,{n},custom synthetic,HOLD",
+                f"4.4 ID x 9 OD x {d['washer']} bearing ring,{2 * n},custom,HOLD",
+            ]
+        )
+        return ("\n".join(rows) + "\n").encode()
     if (d["length"], d["nut"], d["washer"]) == (30, 5.5, 4.8):
         rows.extend(
             [

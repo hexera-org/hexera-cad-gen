@@ -15,7 +15,7 @@ def effective_radius(plate, area):
     annulus = math.pi * (outer**2 - inner**2)
     first = math.tau * (outer**3 - inner**3) / 3
     circles = []
-    for x, y, dia in plate["holes"]:
+    for x, y, dia in [*plate["holes"], *plate.get("pockets", [])]:
         c, r = math.hypot(x, y), dia / 2
         if not (r > 0 and inner + r < c < outer - r) or any(
             math.dist([x, y], p) <= r + q for p, q in circles
