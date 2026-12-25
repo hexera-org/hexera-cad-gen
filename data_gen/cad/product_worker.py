@@ -85,6 +85,35 @@ def seat_area(lower, upper, z):
     return area
 
 
+def local_seat(a, b, boxes, z):
+    """Retry an indeterminate seat balance on a box enclosing ALL possible overlap.
+
+    A coplanar annulus can split the hub face, changing OCC integration of
+    distant cross-bores. Require empty full-solid intersections in both orders
+    AND the original two volume balances within the padded common domain.
+    """
+    occ = gmsh.model.occ
+    lo = [max(box[k] for box in boxes) - 0.1 for k in range(3)]
+    hi = [min(box[k + 3] for box in boxes) + 0.1 for k in range(3)]
+    if not lo[2] < z < hi[2] or any(l >= h for l, h in zip(lo, hi, strict=True)):
+        raise ValueError("invalid seat domain")
+    for first, second in ((a, b), (b, a)):
+        common, _ = occ.intersect(occ.copy([first]), occ.copy([second]))
+        if common:
+            raise ValueError("nonempty seat intersection")
+    clipped = []
+    for body in (a, b):
+        tool = (3, occ.addBox(*lo, *(h - l for h, l in zip(hi, lo, strict=True))))
+        pieces, _ = occ.intersect(occ.copy([body]), [tool])
+        if len(pieces) != 1 or pieces[0][0] != 3 or not occ.getMass(*pieces[0]) > 0:
+            raise ValueError("unresolved local seat")
+        clipped.append(pieces[0])
+    local = fit_worker.measure(*clipped)
+    if local["overlap_mm3"] != 0 or local["distance_mm"] > 1e-6:
+        raise ValueError("unverified local seat")
+    return {"overlap_mm3": 0.0, **fit_worker.separation(a, b)}
+
+
 def check(root, request):
     gmsh.initialize(["product"], readConfigFiles=False)
     gmsh.option.setNumber("General.Terminal", 0)
@@ -171,6 +200,15 @@ def check(root, request):
             result = {**fit_worker.separation(a, b), "overlap_mm3": 0.0}
         else:
             result = fit_worker.measure(a, b)
+            if (
+                (i, j) in contacts
+                and result["overlap_mm3"] is None
+                and result["witness"] is None
+            ):
+                spec = next(
+                    s for s in request["seats"] if {s["upper"], s["lower"]} == {i, j}
+                )
+                result = local_seat(a, b, (boxes[i], boxes[j]), spec["z_mm"])
         row = {"indices": [i, j], **result}
         if (i, j) in contacts:
             row["area_mm2"] = contacts[i, j]

@@ -48,7 +48,7 @@ def check_faces(d, faces):
     outside = match("hub", "z", False, [0, 0], d["hub"])
     match("hub", "z", False, [0, 0], d["flange"], length=d["thick"])
     for j in range(d["holes"]):
-        a = j * math.tau / d["holes"]
+        a = math.radians(d.get("phase", 0)) + j * math.tau / d["holes"]
         center = [d["pcd"] / 2 * f(a) for f in (math.cos, math.sin)]
         match("hub", "z", True, center, 4.5, length=d["thick"])
     pin = match("pin", "x", False, [0, z], d["pin"])
@@ -121,14 +121,20 @@ def verify(raw, request):
     return measured, sorted(failures)
 
 
-def audit(folder, product_id, answer, load, change, controls):
+def audit(folder, product_id, answer, load, change, controls, *, phase=None):
     screen = coupling.screen(answer, load, change)
     shaft, _, _, pcd = load
     dims = {**answer, "shaft": shaft, "pcd": pcd, "height": answer["height"] + change}
+    recipe = coupling.recipe(answer, shaft, pcd)
+    if phase is not None:
+        from .flange_joint import rotate_pattern
+
+        rotate_pattern(recipe, "hub", phase)
+        dims["phase"] = phase
     report = loads(critic._artifact(folder, "product.json"))
     require(
         key(report) == product_id
-        and key(coupling.recipe(answer, shaft, pcd))
+        and key(recipe)
         == report["recipe_id"]
         == key(loads(critic._artifact(folder, "recipe.json")))
         and report["overrides"] == ({"height": dims["height"]} if change else {}),

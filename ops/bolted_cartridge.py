@@ -76,7 +76,7 @@ def library(root, patterns, stack):
     return catalog
 
 
-def check_stack(report, rows, p, s):
+def check_stack(report, rows, p, s, *, housing="housing"):
     """Recover projection and running clearances from the installed members."""
     pairs = {frozenset(r["parts"]): r for r in report["pairs"]}
     result = []
@@ -90,10 +90,8 @@ def check_stack(report, rows, p, s):
         gap = {}
         # The upper washer touches the head. A global minimum distance is
         # therefore zero even though the shank must clear its bore.
-        for name in ("housing", "plate", upper, lower, nut):
-            a, b = (
-                rows[name]["bounds"][2::3] if name != "housing" else (p.bottom, p.top)
-            )
+        for name in (housing, "plate", upper, lower, nut):
+            a, b = rows[name]["bounds"][2::3] if name != housing else (p.bottom, p.top)
             spec = {
                 "axis": "z",
                 "station_mm": [x, y, (a + b) / 2],
@@ -117,7 +115,7 @@ def check_stack(report, rows, p, s):
         require(
             all(
                 abs(gap[name] - (p.hole_radius - s.shank)) < 1e-5
-                for name in ("housing", "plate")
+                for name in (housing, "plate")
             ),
             "shank registration",
         )
