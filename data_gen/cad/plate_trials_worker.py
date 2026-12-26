@@ -79,7 +79,7 @@ def mutate(body, xy, kind, t):
     return drill(changed, xy, 1.62) if kind == "sleeve" else changed
 
 
-def sections(root, stem, body, t, width):
+def events(body, t):
     # Sample midpoints between horizontal boundary events. No bolt positions,
     # expected defect depths or gauge outcomes are supplied to the renderer.
     levels = {-t, 0.0}
@@ -91,7 +91,11 @@ def sections(root, stem, body, t, width):
     levels = sorted(levels)
     if len(levels) > 16 or levels[0] != -t or levels[-1] != 0:
         raise ValueError("unsupported depth coverage")
-    depths = [(a + b) / 2 for a, b in pairwise(levels)]
+    return levels
+
+
+def sections(root, stem, body, t, width):
+    depths = [(a + b) / 2 for a, b in pairwise(events(body, t))]
     views = {}
     for mode, planes in [("middle", [-t / 2]), ("sweep", depths)]:
         union = np.full((560, 560, 3), 248, np.uint8)
@@ -151,6 +155,48 @@ def single(path):
     return facts
 
 
+def aligned_sections(root, source, candidate, t, width, delta):
+    """Post-measurement sections. Difference BEFORE projection, not after."""
+    first = reopen(source)
+    (second,) = OCC.importShapes(str(candidate), format="step")
+    OCC.synchronize()
+    levels = sorted(set(events(first, t)) | set(events(second, t)))
+    # Always reserve room for both signed residuals, including curved changes
+    # with no planar boundary events. Do not section on a planar boundary.
+    depths = [(a + b) / 2 for a, b in pairwise(levels)]
+    for sign in ("added", "removed"):
+        piece = delta[sign]
+        if piece["pieces"]:
+            z = piece["largest_centroid_mm"][2]
+            if -t < z < 0 and all(abs(z - v) > 1e-5 for v in levels + depths):
+                depths.append(z)
+    if not 1 <= len(depths) <= 17:
+        raise ValueError("aligned section budget exceeded")
+    rows = []
+    for i, z in enumerate(sorted(depths)):
+        masks = []
+        for body in (first, second):
+            rgb, _ = scene.section(
+                {"plate": body}, "z", [0.0, 0.0, z], width, ["plate"], 560
+            )
+            masks.append(rgb[:, :, 0] != 248)
+        a, b = masks
+        labels = np.where(a, np.where(b, 1, 3), np.where(b, 2, 0))
+        raw = slices.png(slices.PALETTE[labels])
+        name = f"depth-{i:02}.png"
+        (root / name).write_bytes(raw)
+        rows.append(
+            {
+                "image": name,
+                "sha256": attachment.digest(raw),
+                "z_mm": z,
+                "added_pixels": int((labels == 2).sum()),
+                "removed_pixels": int((labels == 3).sum()),
+            }
+        )
+    return rows
+
+
 def revision(root, request, source, points):
     candidate = root / "candidate.step"
     if attachment.digest(candidate.read_bytes()) != request["candidate_sha256"]:
@@ -181,6 +227,9 @@ def revision(root, request, source, points):
             "gauges": inspect(body, points, allow_contact=stem == "candidate"),
         }
     result["delta"] = compare(candidate, source)
+    result["aligned_sections"] = aligned_sections(
+        root, source, candidate, t, width, result["delta"]
+    )
     return result
 
 

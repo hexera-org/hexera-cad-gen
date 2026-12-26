@@ -81,6 +81,27 @@ def coverage(views, changed):
     }
 
 
+def signed_coverage(data, projected):
+    # Nominal/candidate use one foreground color. Lower R indicates stock.
+    a, b = projected
+    observed = {"added": bool((b < a).any()), "removed": bool((b > a).any())}
+    result = {}
+    for sign in ("added", "removed"):
+        present = data["delta"][sign]["volume_mm3"] > 0
+        hits = [
+            row["z_mm"] for row in data["aligned_sections"] if row[sign + "_pixels"] > 0
+        ]
+        result[sign] = {
+            "measured": present,
+            "projection_signal": observed[sign],
+            "section_hits_mm": hits,
+            "missing_from_projection": present and not observed[sign],
+            "missing_from_sections": present and not hits,
+            "unexpected_section_signal": bool(hits) and not present,
+        }
+    return result
+
+
 def run(reference, candidate, directory, *, encoder=False):
     a = edits._step(reference)
     b = edits._step(candidate)
@@ -118,6 +139,14 @@ def run(reference, candidate, directory, *, encoder=False):
                 {**common, "comparisons": {}, "encoder": None},
             )
             return summary
+        for i, row in enumerate(data["aligned_sections"]):
+            name = f"depth-{i:02}.png"
+            raw = critic._artifact(work, name)
+            require(
+                row["image"] == name and attachment.digest(raw) == row["sha256"],
+                "unbound aligned section",
+            )
+            (directory / name).write_bytes(raw)
         blocked = [
             i - 1 for i in decision["blocked_holes"] + decision["unresolved_holes"]
         ]
@@ -156,8 +185,18 @@ def run(reference, candidate, directory, *, encoder=False):
             views[mode] = patch_review.compare(
                 directory, mode, images[0], images[1:], files, centers=centers
             )
+            if mode == "sweep":
+                signs = signed_coverage(data, [img[:, :, 0] for img in images])
+    if decision["status"] == "no_measured_material_change" and any(
+        s["unexpected_section_signal"] for s in signs.values()
+    ):
+        common.update(
+            status="unverified", reason="section and volume evidence disagree"
+        )
+        summary.update(status=common["status"], reason=common["reason"])
     report = {
         **common,
+        "signed_coverage": signs,
         "coverage": coverage(views, decision["material_changed"]),
         "comparisons": views,
         "post_measurement_sections": detail,
@@ -167,6 +206,12 @@ def run(reference, candidate, directory, *, encoder=False):
     write(directory / "comparison.json", report)
     return {
         **summary,
+        "sweep_missing_signs": [
+            k for k, r in signs.items() if r["missing_from_projection"]
+        ],
+        "sections_missing_signs": [
+            k for k, r in signs.items() if r["missing_from_sections"]
+        ],
         "missed_by": [
             mode
             for mode, row in report["coverage"].items()

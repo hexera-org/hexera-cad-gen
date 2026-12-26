@@ -7,6 +7,7 @@ from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
 import gmsh
+import numpy as np
 
 from data_gen.cad import attachment
 from data_gen.strict import loads
@@ -46,6 +47,8 @@ class PlateCheckTests(unittest.TestCase):
             self.assertEqual(result["status"], "changed")
             self.assertAlmostEqual(result["removed_mm3"], 0.192)
             self.assertEqual(result["missed_by"], ["middle", "sweep"])
+            self.assertEqual(result["sweep_missing_signs"], ["removed"])
+            self.assertEqual(result["sections_missing_signs"], [])
             detail = loads(Path(result["evidence"]).read_bytes())[
                 "post_measurement_sections"
             ]
@@ -66,6 +69,22 @@ class PlateCheckTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "unsupported nominal"):
                 plate_check.run(plate, plate, root / "new")
             self.assertFalse((root / "new").exists())
+
+    def test_partial_sweep_loss_is_not_complete_coverage(self):
+        data = {
+            "delta": {"added": {"volume_mm3": 0.1}, "removed": {"volume_mm3": 0.2}},
+            "aligned_sections": [
+                {"z_mm": -0.5, "added_pixels": 0, "removed_pixels": 2},
+                {"z_mm": -3, "added_pixels": 1, "removed_pixels": 0},
+            ],
+        }
+        signs = plate_check.signed_coverage(
+            data, [np.array([248, 26]), np.array([26, 26])]
+        )
+        self.assertTrue(signs["removed"]["missing_from_projection"])
+        self.assertFalse(signs["added"]["missing_from_projection"])
+        self.assertEqual(signs["removed"]["section_hits_mm"], [-0.5])
+        self.assertEqual(signs["added"]["section_hits_mm"], [-3])
 
     def test_gauges_do_not_clear_overcuts(self):
         clear = {

@@ -58,6 +58,8 @@ is unresolved even if a material change is measurable. A topology or frame
 rejection records the failed check with null hole lists, not empty lists.
 `missed_by` names pixel comparisons that showed no signal despite a measured
 material change; inspect the signed material sections in `detail.png`.
+`sweep_missing_signs` and `sections_missing_signs` separately track added
+and removed stock. `depth-*.png` shows co-registered XY cuts before projection.
 Detecting one change does not mean every change is visible. No status is
 manufacturing approval. See [review evidence](docs/review-evidence.md).
 

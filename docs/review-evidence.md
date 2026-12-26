@@ -30,6 +30,17 @@ The read-only plate checker uses the same view planner (`detail.png` when
 there is a target). Station indices in JSON evidence are zero-based except
 for the checker’s `blocked_holes` list, which matches drawing numbers.
 
+The incoming plate checker also subtracts material masks **at the same Z**
+before combining any images. It samples the union of horizontal boundary
+events and adds up to two residual centroid depths (17 cuts maximum).
+`signed_coverage` records depths showing red additions and cyan removals
+separately. Ordinary projections can hide a shallow cut behind intact stock
+even while a nearby obstruction remains visible. A hit is not coverage of
+every piece, and coarse rasterization is not a volume measurement. If a
+signed section contradicts an otherwise unchanged comparison, the checker
+returns unresolved. `unresolved_holes` also uses drawing numbers. Failed
+topology and frame checks return null lists, never absence of interference.
+
 The kernel reopens each STEP, collects Z levels of horizontal planar faces
 and samples one midpoint per interval (at most 15). The sweep is a union of
 material masks. This exposes webs as thin as 0.035 mm in these trials. The
