@@ -111,14 +111,16 @@ def sections(root, stem, body, t, width):
     return views
 
 
-def inspect(body, points):
+def inspect(body, points, *, allow_contact=False):
     rows = []
     for x, y in points:
         gauge = coupling_worker.gauge((x, y, -8), (0, 0, 10), GAUGE, {"plate": body})[
             "plate"
         ]
         status = fit.verdict(gauge, 0)
-        if status not in ("clear", "interference"):
+        if status not in ("clear", "interference") and not (
+            allow_contact and status == "contact_or_unresolved"
+        ):
             raise ValueError("ambiguous gauge")
         rows.append(gauge)
     return rows
@@ -132,15 +134,19 @@ def compare(path, reference):
     )
 
 
-def single(path):
-    facts = import_step(path)
-    if (
+def intact(facts):
+    return not (
         facts["solids"] != 1
         or facts["shells"] != 1
         or facts["loose_entities"]
         or facts["edge_incidence_errors"]
         or facts["faces"] > 512
-    ):
+    )
+
+
+def single(path):
+    facts = import_step(path)
+    if not intact(facts):
         raise ValueError("expected one intact plate")
     return facts
 
@@ -153,13 +159,27 @@ def revision(root, request, source, points):
     width = 2 * r + 20
     result = {"request_id": key(request), "field_mm": width, "stations_mm": points}
     for stem, path in [("source", source), ("candidate", candidate)]:
-        facts = single(path)
+        facts = import_step(path)
+        if not intact(facts):
+            return {
+                "request_id": key(request),
+                "unverified": stem + " topology",
+                "facts": facts,
+            }
         limit = r + 8
         if math.dist(facts["bounds"], [-limit, -limit, -t, limit, limit, 0]) > 1e-4:
-            raise ValueError("unexpected plate frame")
+            return {
+                "request_id": key(request),
+                "unverified": stem + " bounds or frame",
+                "facts": facts,
+            }
         body = reopen(path)
         views = sections(root, stem, body, t, width)
-        result[stem] = {"facts": facts, "views": views, "gauges": inspect(body, points)}
+        result[stem] = {
+            "facts": facts,
+            "views": views,
+            "gauges": inspect(body, points, allow_contact=stem == "candidate"),
+        }
     result["delta"] = compare(candidate, source)
     return result
 

@@ -3,7 +3,7 @@
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from data_gen.cad import attachment, critic, edits, thread
+from data_gen.cad import attachment, critic, edits, fit, thread
 
 from . import assembly_vision as av
 from . import patch_review, plate_depth, plate_pilot
@@ -17,7 +17,25 @@ PROFILES = {
 }
 
 
-def verdict(data):
+def evaluate(data):
+    if "unverified" in data:
+        require(
+            data["unverified"]
+            in (
+                "source topology",
+                "candidate topology",
+                "source bounds or frame",
+                "candidate bounds or frame",
+            ),
+            "unexpected gate",
+        )
+        return {
+            "status": "unverified",
+            "reason": data["unverified"],
+            "blocked_holes": None,
+            "unresolved_holes": None,
+            "material_changed": None,
+        }
     delta = data["delta"]
     count = len(data["stations_mm"])
     require(
@@ -25,12 +43,42 @@ def verdict(data):
         and not plate_pilot.blocked(data["source"]["gauges"]),
         "invalid reference gauges",
     )
-    blocked = plate_pilot.blocked(data["candidate"]["gauges"])
-    if delta["status"] != "pass":
-        return "unverified", blocked
-    if delta["symmetric_difference_mm3"] == 0:
-        return ("unverified" if blocked else "no_measured_material_change"), blocked
-    return "changed", blocked
+    states = [fit.verdict(g, 0) for g in data["candidate"]["gauges"]]
+    blocked = [i for i, s in enumerate(states, 1) if s == "interference"]
+    unresolved = [
+        i for i, s in enumerate(states, 1) if s not in ("clear", "interference")
+    ]
+    changed = (
+        delta["symmetric_difference_mm3"] > 0 if delta["status"] == "pass" else None
+    )
+    reason = None
+    if changed is None:
+        reason = "unverified material comparison"
+    elif unresolved:
+        reason = "gauge contact or unresolved clearance"
+    elif blocked and not changed:
+        reason = "gauge and material comparison disagree"
+    return {
+        "status": "unverified"
+        if reason
+        else ("changed" if changed else "no_measured_material_change"),
+        "reason": reason,
+        "blocked_holes": blocked,
+        "unresolved_holes": unresolved,
+        "material_changed": changed,
+    }
+
+
+def coverage(views, changed):
+    return {
+        mode: {
+            "visual_change": bool(batch["pixel"][0]["distance"]),
+            "missed_material_change": bool(
+                changed and not batch["pixel"][0]["distance"]
+            ),
+        }
+        for mode, batch in views.items()
+    }
 
 
 def run(reference, candidate, directory, *, encoder=False):
@@ -43,13 +91,36 @@ def run(reference, candidate, directory, *, encoder=False):
         "candidate_sha256": attachment.digest(b),
         "profile": PROFILES[digest],
     }
-    directory.mkdir(mode=0o700)
+    if directory.exists() or directory.is_symlink():
+        raise FileExistsError(directory)
     with TemporaryDirectory() as tmp:
         work = Path(tmp)
         (work / "source.step").write_bytes(a)
         (work / "candidate.step").write_bytes(b)
         data = thread._worker(work, "cad.plate_trials_worker", req, "pilot.json")
-        status, blocked = verdict(data)
+        decision = evaluate(data)
+        directory.mkdir(mode=0o700)
+        summary = {
+            **HOLD,
+            **decision,
+            "evidence": str((directory / "comparison.json").resolve()),
+        }
+        common = {
+            "schema": "hexera/plate-check/1",
+            **HOLD,
+            "request": req,
+            **decision,
+            "measurements": data,
+        }
+        if "unverified" in data:
+            write(
+                directory / "comparison.json",
+                {**common, "comparisons": {}, "encoder": None},
+            )
+            return summary
+        blocked = [
+            i - 1 for i in decision["blocked_holes"] + decision["unresolved_holes"]
+        ]
         detail, png = plate_depth.detail(
             work / "source.step",
             work / "candidate.step",
@@ -86,12 +157,8 @@ def run(reference, candidate, directory, *, encoder=False):
                 directory, mode, images[0], images[1:], files, centers=centers
             )
     report = {
-        "schema": "hexera/plate-check/1",
-        **HOLD,
-        "request": req,
-        "status": status,
-        "blocked_holes": [i + 1 for i in blocked],
-        "measurements": data,
+        **common,
+        "coverage": coverage(views, decision["material_changed"]),
         "comparisons": views,
         "post_measurement_sections": detail,
         "encoder": patch_review.identity() if encoder else None,
@@ -99,10 +166,12 @@ def run(reference, candidate, directory, *, encoder=False):
     }
     write(directory / "comparison.json", report)
     return {
-        **HOLD,
-        "status": status,
-        "blocked_holes": report["blocked_holes"],
+        **summary,
+        "missed_by": [
+            mode
+            for mode, row in report["coverage"].items()
+            if row["missed_material_change"]
+        ],
         "added_mm3": data["delta"]["added"]["volume_mm3"],
         "removed_mm3": data["delta"]["removed"]["volume_mm3"],
-        "evidence": str((directory / "comparison.json").resolve()),
     }

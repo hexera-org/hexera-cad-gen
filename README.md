@@ -39,6 +39,10 @@ The shortcut tracks the last fully reviewed default run, **not approval**.
 Incomplete runs and `--output` runs don't update it. The printed `directory`
 retains the build, status, ZIP and `review/` for that specific run.
 
+No prior benchmark directories, individual stage commands, API credentials
+or paid inference are needed. Each default production invocation creates a
+fresh private run under `artifacts`.
+
 ### Check an incoming plate without editing it
 
 `./data-gen cad-plate-check Hexera-Output/Compact/plate.step incoming.step new-evidence`
@@ -49,12 +53,15 @@ The evidence directory must not exist. Add `--encoder` for optional local
 patch heatmaps. The default needs no model. The result lists blocked holes
 (1-based as on the drawing), added and removed volumes, and the path to the
 full comparison. Exit 0 means no measured material change, 2 means changed,
-3 means unresolved evidence, and 1 means an operation failed. No status is
+3 means unresolved evidence, and 1 means an operation failed. Gauge contact
+is unresolved even if a material change is measurable. A topology or frame
+rejection records the failed check with null hole lists, not empty lists.
+`missed_by` names pixel comparisons that showed no signal despite a measured
+material change; inspect the signed material sections in `detail.png`.
+Detecting one change does not mean every change is visible. No status is
 manufacturing approval. See [review evidence](docs/review-evidence.md).
-No prior benchmark directories, individual stage
-commands, API credentials or paid inference are needed. Each invocation creates
-a fresh private run under `artifacts`. Existing commands below remain available
-for individual experiments and diagnostics.
+
+### Production runtime
 
 Use the pinned Linux runtime. The launcher respects `PYTHON`, otherwise tries
 the checkout's `.venv`, then the workspace `.analysis-venv`, then `python3`.
