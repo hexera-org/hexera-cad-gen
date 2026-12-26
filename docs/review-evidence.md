@@ -41,6 +41,13 @@ signed section contradicts an otherwise unchanged comparison, the checker
 returns unresolved. `unresolved_holes` also uses drawing numbers. Failed
 topology and frame checks return null lists, never absence of interference.
 
+An outline check compares first and last occupied pixels in every row and
+column of the rendered plate. A mismatch withholds the visual location, not
+the measured geometry discrepancy. It can indicate real edge damage as well
+as misregistration. No automatic realignment is performed. Circular outlines
+cannot establish clocking: the installed frame and nominal pattern are still
+required. These comparisons do not support photographs.
+
 The kernel reopens each STEP, collects Z levels of horizontal planar faces
 and samples one midpoint per interval (at most 15). The sweep is a union of
 material masks. This exposes webs as thin as 0.035 mm in these trials. The

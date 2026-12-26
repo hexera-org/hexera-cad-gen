@@ -105,6 +105,24 @@ def neighborhoods(scores, centers):
     }
 
 
+def same_outline(reference, image):
+    """Plate-only translation gate. Never warp a revision to fit the reference."""
+
+    def envelope(rgb):
+        stock = rgb[:, :, 0] < 248
+        # First and last occupied pixel in each row and column. Interior
+        # changes remain visible; a mismatch may itself be a physical defect.
+        return np.stack(
+            [
+                (mask.any(1), mask.argmax(1), mask[:, ::-1].argmax(1))
+                for mask in (stock, stock.T)
+            ]
+        )
+
+    ref = envelope(reference)
+    return bool(ref[0, 0].any() and np.array_equal(ref, envelope(image)))
+
+
 def compare(folder, stem, reference, candidates, files, *, verify=False, centers=None):
     images = np.stack([reference, *candidates])
     require(
@@ -114,11 +132,28 @@ def compare(folder, stem, reference, candidates, files, *, verify=False, centers
         "invalid comparison",
     )
     result = {"input_sha256": attachment.digest(images.tobytes()), "pixel": []}
-    for image in candidates:
+    aligned = (
+        [same_outline(reference, image) for image in candidates]
+        if centers
+        else [True] * len(candidates)
+    )
+
+    def localize(item, distance, index):
+        if not centers:
+            return
+        if aligned[index]:
+            item["neighborhood"] = neighborhoods(distance, centers)
+        else:
+            item.update(
+                center_px=None,
+                neighborhood={"station": None, "distances": []},
+                abstention="outline mismatch or empty reference",
+            )
+
+    for i, image in enumerate(candidates):
         distance = pixel_distance(reference, image)
         item = peak(distance)
-        if centers:
-            item["neighborhood"] = neighborhoods(distance, centers)
+        localize(item, distance, i)
         result["pixel"].append(item)
     if files is None:
         return result
@@ -143,8 +178,7 @@ def compare(folder, stem, reference, candidates, files, *, verify=False, centers
         results.append(
             {**peak(distance), "overlay": path, "sha256": attachment.digest(heat)}
         )
-        if centers:
-            results[-1]["neighborhood"] = neighborhoods(distance, centers)
+        localize(results[-1], distance, i)
     result.update(encoder=results, maps=name, maps_sha256=attachment.digest(raw))
     return result
 

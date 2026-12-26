@@ -72,6 +72,7 @@ def evaluate(data):
 def coverage(views, changed):
     return {
         mode: {
+            "localization_abstention": batch["pixel"][0].get("abstention"),
             "visual_change": bool(batch["pixel"][0]["distance"]),
             "missed_material_change": bool(
                 changed and not batch["pixel"][0]["distance"]
@@ -206,6 +207,11 @@ def run(reference, candidate, directory, *, encoder=False):
     write(directory / "comparison.json", report)
     return {
         **summary,
+        "localization_withheld": [
+            mode
+            for mode, row in report["coverage"].items()
+            if row["localization_abstention"]
+        ],
         "sweep_missing_signs": [
             k for k, r in signs.items() if r["missing_from_projection"]
         ],

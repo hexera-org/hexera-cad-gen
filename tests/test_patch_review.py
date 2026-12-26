@@ -9,6 +9,32 @@ from ops import patch_review as pr
 
 
 class PatchReviewTests(unittest.TestCase):
+    def test_plate_registration_vetoes_shift_not_interior_change(self):
+        ref = np.full((280, 280, 3), 248, np.uint8)
+        ref[15:265, 15:265] = 26
+        ref[119:147, 119:147] = 248
+        changed = ref.copy()
+        changed[119:147, 119:147] = 26
+        shifted = np.roll(ref, 1, axis=1)
+        self.assertFalse(pr.same_outline(shifted, ref))
+        self.assertTrue(pr.same_outline(changed, ref))
+        maps = np.zeros((2, 2, 20, 20), "<f4")
+        maps[:, :, 9, 9] = 1
+        with (
+            TemporaryDirectory() as tmp,
+            patch.object(pr, "infer", return_value=maps.tobytes()),
+        ):
+            result = pr.compare(
+                Path(tmp), "plate", ref, [changed, shifted], [], centers=[(133, 133)]
+            )
+        for method in ("pixel", "encoder"):
+            positive, withheld = result[method]
+            self.assertEqual(positive["neighborhood"]["station"], 0)
+            self.assertIsNone(withheld["neighborhood"]["station"])
+            self.assertIsNone(withheld["center_px"])
+            self.assertIn("outline", withheld["abstention"])
+            self.assertGreater(withheld["distance"], 0)
+
     def test_known_displacement_and_replay(self):
         reference = np.zeros((280, 280, 3), np.uint8)
         sample = reference.copy()
