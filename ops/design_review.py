@@ -257,7 +257,21 @@ def inspect_jobs(study, expected, prior, stock, parent_id):
         )
         require(len(intervals) == 12 and width > 0, "no shared axial interval")
         windows[family] = width
+    volumes = {}
+    if stock is None:
+        from data_gen.cad import lug_volume
+
+        for family, profile in dr.PROFILES.items():
+            design = family + "-nominal"
+            torque = summary["cases"][design]["load"][1]
+            corner = cases[design]["corners"]["nominal"]
+            arm = corner["evidence"]["request"]["radius_mm"]
+            volumes[family] = {
+                **lug_volume.screen(profile, arm, torque, policy.factor),
+                "source_sha256": corner["evidence"]["request"]["sha256"],
+            }
     return {
+        **({"local_3d": volumes} if volumes else {}),
         "study_id": expected,
         "models": models,
         "cases": cases,
