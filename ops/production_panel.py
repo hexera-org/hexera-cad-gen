@@ -265,7 +265,13 @@ def check_candidate(folder, source, dims, nominal):
 
 
 def run(package, checks, visual):
-    from . import bore_benchmark, counterexamples, investigation, shop_review
+    from . import (
+        bore_benchmark,
+        counterexamples,
+        investigation,
+        shop_review,
+        taper_study,
+    )
 
     inquiry = investigation.verify(package, checks, visual)
     from . import review_evidence
@@ -339,6 +345,16 @@ def run(package, checks, visual):
             "concept": concept,
         }
         volume = checks["local_3d"][family]
+        taper = taper_study.verify(
+            folder,
+            taper_study.plan(
+                dims,
+                nominal,
+                visual["cases"][family]["members"],
+                roles["assembly"][label]["counterexamples"],
+            ),
+        )
+        roles["assembly"][label]["taper_study"] = taper
         require(volume["source_sha256"] == source, "unbound 3D sensitivity")
         model = checks["models"][cases["model"]]["control"]
         response = read(folder, "assembly-contact.json")
@@ -406,6 +422,23 @@ def run(package, checks, visual):
             "Redesign the positive drive; do not waive loose-fit or retention limits.",
             "engineering.json",
         )
+        flag(
+            "assembly",
+            "taper study",
+            "running fit and independent retention",
+            "; ".join(taper["blocked"]),
+            "Do not substitute this three-body experiment into an assembly.",
+            label + "/Concept/taper.step.json",
+        )
+        if taper["boolean_disagreements"]:
+            flag(
+                "geometry",
+                "taper study",
+                "consistent rotation witnesses",
+                str(taper["boolean_disagreements"]),
+                "Resolve conflicting Boolean and point evidence before crediting overlap volumes.",
+                label + "/Concept/taper.step.json",
+            )
         if any(r["exceeds_limit"] for r in response["cases"].values()):
             flag(
                 "mechanical",

@@ -71,6 +71,15 @@ injected obstruction. Neither visual model is given credit for that witness.
 
 ## Engineering scope
 
+* `Concept/taper.step`: once a size-only solution is ruled out, a second
+  experiment line-reams copies of the hub and shaft with a common tapered pin.
+  This is a three-body test only, not the installed design. Reimport tests the
+  theoretical seat, signed rotation, offsets, approach and overtravel. Point
+  witnesses supplement near-coincident Boolean intersections: conflicting
+  results are flagged, never treated as clearance. The theoretical zero-gap
+  seat violates the running-fit rule. No retainer, service mechanism or loaded
+  qualification is supplied. The experiment cannot be promoted.
+
 * `counterexamples.json`: separate signed STEP rotation probes for shaft/pin
   and pin/hub, plus physical removal samples. A bracket spans a change across
   1e-6 mm³ common volume, not exact zero contact. Do not add the spans as an

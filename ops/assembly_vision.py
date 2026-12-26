@@ -547,6 +547,10 @@ def report(package, checks, visual):
         pages.append("</div>")
         if inquiry:
             response = read(folder, "assembly-contact.json")
+            taper = read(folder / "Concept", "taper.step.json")["assessment"]
+            pages.append(
+                f'<details><summary>Three-body taper seating study · HOLD</summary><a href="{label}/Concept/taper.step">Separate STEP</a> · <a href="{label}/Concept/taper.step.json">Reinspection</a><p>Zero clearance at seat violates running fit. No retainer. Boolean / point conflicts: {len(taper["boolean_disagreements"])}.</p><img style="max-width:280px" src="{label}/Concept/taper.png" alt="Seating study"></details>'
+            )
             pages.append(
                 "<details><summary>Physical floor sweep · three parallel planes</summary><div>"
                 + "".join(
