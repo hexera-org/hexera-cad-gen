@@ -15,6 +15,40 @@ from ops import cli, production, production_metadata
 
 
 class ProductionTests(unittest.TestCase):
+    def test_live_metadata_workspace_alias_and_failure(self):
+        with TemporaryDirectory() as tmp:
+            parent = Path(tmp)
+            repo = parent / "checkout"
+            repo.mkdir()
+            old = repo / "artifacts/production-old"
+            (old / "review").mkdir(parents=True)
+            production.publish(old, repo / "Hexera-Output")
+            alias = parent / "Hexera-Output"
+            alias.symlink_to("checkout/Hexera-Output")
+            live = repo / "Hexera-Run"
+
+            def stop(*args):
+                meta = json.loads((live / "metadata.json").read_text())
+                self.assertEqual(meta["status"], "running")
+                self.assertIn("00", meta["inputs"])
+                with self.assertRaisesRegex(ValueError, "already running"):
+                    production.run(repo)
+                raise ValueError("build fault")
+
+            with (
+                patch.object(production, "ROOT", repo),
+                patch.object(production.dr, "build_jobs", stop),
+                patch.object(
+                    production, "inputs", return_value=({"00": {}}, {}, {}, {})
+                ),
+            ):
+                result = production.run(parent)
+            self.assertEqual(json.loads((live / "status.json").read_text()), result)
+            self.assertEqual(result["status"], "incomplete")
+            self.assertIn("older run", (live / "index.html").read_text())
+            self.assertIn("build fault", result["reason"])
+            self.assertEqual(alias.resolve(), old / "review")
+
     def test_output_tracks_reviewed_runs_without_replacing_user_files(self):
         with TemporaryDirectory() as tmp:
             base = Path(tmp)

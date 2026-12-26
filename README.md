@@ -8,8 +8,12 @@
 
 This is the single entry point for the two current coupling designs. It builds
 from checked-in dimensions, exports finished STEP, runs the engineering screens
-and an offline visual reviewer. Open **Hexera-Output/index.html** in the
-directory where you ran the command. No extraction required.
+and an offline visual reviewer. **Hexera-Run/index.html** shows the current
+attempt from build start, including failed attempts. `Hexera-Run/metadata.json`
+has the inputs immediately; final CAD metadata requires completed checks.
+Open **Hexera-Output/index.html** for the last completed default package.
+Launching from the checkout's parent uses the checkout for both shortcuts;
+elsewhere they live in the invoking directory. No extraction required.
 
 | Inside `Hexera-Output` | Contents |
 | --- | --- |

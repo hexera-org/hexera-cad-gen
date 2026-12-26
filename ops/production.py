@@ -1,11 +1,14 @@
 """One offline production run: self-contained DR02 builds, checks and visual handoff."""
 
+import fcntl
 import os
 import subprocess
 import sys
 from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timezone
+from html import escape
 from pathlib import Path
-from tempfile import TemporaryDirectory, mkdtemp
+from tempfile import NamedTemporaryFile, TemporaryDirectory, mkdtemp
 from zipfile import ZIP_DEFLATED, ZipFile
 
 from data_gen.cad import (
@@ -70,7 +73,13 @@ def inputs():
 
 
 def save(path, value):
-    path.write_bytes(attachment.encode(value))
+    atomic(path, attachment.encode(value))
+
+
+def atomic(path, raw):
+    with NamedTemporaryFile(dir=path.parent, delete=False) as stream:
+        stream.write(raw)
+    Path(stream.name).replace(path)
 
 
 def archive(root):
@@ -99,15 +108,16 @@ def archive(root):
     return str(out.resolve())
 
 
-def publish(root, latest):
+def publish(root, latest, *, live=False):
     """Atomically point to a verified run, never replace ordinary user files."""
-    target = root / "review"
+    target = root if live else root / "review"
     if latest.is_symlink():
         previous = latest.resolve()
+        prior = previous if live else previous.parent
         require(
-            previous.parent.parent == root.parent.resolve()
-            and previous.name == "review"
-            and previous.parent.name.startswith("production-"),
+            prior.parent == root.parent.resolve()
+            and (live or previous.name == "review")
+            and prior.name.startswith("production-"),
             "unmanaged output link",
         )
     elif latest.exists():
@@ -142,31 +152,82 @@ def finish(root, checks, visual, latest=None):
 
 
 def run(caller, output=None):
-    if output is None:
-        base = caller / "artifacts"
-        base.mkdir(mode=0o700, exist_ok=True)
-        if base.is_symlink():
-            raise ValueError("invalid output parent")
-        root = Path(mkdtemp(dir=base, prefix="production-"))
-    else:
-        root = output
-        root.mkdir(mode=0o700)
+    if output is not None:
+        output.mkdir(mode=0o700)
+        return execute(output, None)
+    # A launcher invoked from the parent workspace must not replace its alias.
+    home = ROOT if caller.resolve() == ROOT.parent else caller.resolve()
+    base = home / "artifacts"
+    base.mkdir(mode=0o700, exist_ok=True)
+    if base.is_symlink():
+        raise ValueError("invalid output parent")
+    lock = os.open(base, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    try:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError as exc:
+            raise ValueError(
+                f"production already running; see {home / 'Hexera-Run'}"
+            ) from exc
+        return execute(Path(mkdtemp(dir=base, prefix="production-")), home)
+    finally:
+        os.close(lock)
+
+
+def progress(root, result, source):
+    running = result["status"] == "running"
+    result["updated_utc"] = datetime.now(timezone.utc).isoformat()
+    ready = result["status"] == "review_package_created"
+    msg = (
+        "Current package completed; not a release."
+        if ready
+        else "NOT PUBLISHED. Hexera-Output may show an older run."
+    )
+    result["notice"] = msg
+    links = '<a href="metadata.json">Run metadata and inputs</a> · <a href="status.json">Status</a>'
+    if (root / "review/metadata.json").is_file():
+        links += ' · <a href="review/metadata.json">CAD metadata</a> · <a href="review/index.html">Review</a>'
+    refresh = '<meta http-equiv="refresh" content="5">' if running else ""
+    page = f"""<!doctype html><meta charset="utf-8">{refresh}<title>Hexera production</title>
+    <style>body{{font:18px/1.5 system-ui;max-width:760px;margin:6% auto;padding:2em}}b{{color:#972c13}}</style>
+    <h1>Hexera · {escape(result["status"])}</h1><b>HOLD · {msg}</b>
+    <p>{escape(result["stage"])} · {escape(root.name)}</p><p>{escape(result.get("reason", ""))}</p>
+    <p>{links}</p><small>Last update: {result["updated_utc"]}. An interrupted run may stop updating.</small>"""
+    save(root / "metadata.json", {**result, "inputs": source, "schema": "hexera/run/1"})
+    atomic(root / "index.html", page.encode())
+    save(root / "status.json", result)
+
+
+def execute(root, home):
     recipes.private(root)
+    source = {}
     result = {
         "directory": str(root.resolve()),
-        "status": "incomplete",
+        "status": "running",
+        "stage": "starting",
+        "run_id": root.name,
+        "started_utc": datetime.now(timezone.utc).isoformat(),
+        "published": False,
+        "run_metadata": str((root / "metadata.json").resolve()),
         "release": "HOLD",
         "manufacturing_qualified": False,
     }
 
     def stage(name):
         result["stage"] = name
-        save(root / "status.json", result)
+        progress(root, result, source)
         print(f"[production] {name}", file=sys.stderr, flush=True)
 
     try:
-        stage("build")
         source, jobs, pairs, targets = inputs()
+        stage("build")
+        if home:
+            publish(root, home / "Hexera-Run", live=True)
+        print(
+            f"[production] live: {(home / 'Hexera-Run' if home else root) / 'index.html'} · {root}",
+            file=sys.stderr,
+            flush=True,
+        )
         study = root / "build"
         built = dr.build_jobs(study, jobs, pairs.__getitem__, key(source))
         stage("engineering and visual inspection")
@@ -188,13 +249,14 @@ def run(caller, output=None):
                 root,
                 checks,
                 visual,
-                caller / "Hexera-Output" if output is None else None,
+                home / "Hexera-Output" if home else None,
             ),
             visual=visual["status"],
             study_id=built["study_id"],
         )
         if visual["status"] == "reviewed":
             result["status"] = "review_package_created"
+            result["published"] = home is not None
         else:
             result["reason"] = visual["reason"]
     except (
@@ -206,5 +268,8 @@ def run(caller, output=None):
         subprocess.SubprocessError,
     ) as exc:
         result["reason"] = f"{type(exc).__name__}: {str(exc)[:180]}"
-    save(root / "status.json", result)
+    finally:
+        if result["status"] == "running":
+            result["status"] = "incomplete"
+        progress(root, result, source)
     return result
