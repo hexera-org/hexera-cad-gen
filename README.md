@@ -43,6 +43,18 @@ No prior benchmark directories, individual stage commands, API credentials
 or paid inference are needed. Each default production invocation creates a
 fresh private run under `artifacts`.
 
+### Check a portable production review
+
+`./data-gen cad-package-check Hexera-Output/Hexera.zip` checks the current
+production format without extracting files, running CAD or loading weights.
+Supply `--sha256` followed by an independently received digest to also check
+the ZIP identity. Without that, internal consistency does not authenticate a
+sender. The checker validates payload hashes, STEP sidecars, review IDs,
+plate maps, taper evidence, dashboard links, findings, the original blank
+worksheet and revision-specific requests. An older or standalone pilot ZIP
+is not a current production review. Exit 0 is **not** engineering approval.
+Production checks the ZIP before publishing and reports `package_sha256`.
+
 ### Check an incoming plate without editing it
 
 `./data-gen cad-plate-check Hexera-Output/Compact/plate.step incoming.step new-evidence`

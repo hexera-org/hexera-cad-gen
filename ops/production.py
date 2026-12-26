@@ -131,7 +131,7 @@ def publish(root, latest, *, live=False):
 
 
 def finish(root, checks, visual, latest=None):
-    from . import assembly_vision, production_metadata, production_panel
+    from . import assembly_vision, package_audit, production_metadata, production_panel
 
     package = root / "review"
     save(package / "visual.json", visual)
@@ -139,6 +139,7 @@ def finish(root, checks, visual, latest=None):
     production_metadata.export(root / "build", package)
     panel = production_panel.run(package, checks, visual)
     out = Path(archive(root))
+    audit = package_audit.run(out)
     (package / "Hexera.zip").hardlink_to(out)
     location = package
     if latest is not None and visual["status"] == "reviewed":
@@ -146,6 +147,7 @@ def finish(root, checks, visual, latest=None):
         location = latest
     return {
         "package": str(out.resolve()),
+        "package_sha256": audit["sha256"],
         "metadata": str(location / "metadata.json"),
         "open": str(location / "index.html"),
         "visual_conflicts": len(conflicts),

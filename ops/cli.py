@@ -26,6 +26,11 @@ def main(argv=None):
         help="new output directory; otherwise create a private run in artifacts",
     )
     commands.add_parser("test", help="run CAD regression tests")
+    package = commands.add_parser(
+        "cad-package-check", help="check a current production ZIP without extracting it"
+    )
+    package.add_argument("archive", type=Path)
+    package.add_argument("--sha256", help="expected SHA-256 from an independent source")
     check_plate = commands.add_parser(
         "cad-plate-check",
         help="compare a supplied plate revision with an original Hexera plate in the installed frame",
@@ -416,6 +421,10 @@ def main(argv=None):
             result = production.run(
                 caller, caller / args.output if args.output else None
             )
+        elif args.command == "cad-package-check":
+            from . import package_audit
+
+            result = package_audit.run(caller / args.archive, args.sha256)
         elif args.command == "cad-plate-check":
             from . import plate_check
 
