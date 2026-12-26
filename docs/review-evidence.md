@@ -7,6 +7,47 @@ reference check, evidence sessions and benchmark all use local weights. No new
 model download, API credentials or paid inference are needed. A failed worker
 can leave unpublished diagnostic files. Never read a partial run as approval.
 
+## Plate inspection and recovery
+
+`PlatePilot/pilot.json` is a development experiment on copies of the Compact
+and High-load plates. It is separate from both coupon benchmarks and from the
+release findings. No part in `PlatePilot` belongs in an assembly. The initial
+set includes two unchanged controls, twelve single changes (including two
+overcuts) and two double changes. A second set changes depth, thickness and
+direction on the same bolt patterns. It tests transfer to ten new mutations,
+not unrelated designs, clean negatives or physical defects. There is no new
+next-token score. Do not attribute the pixel baseline to the model.
+
+The kernel reopens each STEP, collects Z levels of horizontal planar faces
+and samples one midpoint per interval (at most 15). The sweep is a union of
+material masks. This exposes webs as thin as 0.035 mm in these trials. The
+projection discards depth and can hide missing material. Sloped and curved
+changes need not create planar events. Neither empty pixels nor a low
+response prove clearance. The independent checks use a 2 mm radius solid
+gauge per station and both directions of full-volume difference against the
+nominal plate. These checks share the same CAD kernel, not the vision code.
+
+An isolated offline worker sees aligned 280 px images only, nominal first.
+Each `.f32` stores little-endian cosine distances in batch order (excluding
+the reference), two levels (8 and 16), 20 rows and 20 columns. Ranking uses
+the mean of both levels. The pixel baseline averages absolute unit-scale
+RGB changes over the same 14 px patches. The raw peak is mapped to a station
+only within bore radius plus half a patch diagonal. After observing two
+off-station peaks, a second rule averages responses within 21 px of every
+design station and ranks these means. Both original and ranked results are
+reported. The floor of 1e-5 is for numerical noise, not calibrated confidence.
+These design choices draw on local feature comparison (PatchCore, Roth et al.,
+CVPR 2022; WinCLIP, Jeong et al., CVPR 2023) and position-aware comparison
+(PaDiM, Defard et al., arXiv:2011.08785); this is not a reproduction.
+
+The ranking methods must agree and the nominated station must interfere
+with its solid gauge. Missing material vetoes any recut. Without the model
+there is no edit. Each eligible copy gets one nominal cylindrical recut,
+never a second. After STEP reimport the candidate must be a single intact
+solid, pass every gauge and have zero measured added and removed volumes.
+The original, attempts, vetoes and rejected partial repairs remain available.
+These results are not machining instructions or manufacturing qualification.
+
 ## Observation versus decision
 
 * `visual.json` preserves the full-frame paired trials, then scores a second set

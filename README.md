@@ -31,12 +31,26 @@ elsewhere they live in the invoking directory. No extraction required.
 | `machining.json`, `hub-pmi.step`, `plate-pmi.step` per design | Geometric pocket simulation and separate dimensional study copies, not manufacturing release |
 | `Benchmark/benchmark.json` | Isolated 48-fixture bore challenge; these STEP files are not parts of either design |
 | `PortSearch/search.json` | Blind three-port localization, reversed choices, three section planes and independent STEP witnesses; test coupons only |
+| `PlatePilot/pilot.json` | Adaptive depth sections, visual features vs. pixels and one-cut recovery trials. All copies, including rejected repairs, are quarantined. |
 | `Concept/candidate.step` in each design | Unapproved alternative with a separate sidecar and section; never use the baseline BOM for it |
 | `Hexera.zip`, `SHA256SUMS` | Portable package and file checksums |
 
 The shortcut tracks the last fully reviewed default run, **not approval**.
 Incomplete runs and `--output` runs don't update it. The printed `directory`
 retains the build, status, ZIP and `review/` for that specific run.
+
+### Check an incoming plate without editing it
+
+`./data-gen cad-plate-check Hexera-Output/Compact/plate.step incoming.step new-evidence`
+compares a supplied single solid to the exact original Compact plate. Use
+`Hexera-Output/High-load/plate.step` for the other pattern. Both must be in
+the installed mm frame, with unchanged outer bounds. No automatic alignment.
+The evidence directory must not exist. Add `--encoder` for optional local
+patch heatmaps. The default needs no model. The result lists blocked holes
+(1-based as on the drawing), added and removed volumes, and the path to the
+full comparison. Exit 0 means no measured material change, 2 means changed,
+3 means unresolved evidence, and 1 means an operation failed. No status is
+manufacturing approval. See [review evidence](docs/review-evidence.md).
 No prior benchmark directories, individual stage
 commands, API credentials or paid inference are needed. Each invocation creates
 a fresh private run under `artifacts`. Existing commands below remain available

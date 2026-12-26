@@ -3,7 +3,7 @@ set -eu
 export DATA_GEN_CALLER="$PWD"
 cd "$(dirname "$0")"
 export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1
-if [ "${1:-}" = production ]; then
+if [ "${1:-}" = production ] || [ "${1:-}" = cad-plate-check ]; then
     umask 077
     if [ -z "${PYTHON:-}" ]; then
         for candidate in "$PWD/.venv/bin/python" "$PWD/../.analysis-venv/bin/python"; do

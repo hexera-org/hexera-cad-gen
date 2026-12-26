@@ -26,6 +26,20 @@ def main(argv=None):
         help="new output directory; otherwise create a private run in artifacts",
     )
     commands.add_parser("test", help="run CAD regression tests")
+    check_plate = commands.add_parser(
+        "cad-plate-check",
+        help="compare a supplied plate revision with an original Hexera plate in the installed frame",
+    )
+    check_plate.add_argument("nominal", type=Path)
+    check_plate.add_argument("candidate", type=Path)
+    check_plate.add_argument(
+        "directory", type=Path, help="new private evidence directory"
+    )
+    check_plate.add_argument(
+        "--encoder",
+        action="store_true",
+        help="also compare local frozen visual features",
+    )
     review = commands.add_parser(
         "cad-review",
         help="pause and resume an operator-mediated visual review without network calls",
@@ -402,6 +416,15 @@ def main(argv=None):
             result = production.run(
                 caller, caller / args.output if args.output else None
             )
+        elif args.command == "cad-plate-check":
+            from . import plate_check
+
+            result = plate_check.run(
+                caller / args.nominal,
+                caller / args.candidate,
+                caller / args.directory,
+                encoder=args.encoder,
+            )
         elif args.command == "cad-review":
             from data_gen.cad import handoff
 
@@ -706,6 +729,10 @@ def main(argv=None):
     print(json.dumps(result, sort_keys=True))
     if args.command == "production":
         return int(result["status"] != "review_package_created")
+    if args.command == "cad-plate-check":
+        return {"no_measured_material_change": 0, "changed": 2, "unverified": 3}[
+            result["status"]
+        ]
     if args.command == "cad-pin-escape":
         return 2 if result["free_both_ways"] else 3
     if args.command == "cad-coupling":
