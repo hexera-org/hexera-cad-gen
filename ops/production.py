@@ -266,13 +266,17 @@ def execute(root, home):
             save(package / "engineering.json", checks)
             visual = vision.result()
         stage("bounded correction and fresh STEP reinspection")
-        from . import service_revision
+        from . import service_revision, shop_review
 
         for family, label in assembly_vision.FAMILIES.items():
             name = family + "-nominal"
             dims = read(study / name, "recipe.json")["dimensions"]
             service_revision.regenerate(
                 package / label, dims, checks["cases"][name]["corners"]["nominal"]
+            )
+            stage("stock simulation and semantic STEP: " + label)
+            shop_review.run(
+                package / label, checks["cases"][name]["corners"]["nominal"]
             )
         from . import investigation
 

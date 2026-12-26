@@ -265,7 +265,7 @@ def check_candidate(folder, source, dims, nominal):
 
 
 def run(package, checks, visual):
-    from . import bore_benchmark, investigation
+    from . import bore_benchmark, investigation, shop_review
 
     inquiry = investigation.verify(package, checks, visual)
     benchmark = bore_benchmark.verify(package, visual["status"] == "reviewed")
@@ -345,7 +345,10 @@ def run(package, checks, visual):
             "flange_failures": model["flange_failures"],
             "pin_free_arc_lower_deg": process["fixed_pin_free_arc_deg"],
         }
-        roles["manufacturing"][label] = process["mill"]
+        roles["manufacturing"][label] = {
+            **process["mill"],
+            "simulation": shop_review.verify(folder, nominal),
+        }
 
         def flag(
             role,

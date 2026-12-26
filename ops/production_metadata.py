@@ -244,6 +244,11 @@ def export(study, package):
             "placements": label + "/Placement-mm.csv",
             "drawing": label + "/Plate.svg",
             "interfaces": label + "/interfaces.json",
+            "stock_simulation": label + "/machining.json",
+            "dimensional_step_copies": [
+                label + "/hub-pmi.step",
+                label + "/plate-pmi.step",
+            ],
             "concept_interfaces": label + "/Concept/interfaces.json",
             "unapproved_concept": label + "/Concept/candidate.step",
             "concept_metadata": label + "/Concept/candidate.step.json",

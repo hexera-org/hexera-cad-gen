@@ -524,6 +524,9 @@ def report(package, checks, visual):
         pages.append("</div>")
         if inquiry:
             pages.append(
+                f'<p><a href="{label}/machining.json">Swept stock and center pass</a> · Separate study STEP: <a href="{label}/hub-pmi.step">Hub dimensions</a> · <a href="{label}/plate-pmi.step">Plate dimensions</a>. No process or PMI qualification.</p>'
+            )
+            pages.append(
                 f'<p><a href="{label}/interfaces.json">Interface graph</a> · <a href="{label}/Concept/interfaces.json">Changed graph</a></p><div><figure><img src="{label}/components.png" alt="Component identities"><figcaption>Component colors</figcaption></figure>'
             )
             if "post_revision" in inquiry:
