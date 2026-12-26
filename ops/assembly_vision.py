@@ -434,6 +434,12 @@ def report(package, checks, visual):
         '<p><a href="metadata.json">Metadata and CAD file index</a> · <a href="inputs.json">Design inputs</a> · <a href="engineering.json">Engineering checks</a> · <a href="visual.json">Visual review</a> · <a href="conflicts.json">Conflicts</a></p>'
     )
     pages.append(
+        '<p><a href="reviews.json">Six review records</a> · <a href="findings.csv">Findings and actions</a></p>'
+    )
+    pages.append(
+        f"<p>Run: {escape(package.parent.name)}. This is a snapshot. Check the current attempt in Hexera-Run before using these files.</p>"
+    )
+    pages.append(
         "<p>All STEP dimensions in mm. Open the assembly for the nominal design. Verification files are separate size and height challenges, not parts to add. JSON sidecars describe installed solids; construction histories describe earlier stock, not native parametric STEP features.</p>"
     )
     pages.append(
@@ -449,8 +455,8 @@ def report(package, checks, visual):
             f"<p><b>Visual discrimination: {visual['paired_controls_passed']}/6 paired controls.</b> One shared model, no release authority. Changes below are section tests, not design revisions.</p>"
         )
     for family, label in FAMILIES.items():
-        row = checks["cases"][family + "-nominal"]
-        nominal = row["corners"]["nominal"]
+        engineering_case = checks["cases"][family + "-nominal"]
+        nominal = engineering_case["corners"]["nominal"]
         folder = package / label
         (folder / "Plate.svg").write_text(nominal["sheet"])
         (folder / "BOM.csv").write_text(nominal["bom"])
@@ -539,7 +545,7 @@ def report(package, checks, visual):
             )
             + "</details>"
         )
-        for name, model in checks["models"][row["model"]].items():
+        for name, model in checks["models"][engineering_case["model"]].items():
             worst = max(
                 s["motion"][law]["reversal_deg"]
                 for s in model["sections"].values()
@@ -550,6 +556,27 @@ def report(package, checks, visual):
                 f"<p>{name} ±{size:g} µm per radius: {worst:.4f}° worst one-lug flange reversal. Flags: {', '.join(model['flange_failures']) or 'none in this screen'}.</p>"
             )
         process = nominal["process"]
+        if family in checks.get("local_3d", {}):
+            volume = checks["local_3d"][family]
+            rows = volume["meshes"][-1]["cases"]
+            peak = max(r["max_share"] for r in rows.values())
+            pages.append(
+                f"<p>Local 3D contact sensitivity: maximum single-lug share {peak:.1%}. Last mesh travel change {max(volume['travel_relative_change'].values()):.2%}. Fixed-axis idealization, not a stress rating.</p>"
+            )
+        core = process["mill"]["outer_orbit_floor_core_diameter_mm"]
+        if core > 0:
+            pages.append(
+                f"<p><b>Manufacturing: outer orbit leaves a Ø{core:.3f} mm floor core. Center clearing required. CAM not qualified.</b></p>"
+            )
+        if (folder / "Concept").is_dir():
+            candidate = read(folder / "Concept", "candidate.step.json")
+            assessed = candidate["assessment"]
+            pages.append(
+                f'<h3>Unapproved alternative · HOLD</h3><p><a href="{label}/Concept/candidate.step">Concept STEP</a> · <a href="{label}/Concept/candidate.step.json">Reinspection and changed dimensions</a></p>'
+            )
+            pages.append(
+                f'<div><figure><img src="{label}/Concept/keeper.png" alt="Concept section"><figcaption>Straight rod and clip, not the production BOM</figcaption></figure><p>Fixed-pin free arc lower bound: {assessed["before_fixed_pin_free_arc_lower_deg"]:.3f}° → {assessed["fixed_pin_free_arc_lower_deg"]:.3f}° nominal, {assessed["loose_fit_free_arc_lower_deg"]:.3f}° at loose fit. Clip spreading and removal unqualified. Flags: {escape(", ".join(assessed["geometry_failures"]))}</p></div>'
+            )
         pages.append(
             f"<p><b>Design feedback:</b> fixed-pin free arc ≥{process['fixed_pin_free_arc_deg']:.2f}°. Revisit the input joint for a whole-drive 0.5° limit. Formed keeper straight insertion: {process['formed_straight_insertion']}. Check forming and removal. Validate local stress, actual hardware and process capability before release.</p></section>"
         )

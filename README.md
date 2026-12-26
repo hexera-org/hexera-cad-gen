@@ -23,6 +23,8 @@ elsewhere they live in the invoking directory. No extraction required.
 | `construction.json`, `BOM.csv`, `Placement-mm.csv`, `Plate.svg` in each design | Recipes, quantities, instance offsets and inspection drawing |
 | `Verification/` in each design | Five additional size/height cases per design |
 | `engineering.json`, `visual.json`, `conflicts.json` | Checks, predictions and disagreements |
+| `reviews.json`, `findings.csv` | Six review records, evidence and actions |
+| `Concept/candidate.step` in each design | Unapproved alternative with a separate sidecar and section; never use the baseline BOM for it |
 | `Hexera.zip`, `SHA256SUMS` | Portable package and file checksums |
 
 The shortcut tracks the last fully reviewed default run, **not approval**.
@@ -37,8 +39,11 @@ Use the pinned Linux runtime. The launcher respects `PYTHON`, otherwise tries
 the checkout's `.venv`, then the workspace `.analysis-venv`, then `python3`.
 The [local model](docs/engineering.md#local-vision-inference-experimental-no-api)
 must already be installed in the standard Hugging Face cache or identified by
-`HEXERA_VISION_SNAPSHOT`. Missing or invalid weights, failed controls and
+`HEXERA_VISION_SNAPSHOT`. Missing or invalid weights, failed color controls and
 unavailable views produce a nonzero result, never an implicit visual pass.
+The separate section challenge is a defect-recognition benchmark. Misses are
+reported, not hidden by aborting delivery: exit zero means a package was created,
+not that the model or the CAD passed. Three visual sessions use the same model.
 The ZIP includes the visual trace and measurements. A completed review is
 **not manufacturing approval**. See [review scope](docs/viewport.md#production-assembly-review).
 

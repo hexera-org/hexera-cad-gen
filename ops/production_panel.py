@@ -1,0 +1,398 @@
+"""Independent evidence checks for production. No majority voting or release override."""
+
+import csv
+import re
+from collections import Counter
+
+import numpy as np
+
+from data_gen.cad import attachment, critic
+from data_gen.cad.assembly_scene_worker import COLORS
+from data_gen.strict import key
+
+from . import assembly_specialists as specialists
+from . import assembly_vision as av
+from . import local_vision as lv
+from . import production_metadata, service_revision
+from .strength_study import read
+from .vehicle_checks import require
+
+
+def digest(folder, file):
+    return attachment.digest(critic._artifact(folder, file, 32 * 1024**2))
+
+
+def inventory(folder, expected):
+    assembly = read(folder, "assembly.step.json")
+    rows = assembly["instances"]
+    require(
+        assembly["assembly_sha256"] == expected == digest(folder, "assembly.step")
+        and assembly["release"] == "HOLD",
+        "assembly mismatch",
+    )
+    with (folder / "Placement-mm.csv").open() as stream:
+        placed = list(csv.DictReader(stream))
+    require(
+        len(placed) == len(rows) == assembly["solid_count"]
+        and {r["instance"] for r in placed} == rows.keys(),
+        "placement count mismatch",
+    )
+    for line in placed:
+        row = rows[line["instance"]]
+        require(
+            row["file"] == line["file"]
+            and row["translation_mm"]
+            == [float(line[k]) for k in ("dx_mm", "dy_mm", "dz_mm")],
+            "placement mismatch",
+        )
+    quantities = Counter(r["file"] for r in rows.values())
+    require(quantities.keys() == assembly["parts"].keys(), "missing exemplar")
+    for name, part in assembly["parts"].items():
+        meta = read(folder, name + ".json")
+        require(
+            meta["sha256"] == part["sha256"] == digest(folder, name)
+            and meta["assembly_sha256"] == expected
+            and meta["file"] == name
+            and meta["quantity"] == part["quantity"] == quantities[name]
+            and sorted(meta["instances"])
+            == sorted(k for k, v in rows.items() if v["file"] == name),
+            "part mismatch",
+        )
+    with (folder / "BOM.csv").open() as stream:
+        bom = list(csv.DictReader(stream))
+    suffix = {
+        "screw envelope": "bolt_0",
+        "nut envelope": "nut_0",
+        "bearing ring": "upper_0",
+    }
+    counts = {
+        next((v for k, v in suffix.items() if r["item"].endswith(k)), r["item"])
+        + ".step": int(r["quantity"])
+        for r in bom
+    }
+    require(
+        counts == quantities
+        and len(counts) == len(bom)
+        and all(r["release"] == "HOLD" for r in bom),
+        "inconsistent BOM",
+    )
+    return {"placements": len(rows), "exemplars": len(counts), "bom_matches": True}
+
+
+def trace(package, visual):
+    require(
+        visual["family_order"] == list(av.FAMILIES)
+        and set(visual["specialists"]) == specialists.ROLES.keys()
+        and set(visual["trials"]) == specialists.CONTROLS.keys(),
+        "missing inspections",
+    )
+    lv.validate_batch(visual["controls"], *lv._colors())
+    samples = {}
+    coverage = {}
+    for i, (family, label) in enumerate(av.FAMILIES.items()):
+        ctx = visual["cases"][family]
+        folder = package / label
+        views = list(ctx["views"])
+        for trial in visual["trials"].values():
+            views.append(trial["controls"][i])
+        for session in visual["specialists"].values():
+            views.extend(session["sessions"][family]["views"])
+        coverage[label] = {}
+        for view in views:
+            stem = view["image"]
+            raw = critic._artifact(folder, stem + ".png")
+            require(
+                attachment.digest(raw) == view["sha256"], "changed inspection panel"
+            )
+            samples[view["sha256"]] = av.pixels(raw)
+            if view["tool"] == "camera":
+                report = read(folder, stem + ".json")
+                require(
+                    report["png_sha256"] == view["sha256"]
+                    and report["step_sha256"]
+                    == view["step_sha256"]
+                    == digest(folder, view["part"] + ".step")
+                    and report["camera"] == view["camera"],
+                    "unbound camera",
+                )
+                coverage[label][stem] = {
+                    k: report["coverage"][k]
+                    for k in (
+                        "resolved_faces",
+                        "total_faces",
+                        "weak_count",
+                        "unseen_count",
+                    )
+                }
+            else:
+                require(view["step_sha256"] == ctx["sha256"], "unbound section")
+
+    def verify(batch):
+        lv.validate_batch(
+            batch,
+            np.stack([samples[h] for h in batch["images"]]),
+            batch["questions"],
+            "ABC",
+        )
+
+    require(len(visual["turns"]) == 6, "missing visual turns")
+    for turn in visual["turns"]:
+        verify(turn)
+    for session in visual["specialists"].values():
+        for name in ("navigation", "observation", "followup"):
+            verify(session[name])
+    passed = 0
+    witnesses = {}
+    for which, trial in visual["trials"].items():
+        batch = trial["batch"]
+        verify(batch)
+        for i, f in enumerate(av.FAMILIES):
+            original = specialists.section(visual["cases"][f], which)
+            control = trial["controls"][i]
+            hashes = [original["sha256"], control["sha256"]]
+            require(
+                control["control"]
+                and hashes == batch["images"][2 * i : 2 * i + 2]
+                and hashes[0] != hashes[1]
+                and batch["questions"][2 * i : 2 * i + 2] == [av.QUESTIONS[which]] * 2,
+                "invalid control pair",
+            )
+            scores = specialists.compare(*batch["predictions"][2 * i : 2 * i + 2])
+            require(scores == trial["results"][f], "changed trial score")
+            passed += scores["discriminated"]
+            pair = [pixel_witness(which, samples[h]) for h in hashes]
+            require(
+                [row["positive"] for row in pair] == [True, False],
+                "unresolved section control",
+            )
+            witnesses[f + "-" + which] = pair
+    require(passed == visual["paired_controls_passed"], "inconsistent trial tally")
+    return {
+        "camera_coverage": coverage,
+        "paired_model_controls": passed,
+        "section_witnesses": witnesses,
+        "status": "advisory only",
+        "model": visual["model"],
+    }
+
+
+def pixel_witness(which, rgb):
+    """Independent categorical section checks, not a trained score or metrology."""
+
+    def mask(name):
+        return np.all(rgb == COLORS[name], axis=2)
+
+    center = len(rgb) // 2
+    if which == "shaft":
+        count = int(mask("pin")[center, center - 12 : center + 12].sum())
+        return {"center_pin_pixels": count, "positive": count == 24}
+    if which == "keeper":
+        wire = mask("keeper")
+        height = int(np.ptp(np.where(wire)[0]))
+        middle = int(wire[:, center].sum())
+        return {
+            "wire_span_px": height,
+            "wire_thickness_px": middle,
+            "positive": height > 2 * middle > 0,
+        }
+    tip = np.flatnonzero(mask("hub")[:, center])[-1]
+    floor = np.flatnonzero(mask("plate")[:, center])[0]
+    gap = int(floor - tip - 1)
+    return {"floor_gap_px": gap, "positive": gap > 1}
+
+
+def check_candidate(folder, source, dims, nominal):
+    meta = read(folder, "candidate.step.json")
+    req = meta["reinspection_request"]
+    report = meta["reinspection"]
+    require(
+        meta["sha256"] == req["sha256"] == digest(folder, "candidate.step")
+        and meta["section"]["sha256"] == digest(folder, "keeper.png")
+        and meta["source_sha256"] == source
+        and meta["promoted"] is False
+        and meta["release"] == "HOLD",
+        "concept mismatch",
+    )
+    require(
+        key(req) == report["request_id"]
+        and service_revision.plan(dims, nominal["process"]) == meta["request"]
+        and service_revision.assess(report, meta["request"], dims["shaft"])
+        == meta["assessment"],
+        "stale reinspection",
+    )
+    return meta["assessment"]
+
+
+def run(package, checks, visual):
+    index = read(package, "metadata.json")
+    require(
+        checks == read(package, "engineering.json")
+        and visual == read(package, "visual.json"),
+        "review evidence changed",
+    )
+    variants = index["verification"]
+    require(
+        len(variants) == len({r["sha256"] for r in variants}) == 12,
+        "incomplete corner set",
+    )
+    for row in variants:
+        name, kind = row["case"], row["size_corner"]
+        evidence = checks["cases"][name]["corners"][kind]["evidence"]
+        meta = read(package, row["cad"] + ".json")
+        bound = meta.get("assembly_sha256") or meta["installation"]["sha256"]
+        require(
+            bound
+            == digest(package, row["cad"])
+            == row["sha256"]
+            == evidence["request"]["sha256"],
+            "unbound corner",
+        )
+    roles = {
+        k: {}
+        for k in (
+            "geometry",
+            "assembly",
+            "mechanical",
+            "manufacturing",
+            "visual",
+            "metadata",
+        )
+    }
+    findings = []
+    if visual["status"] == "reviewed":
+        roles["visual"] = trace(package, visual)
+    else:
+        roles["visual"] = {"status": "unavailable", "reason": visual["reason"]}
+    for family, label in av.FAMILIES.items():
+        folder = package / label
+        source = index["designs"][label]["sha256"]
+        cases = checks["cases"][family + "-nominal"]
+        nominal = cases["corners"]["nominal"]
+        process = nominal["process"]
+        dims = read(folder, "assembly.step.json")["dimensions"]
+        roles["metadata"][label] = inventory(folder, source)
+        roles["geometry"][label] = [
+            {
+                "case": v["case"],
+                "corner": v["size_corner"],
+                "step_sha256": v["sha256"],
+                "straight_mm": checks["cases"][v["case"]]["corners"][v["size_corner"]][
+                    "evidence"
+                ]["straight_mm"],
+            }
+            for v in variants
+            if v["case"].startswith(family + "-")
+        ]
+        concept = check_candidate(folder / "Concept", source, dims, nominal)
+        roles["assembly"][label] = {
+            "formed_overlap_mm3": process["measurements"]["formed_mm3"],
+            "clearances_mm": process["clearances_mm"],
+            "concept": concept,
+        }
+        volume = checks["local_3d"][family]
+        require(volume["source_sha256"] == source, "unbound 3D sensitivity")
+        model = checks["models"][cases["model"]]["control"]
+        roles["mechanical"][label] = {
+            "local_3d_max_share": max(
+                v["max_share"] for v in volume["meshes"][-1]["cases"].values()
+            ),
+            "travel_refined": volume["travel_refined"],
+            "flange_failures": model["flange_failures"],
+            "pin_free_arc_lower_deg": process["fixed_pin_free_arc_deg"],
+        }
+        roles["manufacturing"][label] = process["mill"]
+
+        def flag(
+            role,
+            part,
+            expected,
+            observed,
+            action,
+            evidence,
+            *,
+            label=label,
+            source=source,
+        ):
+            findings.append(
+                {
+                    "assembly": label,
+                    "step_sha256": source,
+                    "reviewer": role,
+                    "component": part,
+                    "severity": "HOLD",
+                    "expected": expected,
+                    "observed": observed,
+                    "action": action,
+                    "evidence": evidence,
+                }
+            )
+
+        flag(
+            "assembly",
+            "keeper",
+            "clear service path",
+            process["formed_straight_insertion"],
+            "Verify the alternative clip installation and removal under load.",
+            label + "/Concept/candidate.step.json",
+        )
+        flag(
+            "mechanical",
+            "shaft/pin",
+            "whole drive <= 0.5 deg",
+            f"at least {process['fixed_pin_free_arc_deg']} deg before flange play",
+            "Redesign the positive drive; do not waive loose-fit or retention limits.",
+            "engineering.json",
+        )
+        if model["flange_failures"]:
+            flag(
+                "mechanical",
+                "hub/plate",
+                "original tolerance screen",
+                ", ".join(model["flange_failures"]),
+                "Retain the one-lug load case and validate contact.",
+                "engineering.json",
+            )
+        core = process["mill"]["outer_orbit_floor_core_diameter_mm"]
+        if core > 0:
+            flag(
+                "manufacturing",
+                "plate",
+                "no floor core",
+                f"{core:.3f} mm diameter",
+                "Add a center pass; validate toolpath and holder.",
+                "engineering.json",
+            )
+        for which in specialists.CONTROLS:
+            trial = visual.get("trials", {}).get(which)
+            if not trial or not trial["results"][family]["discriminated"]:
+                flag(
+                    "visual",
+                    which,
+                    "distinguish original and changed section",
+                    trial["results"][family]["observed"] if trial else "unavailable",
+                    "Use geometry evidence and independent review, not this classifier.",
+                    "visual.json",
+                )
+    report = {
+        "schema": "hexera/panel/1",
+        "release": "HOLD",
+        "manufacturing_qualified": False,
+        "roles": roles,
+        "findings": findings,
+        "description": "Six evidence checks. Three visual sessions share one model. No independent approval.",
+    }
+    production_metadata.write(package / "reviews.json", report)
+    with (package / "findings.csv").open("w", newline="") as stream:
+        writer = csv.DictWriter(stream, fieldnames=list(findings[0]))
+        writer.writeheader()
+        writer.writerows(findings)
+    links = re.findall(r'(?:href|src)="([^"]+)"', (package / "index.html").read_text())
+    require(
+        all(
+            (package / path).is_file()
+            and (package / path).resolve().is_relative_to(package.resolve())
+            for path in links
+        ),
+        "broken review link",
+    )
+    return report

@@ -43,6 +43,34 @@ finished solids. Threaded hardware includes synthetic thread dimensions rather
 than the displaced smooth stock. Apply `Placement-mm.csv` translations directly
 to the installed exemplars, without first centering them or rotating them.
 
+### Specialist evidence and revision limits
+
+`reviews.json` collects geometry, assembly, mechanical, manufacturing, visual
+and metadata evidence. The independent pixel checks target fixed section planes
+and categorical colors: pin pixels at the shaft center, keeper span relative to
+wire thickness and empty rows below the lug. These are not AI results, physical
+distances or proof of assembly access. Every trial must visibly change its
+target. Each model input batch is checked against saved images and logits.
+`findings.csv` identifies the original STEP, part, requirement and follow-up.
+
+When STEP interference and excessive input play are confirmed, one separate
+concept per nominal design is regenerated with an enlarged stem, straight headed
+rod and slotted clip. Its reinspection worker reloads the whole compound, matches
+unchanged solids against the original signatures, checks changed pairs, tests
+retention and gauges the insertion envelopes. The clip envelope excludes the rod:
+it **does not** establish elastic opening, groove strength, release force or
+serviceability. The concept is not a replacement assembly or a qualified part.
+The original size and motion requirements still apply. In particular, retaining
+the 25 µm radial allowance leaves too much play at loose fit for a 0.5° budget.
+
+The supplemental `local_3d` model is a sensitivity study of two clamped solid
+lugs, not the whole drive. Linear tetrahedra approximate each cylindrical lug.
+Condensed surface compliance couples unilateral radial springs over the 3.01 mm
+land. Compare equal alignment with opposite 25 µm offsets at two foundation
+stiffnesses. The axis is fixed, not free to float. Check mesh changes in travel,
+not peak stress convergence. The fillet, flexible plate, shaft and friction are
+not modeled in this study. No credit against the conservative one-lug veto.
+
 Use the existing pinned interpreter and Linux sandbox. No graphics driver or API
 credentials are required. Choose new output paths in a private directory.
 

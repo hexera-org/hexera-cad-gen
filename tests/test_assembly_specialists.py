@@ -8,6 +8,44 @@ from ops import production
 
 
 class VisualControlTests(unittest.TestCase):
+    def test_trial_labels_do_not_replace_engineering_case(self):
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            cases = {}
+            visual = {
+                "cases": {},
+                "status": "unavailable",
+                "trials": {"shaft": {"change": "omission", "results": {}}},
+            }
+            for family, label in agents.av.FAMILIES.items():
+                (root / label).mkdir()
+                (root / label / "assembly.step").write_bytes(b"fixture")
+                digest = agents.attachment.digest(b"fixture")
+                visual["cases"][family] = {"sha256": digest, "members": {}, "views": []}
+                visual["trials"]["shaft"]["results"][family] = {
+                    "expected": "AB",
+                    "observed": "AA",
+                }
+                cases[family + "-nominal"] = {
+                    "model": "example",
+                    "corners": {
+                        "nominal": {
+                            "sheet": "svg",
+                            "bom": "csv",
+                            "evidence": {"request": {"sha256": digest}},
+                            "process": {
+                                "mill": {"outer_orbit_floor_core_diameter_mm": 0},
+                                "fixed_pin_free_arc_deg": 0.6,
+                                "formed_straight_insertion": "blocked",
+                            },
+                        }
+                    },
+                }
+            agents.av.report(root, {"cases": cases, "models": {"example": {}}}, visual)
+            page = (root / "index.html").read_text()
+            self.assertEqual(page.count("expected AB, observed AA"), 2)
+            self.assertEqual(page.count("fixed-pin free arc"), 2)
+
     def test_challenge_needs_both_answers(self):
         for one in "ABC":
             for two in "ABC":

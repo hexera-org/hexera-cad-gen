@@ -131,12 +131,13 @@ def publish(root, latest, *, live=False):
 
 
 def finish(root, checks, visual, latest=None):
-    from . import assembly_vision, production_metadata
+    from . import assembly_vision, production_metadata, production_panel
 
     package = root / "review"
     save(package / "visual.json", visual)
     conflicts = assembly_vision.report(package, checks, visual)
     production_metadata.export(root / "build", package)
+    panel = production_panel.run(package, checks, visual)
     out = Path(archive(root))
     (package / "Hexera.zip").hardlink_to(out)
     location = package
@@ -148,6 +149,9 @@ def finish(root, checks, visual, latest=None):
         "metadata": str(location / "metadata.json"),
         "open": str(location / "index.html"),
         "visual_conflicts": len(conflicts),
+        "visual_controls_passed": visual.get("paired_controls_passed"),
+        "review_roles": list(panel["roles"]),
+        "findings": str(location / "reviews.json"),
     }
 
 
@@ -219,10 +223,11 @@ def execute(root, home):
         print(f"[production] {name}", file=sys.stderr, flush=True)
 
     try:
-        source, jobs, pairs, targets = inputs()
-        stage("build")
+        stage("validate inputs")
         if home:
             publish(root, home / "Hexera-Run", live=True)
+        source, jobs, pairs, targets = inputs()
+        stage("build")
         print(
             f"[production] live: {(home / 'Hexera-Run' if home else root) / 'index.html'} · {root}",
             file=sys.stderr,
@@ -245,6 +250,15 @@ def execute(root, home):
             )
             save(package / "engineering.json", checks)
             visual = vision.result()
+        stage("bounded correction and fresh STEP reinspection")
+        from . import service_revision
+
+        for family, label in assembly_vision.FAMILIES.items():
+            name = family + "-nominal"
+            dims = read(study / name, "recipe.json")["dimensions"]
+            service_revision.regenerate(
+                package / label, dims, checks["cases"][name]["corners"]["nominal"]
+            )
         stage("package")
         result.update(
             **finish(
@@ -265,6 +279,8 @@ def execute(root, home):
         OSError,
         RuntimeError,
         ValueError,
+        IndexError,
+        TypeError,
         KeyError,
         ArithmeticError,
         subprocess.SubprocessError,
