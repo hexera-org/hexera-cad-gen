@@ -15,6 +15,31 @@ from ops import cli, production, production_metadata
 
 
 class ProductionTests(unittest.TestCase):
+    def test_draft_links_and_failed_run_are_separate_from_final_review(self):
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            result = {
+                "stage": "inspection",
+                "status": "running",
+                "drafts": {
+                    "Compact": {
+                        "cad": "draft.step",
+                        "metadata": "installation.json",
+                        "recipe": "recipe.json",
+                    }
+                },
+            }
+            production.progress(root, result, {})
+            page = (root / "index.html").read_text()
+            self.assertIn("draft.step", page)
+            self.assertIn("installation.json", page)
+            self.assertNotIn("review/index.html", page)
+            self.assertIn("refresh", page)
+            result.update(status="incomplete", reason="model unavailable")
+            production.progress(root, result, {})
+            self.assertNotIn("refresh", (root / "index.html").read_text())
+            self.assertIn("older run", (root / "index.html").read_text())
+
     def test_live_metadata_workspace_alias_and_failure(self):
         with TemporaryDirectory() as tmp:
             parent = Path(tmp)

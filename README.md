@@ -10,7 +10,9 @@ This is the single entry point for the two current coupling designs. It builds
 from checked-in dimensions, exports finished STEP, runs the engineering screens
 and an offline visual reviewer. **Hexera-Run/index.html** shows the current
 attempt from build start, including failed attempts. `Hexera-Run/metadata.json`
-has the inputs immediately; final CAD metadata requires completed checks.
+has the inputs immediately. As soon as the build completes, the live page
+links both nominal STEP drafts, installation records and dimensions while
+inspection continues. Final package metadata requires completed checks.
 Open **Hexera-Output/index.html** for the last completed default package.
 Launching from the checkout's parent uses the checkout for both shortcuts;
 elsewhere they live in the invoking directory. No extraction required.
@@ -51,8 +53,8 @@ Hexera generates editable parametric parts from design goals, checks the
 exported STEP geometry, and repairs manufacturing issues within limits you
 set. The `data-gen` CLI preserves the editable source alongside measured
 results. These checks do not certify manufacturability or physical performance;
-the flange workflow includes local elastic section sensitivity, not a validated
-3D structural solution.
+the flange workflow includes local 2D and 3D sensitivity studies, not a
+validated whole-assembly structural solution.
 
 Use [`cad-product`](docs/products.md) to regenerate several parts from shared
 dimensions and export both individual histories and a multi-solid STEP. Try

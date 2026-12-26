@@ -189,6 +189,10 @@ def progress(root, result, source):
     )
     result["notice"] = msg
     links = '<a href="metadata.json">Run metadata and inputs</a> · <a href="status.json">Status</a>'
+    if "drafts" in result:
+        links += "<h3>Generated CAD · not approved</h3>"
+        for label, draft in result["drafts"].items():
+            links += f'<p>{label}: <a href="{draft["cad"]}">STEP</a> · <a href="{draft["metadata"]}">Installed geometry</a> · <a href="{draft["recipe"]}">Dimensions</a></p>'
     if (root / "review/metadata.json").is_file():
         links += ' · <a href="review/metadata.json">CAD metadata</a> · <a href="review/index.html">Review</a>'
     refresh = '<meta http-equiv="refresh" content="5">' if running else ""
@@ -235,9 +239,19 @@ def execute(root, home):
         )
         study = root / "build"
         built = dr.build_jobs(study, jobs, pairs.__getitem__, key(source))
-        stage("engineering and visual inspection")
         from . import assembly_vision
 
+        result["study_id"] = built["study_id"]
+        result["drafts"] = {}
+        for family, label in assembly_vision.FAMILIES.items():
+            name = family + "-nominal"
+            path = f"build/threaded/nominal/{name}-installed/"
+            result["drafts"][label] = {
+                "cad": path + "assembly.step",
+                "metadata": path + "installation.json",
+                "recipe": f"build/{name}/recipe.json",
+            }
+        stage("engineering and visual inspection")
         package = root / "review"
         package.mkdir(mode=0o700)
         save(package / "inputs.json", source)

@@ -75,18 +75,28 @@ class VisualControlTests(unittest.TestCase):
                 "image": "test",
                 "step_sha256": "solid",
                 "sha256": "frame",
-                "camera": {"direction": [1, 0, 0]},
+                "camera": {"direction": [1, 0, 0], "focus_mm": [0, 0, 0], "zoom": 2},
             }
             data = {
                 "step_sha256": "solid",
                 "png_sha256": "frame",
-                "coverage": {"followups": [{"face": 55, "camera": {"zoom": 5}}]},
+                "width_mm": 20,
+                "coverage": {
+                    "followups": [
+                        {"face": 55, "camera": {"zoom": 5, "focus_mm": [0, 0, 1]}}
+                    ]
+                },
             }
             production.save(root / "test.json", data)
             with patch.object(agents.av, "camera") as view:
                 reason, _ = agents.revisit((root,), "geometry", first, "A")
                 self.assertIn("55", reason)
                 self.assertEqual(view.call_args.args[-1]["zoom"], 5)
+                data["coverage"]["followups"][0]["camera"]["focus_mm"] = [0, 0, 25]
+                production.save(root / "test.json", data)
+                reason, _ = agents.revisit((root,), "geometry", first, "A")
+                self.assertIn("axial depth", reason)
+                self.assertEqual(view.call_args.args[-1]["focus_mm"], [0, 0, 0])
                 agents.revisit((root,), "geometry", first, "C")
                 self.assertTrue(view.call_args.args[-1]["cutaway"])
                 with self.assertRaisesRegex(ValueError, "stale"):

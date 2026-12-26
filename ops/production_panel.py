@@ -136,9 +136,40 @@ def trace(package, visual):
         )
 
     require(len(visual["turns"]) == 6, "missing visual turns")
-    for turn in visual["turns"]:
+    for turn, idx in zip(visual["turns"], (0, 1, 1, 2, 3, 4), strict=True):
+        require(
+            turn["images"]
+            == [visual["cases"][f]["views"][idx]["sha256"] for f in av.FAMILIES],
+            "wrong turn image",
+        )
         verify(turn)
-    for session in visual["specialists"].values():
+    for role, session in visual["specialists"].items():
+        which, part, brief, question = specialists.ROLES[role]
+        require(
+            session["interface"] == which
+            and session["sessions"].keys() == av.FAMILIES.keys(),
+            "unexpected session",
+        )
+        for i, f in enumerate(av.FAMILIES):
+            start = specialists.section(visual["cases"][f], which)
+            first, second = session["sessions"][f]["views"]
+            require(
+                first["part"] == part
+                and session["navigation"]["images"][i] == start["sha256"]
+                and session["navigation"]["questions"][i].startswith(brief),
+                "wrong specialist input",
+            )
+            for tag, view in [("observation", first), ("followup", second)]:
+                prompt = (
+                    av.QUESTIONS["lug"]
+                    if view["tool"] == "section"
+                    else question + " A: yes. B: no. C: unclear."
+                )
+                require(
+                    session[tag]["images"][i] == view["sha256"]
+                    and session[tag]["questions"][i] == prompt,
+                    "wrong observation binding",
+                )
         for name in ("navigation", "observation", "followup"):
             verify(session[name])
     passed = 0
@@ -332,7 +363,7 @@ def run(package, checks, visual):
             "keeper",
             "clear service path",
             process["formed_straight_insertion"],
-            "Verify the alternative clip installation and removal under load.",
+            "Verify clip retention under load and installation/removal in a safe unloaded state.",
             label + "/Concept/candidate.step.json",
         )
         flag(

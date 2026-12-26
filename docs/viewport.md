@@ -28,7 +28,8 @@ credit. A failed control removes any basis for trusting this model on that
 interface; even six correct pairs are not a qualification. Three separately
 prompted sessions (assembly, geometry, machining) then select an isolated part
 view from each interface. The controller sizes the field to the part, uses the
-answer and unresolved triangles to choose a close-up, reverse cut or opposing
+answer and nearby unresolved triangles to choose a close-up, axial depth
+check, reverse cut or opposing
 section, then stops after two observations. All share the same checkpoint, not
 independent model votes. Scores, actions and camera inputs are in `visual.json`.
 

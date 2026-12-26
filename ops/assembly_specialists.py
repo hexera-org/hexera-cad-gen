@@ -1,5 +1,7 @@
 """Blind controls and role-specific, evidence-directed camera sessions."""
 
+import math
+
 import numpy as np
 
 from data_gen.cad import attachment, critic
@@ -133,13 +135,38 @@ def revisit(ctx, role, first, answer):
         "stale coverage",
     )
     unseen = report["coverage"]["followups"]
+    focus = first["camera"]["focus_mm"]
+    width = report["width_mm"]
+    # An unresolved end cap is not evidence about a cross-hole at the other end.
+    # Require the feature center to stay in the central half of the new field.
+    local = [
+        r
+        for r in unseen
+        if math.dist(r["camera"]["focus_mm"], focus)
+        <= 0.25 * width * min(1, first["camera"]["zoom"] / r["camera"]["zoom"])
+    ]
     if role == "manufacturing" and answer != "A":
         return "verify opposite pocket in material section", av.cut(
             ctx, "lug", opposite=True
         )
-    if answer == "A" and unseen:
-        options = unseen[0]["camera"]
-        reason = f"inspect unresolved face {unseen[0]['face']}"
+    if answer == "A" and local:
+        options = local[0]["camera"]
+        reason = f"inspect unresolved face {local[0]['face']}"
+    elif answer == "A":
+        direction = {
+            "geometry": [1, 0, 0],
+            "assembly": [0, -1, 0],
+            "manufacturing": [0, 0, 1],
+        }[role]
+        options = {
+            **first["camera"],
+            "direction": direction,
+            "mode": "depth",
+            "edges": False,
+        }
+        if role != "manufacturing":
+            options["zoom"] = min(32, first["camera"]["zoom"] * 1.4)
+        reason = "axial depth check at the same feature; no suitable local face"
     else:
         options = {
             **first["camera"],
@@ -153,13 +180,13 @@ def revisit(ctx, role, first, answer):
             folder, role + "-retry", first["part"], first["step_sha256"], options
         )
     except ValueError:
-        reason += "; sample unavailable, retry full part"
+        reason += "; sample unavailable, retry feature normals"
         view = av.camera(
             folder,
             role + "-retry",
             first["part"],
             first["step_sha256"],
-            {"direction": [1, -1, 1], "mode": "normals", "detail": True},
+            {**first["camera"], "mode": "normals"},
         )
     return reason, view
 
