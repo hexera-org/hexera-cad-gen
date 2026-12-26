@@ -509,6 +509,10 @@ def run(package, checks, visual):
         vote = search["votes"].get(digest_id)
         for reviewer, observed in [
             ("visual", vote["decision"] if vote else "unavailable"),
+            (
+                "visual detail",
+                search["detail"]["decisions"][digest_id] if vote else "unavailable",
+            ),
             ("geometry", sample["confirmed_search"]),
         ]:
             if observed != expected:

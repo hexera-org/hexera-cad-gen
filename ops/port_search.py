@@ -10,7 +10,7 @@ from data_gen.strict import key
 
 from . import assembly_vision as av
 from . import local_vision as lv
-from . import port_witness
+from . import port_detail, port_witness
 from .production_metadata import HOLD, write
 from .strength_study import read
 from .vehicle_checks import require
@@ -179,6 +179,29 @@ def evaluate(folder, rows, images, reviewed):
     }
     if reviewed:
         ordered = [votes[r["sha256"]] for r in rows]
+        detail = port_detail.evaluate(folder, images)
+        # The SAME crop often appears on multiple coupons. Do not count it as
+        # independent evidence of perception, or allow conflicting targets.
+        targets = {}
+        for row, label in zip(rows, labels, strict=True):
+            for name, window in zip(
+                port_worker.POSITIONS[1:], detail["windows"][row["sha256"]], strict=True
+            ):
+                expected = "yes" if name == label else "no"
+                require(
+                    targets.setdefault(window["tensor_sha256"], expected) == expected,
+                    "conflicting crop labels",
+                )
+        detail["unique_correct"] = sum(
+            detail["votes"][h]["answer"] == truth for h, truth in targets.items()
+        )
+        detail["unique_abstentions"] = sum(
+            v["answer"] == "unclear" for v in detail["votes"].values()
+        )
+        detail["score"] = score(
+            labels, [detail["decisions"][r["sha256"]] for r in rows]
+        )
+        result["detail"] = detail
         result["robust"] = score(labels, [v["decision"] for v in ordered])
         result["individual"] = [
             score(labels, [v["orders"][j] for v in ordered]) for j in (0, 1)
@@ -196,6 +219,24 @@ def gallery(report):
         pages.append(
             f"<p>Ministral located {score['localized']}/{score['defects']} obstructions in both answer orders. Across {score['cases']} coupons: {score['wrong_port']} wrong locations, {score['false_clears']} false clears, {score['false_alarms']} false alarms and {score['abstentions']} abstentions ({report['disagreements']} order disagreements).</p>"
         )
+        decisions = {row["decision"] for row in report["votes"].values()}
+        if len(decisions) == 1:
+            pages.append(
+                f"<p><b>Same answer on every coupon: {next(iter(decisions))}.</b> Agreement across orders does not show that the model used the image.</p>"
+            )
+        detail = report["detail"]
+        tally = detail["score"]
+        pages.append(
+            f"<p>Individual gap follow-up (development only): {tally['localized']}/{tally['defects']} localized, {tally['wrong_port']} wrong locations, {tally['false_clears']} false clears, {tally['false_alarms']} false alarms, {tally['abstentions']} abstentions. Same 12 coupons: {detail['unique_correct']}/{detail['unique_tensors']} distinct crops correct in both orders across 36 gaps.</p>"
+        )
+        pages.append(
+            "<details><summary>Inspect unique crops · horizontal magnification 4×</summary><div>"
+        )
+        for vote in detail["votes"].values():
+            pages.append(
+                f'<figure><img src="PortSearch/{vote["image"]}" alt="Magnified gap"><figcaption>Blue bar? <a href="PortSearch/{vote["batch"]}">{vote["answer"]}</a></figcaption></figure>'
+            )
+        pages.append("</div></details>")
     else:
         pages.append("<p>Model unavailable. No model score.</p>")
     checks = report["deterministic"]
@@ -214,6 +255,8 @@ def gallery(report):
             if vote
             else "unavailable"
         )
+        if vote:
+            text += f" · follow-up: {report['detail']['decisions'][row['sha256']]}"
         pages.append(
             f'<figure><a href="{stem}.png"><img src="{stem}.png" alt="Three physical sections of coupon {i + 1}"></a><figcaption><a href="{stem}.step">{row["profile"]} STEP</a> · <a href="{stem}.step.json">gauge: {sample["gauge"]}</a> · model: {text} · sweep: {sample["confirmed_search"]}</figcaption></figure>'
         )
@@ -237,7 +280,9 @@ def run(package, reviewed, progress=None):
                 {**row, "units": "mm", "scope": SCOPE, **HOLD},
             )
     if reviewed:
-        classify(lv.weights(av.snapshot()), images, progress, folder)
+        files = lv.weights(av.snapshot())
+        classify(files, images, progress, folder)
+        port_detail.classify(files, images, progress, folder)
     result = evaluate(folder, rows, images, reviewed)
     write(folder / "search.json", result)
     return result

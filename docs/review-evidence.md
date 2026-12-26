@@ -86,6 +86,15 @@ options or abstain. A wrong location counts as detection but not localization.
 Both per-order scores and the combined result are recorded. This is a fixed
 synthetic three-way search, not general 3D localization.
 
+The separate development follow-up was designed after the whole-image trial.
+It locates all three mouths on the top rim of the first strip without using
+the gauges, then magnifies each window horizontally by four. The same model
+answers the literal bar question in both orders once per distinct tensor, not
+once per occurrence. A single disputed answer or multiple positive windows
+make the coupon inconclusive. All three windows must agree on absence before
+the combined answer is clear. This uses the same fixture set; it is neither
+an independent test nor permission to discount the original model misses.
+
 A separate image-only algorithm finds persistent walls and transverse bridges
 without supplied bore axes. Its proposed pixels are mapped to XYZ and checked
 against both the gauge envelope and the reimported solid, using point containment

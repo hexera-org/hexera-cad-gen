@@ -16,7 +16,7 @@ def fixed_batch(_, images, prompts, options):
             "choice": "A",
             "tokens": 185,
             "image_tokens": 100,
-            "logits": [1.0, 0.0, 0.0, 0.0, 0.0],
+            "logits": [1.0] + [0.0] * (len(options) - 1),
         }
         for _ in prompts
     ]
@@ -65,7 +65,11 @@ class PortTests(unittest.TestCase):
                 patch.object(ports.lv, "infer", side_effect=fixed_batch) as inference,
             ):
                 result = ports.run(package, True)
-            self.assertEqual(inference.call_count, 12)
+            self.assertEqual(inference.call_count, 18)
+            self.assertEqual(result["detail"]["unique_tensors"], 6)
+            self.assertEqual(result["detail"]["unique_correct"], 0)
+            self.assertEqual(result["detail"]["unique_abstentions"], 6)
+            self.assertEqual(result["detail"]["score"]["abstentions"], 12)
             self.assertEqual(result["robust"]["abstentions"], 12)
             self.assertEqual(result["individual"][1]["false_clears"], 9)
             geometry = result["deterministic"]
@@ -86,6 +90,18 @@ class PortTests(unittest.TestCase):
             ports.write(folder / "vote-00.json", batch)
             with self.assertRaisesRegex(ValueError, "changed port question"):
                 ports.verify(package, True)
+            (folder / "detail-00.png").write_bytes(b"wrong")
+            with self.assertRaisesRegex(ValueError, "changed port detail"):
+                ports.port_detail.evaluate(folder, ports.corpus(folder, result["rows"]))
+
+    def test_every_window_must_resolve(self):
+        fn = ports.port_detail.decision
+        self.assertEqual(fn(["no", "no", "no"]), "clear")
+        self.assertEqual(fn(["no", "no", "yes"]), "right")
+        self.assertEqual(fn(["no", "yes", "unclear"]), "unclear")
+        self.assertEqual(fn(["yes", "no", "yes"]), "unclear")
+        with self.assertRaises(ValueError):
+            fn(["no", "no"])
 
     def test_no_model_no_credit(self):
         with TemporaryDirectory() as tmp:
