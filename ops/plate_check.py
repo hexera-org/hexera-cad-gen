@@ -6,7 +6,7 @@ from tempfile import TemporaryDirectory
 from data_gen.cad import attachment, critic, edits, thread
 
 from . import assembly_vision as av
-from . import patch_review, plate_pilot
+from . import patch_review, plate_depth, plate_pilot
 from .production_metadata import HOLD, write
 from .vehicle_checks import require
 
@@ -50,6 +50,18 @@ def run(reference, candidate, directory, *, encoder=False):
         (work / "candidate.step").write_bytes(b)
         data = thread._worker(work, "cad.plate_trials_worker", req, "pilot.json")
         status, blocked = verdict(data)
+        detail, png = plate_depth.detail(
+            work / "source.step",
+            work / "candidate.step",
+            [digest, req["candidate_sha256"]],
+            data["delta"],
+            data["stations_mm"],
+            blocked,
+            req["profile"][2],
+        )
+        if detail:
+            (directory / "detail.png").write_bytes(png)
+            detail["image"] = "detail.png"
         width = data["field_mm"]
         centers = [
             (140 + x * 280 / width, 140 - y * 280 / width)
@@ -81,6 +93,7 @@ def run(reference, candidate, directory, *, encoder=False):
         "blocked_holes": [i + 1 for i in blocked],
         "measurements": data,
         "comparisons": views,
+        "post_measurement_sections": detail,
         "encoder": patch_review.identity() if encoder else None,
         "scope": "Aligned mm single solids. Holes numbered from 1 on inspection sheet. Gauge radius 2 mm. Not proof of fit under tolerances or motion.",
     }

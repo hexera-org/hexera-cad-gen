@@ -85,6 +85,7 @@ def export(study, package):
         "port_search": "PortSearch/search.json",
         "port_transfer": "PortSearch/transfer.json",
         "plate_pilot": "PlatePilot/pilot.json",
+        "plate_depth": "PlatePilot/depth.json",
         "false_clears": "Benchmark/misses.json",
         "focused_perception_passed": visual.get("perception", {}).get("passed_pairs"),
         "release_blockers": "findings.csv",

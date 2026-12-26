@@ -18,6 +18,18 @@ direction on the same bolt patterns. It tests transfer to ten new mutations,
 not unrelated designs, clean negatives or physical defects. There is no new
 next-token score. Do not attribute the pixel baseline to the model.
 
+`PlatePilot/depth.json` hashes the actual nominal + candidate RGB pairs.
+Four 0.035 mm webs project to the same sweep inputs as earlier 0.16 mm
+webs. Only six of ten transfer inputs are new. After scoring, local YZ, XZ
+and XY sections show signed differences at up to three targets selected
+from the largest added/removed pieces and blocked stations. If a measured
+Z extent is under one display pixel, a spare target magnifies that region.
+The centroid can be in empty space; it is a view target, not a witness.
+Red is added stock and cyan is missing stock. These are not encoder maps.
+The read-only plate checker uses the same view planner (`detail.png` when
+there is a target). Station indices in JSON evidence are zero-based except
+for the checker’s `blocked_holes` list, which matches drawing numbers.
+
 The kernel reopens each STEP, collects Z levels of horizontal planar faces
 and samples one midpoint per interval (at most 15). The sweep is a union of
 material masks. This exposes webs as thin as 0.035 mm in these trials. The

@@ -269,6 +269,7 @@ def run(package, checks, visual):
         bore_benchmark,
         counterexamples,
         investigation,
+        plate_depth,
         plate_pilot,
         port_search,
         port_transfer,
@@ -286,6 +287,7 @@ def run(package, checks, visual):
     search = port_search.verify(package, visual["status"] == "reviewed")
     transfer = port_transfer.run(package, benchmark, search, verify=True)
     plates = plate_pilot.run(package, visual, verify=True)
+    depth = plate_depth.run(package, plates, verify=True)
     require(
         all(visual[k] == search[k] for k in ("model", "revision", "worker")),
         "port reviewer mismatch",
@@ -553,6 +555,7 @@ def run(package, checks, visual):
         "port_search_id": key(search),
         "port_transfer_id": key(transfer),
         "plate_pilot_id": key(plates),
+        "plate_depth_id": key(depth),
         "false_clear_id": key(misses),
         "findings": findings,
         "description": "Six evidence checks. Three visual sessions share one model. No independent approval.",

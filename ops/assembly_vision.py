@@ -494,7 +494,12 @@ def report(package, checks, visual):
         benchmark = read(package / "Benchmark", "benchmark.json")
         from . import plate_gallery, port_search
 
-        pages.append(plate_gallery.gallery(read(package / "PlatePilot", "pilot.json")))
+        pages.append(
+            plate_gallery.gallery(
+                read(package / "PlatePilot", "pilot.json"),
+                read(package / "PlatePilot", "depth.json"),
+            )
+        )
         pages.append(port_search.gallery(read(package / "PortSearch", "search.json")))
         transfer = read(package / "PortSearch", "transfer.json")
         pages.append(

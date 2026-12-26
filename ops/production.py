@@ -322,6 +322,7 @@ def execute(root, home):
         review_evidence.run(package, checks, visual, inquiry)
         from . import (
             bore_benchmark,
+            plate_depth,
             plate_pilot,
             port_search,
             port_transfer,
@@ -336,7 +337,9 @@ def execute(root, home):
         search = port_search.run(package, visual["status"] == "reviewed", stage)
         port_transfer.run(package, benchmark, search)
         stage("quarantined production-plate inspection and recovery trials")
-        plate_pilot.run(package, visual, stage)
+        plates = plate_pilot.run(package, visual, stage)
+        stage("plate projection audit and orthogonal material differences")
+        plate_depth.run(package, plates)
         stage("package")
         result.update(
             **finish(
