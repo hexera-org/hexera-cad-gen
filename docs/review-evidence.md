@@ -110,3 +110,8 @@ injected obstruction. Neither visual model is given credit for that witness.
 the evidence. The review package, measurements and model scores have **no
 manufacturing release authority**. Human review, process validation, materials,
 tooling and physical tests remain necessary.
+
+`qualification.json` binds external evidence requests to each STEP revision and
+the current findings. `qualification.csv` is a blank worksheet. Fill a separate
+copy; do not alter the archived evidence. A filled worksheet is not an approval,
+and it is never read back as permission to release a design.

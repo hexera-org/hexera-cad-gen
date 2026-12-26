@@ -488,6 +488,9 @@ def report(package, checks, visual):
         else None
     )
     if inquiry:
+        pages.append(
+            '<p>Independent review and physical qualification outstanding. <a href="qualification.json">Required evidence by STEP revision</a> · <a href="qualification.csv">Blank external worksheet</a>. No authorization to build or test.</p>'
+        )
         benchmark = read(package / "Benchmark", "benchmark.json")
         selection = read(package, "challenges.json")["selection"]
         pages.append(

@@ -494,8 +494,11 @@ def run(package, checks, visual):
                     "evidence": "Benchmark/benchmark.json",
                 }
             )
+    from . import qualification
+
     report = {
         "schema": "hexera/panel/1",
+        "external_evidence_id": qualification.export(package, index, findings),
         "challenges_id": key(challenge),
         "release": "HOLD",
         "manufacturing_qualified": False,

@@ -79,6 +79,8 @@ def export(study, package):
         "reviews": "reviews.json",
         "investigations": "investigations.json",
         "challenges": "challenges.json",
+        "external_evidence": "qualification.json",
+        "external_worksheet": "qualification.csv",
         "holdout": "Benchmark/benchmark.json",
         "focused_perception_passed": visual.get("perception", {}).get("passed_pairs"),
         "release_blockers": "findings.csv",
