@@ -265,7 +265,7 @@ def check_candidate(folder, source, dims, nominal):
 
 
 def run(package, checks, visual):
-    from . import bore_benchmark, investigation, shop_review
+    from . import bore_benchmark, counterexamples, investigation, shop_review
 
     inquiry = investigation.verify(package, checks, visual)
     benchmark = bore_benchmark.verify(package, visual["status"] == "reviewed")
@@ -330,6 +330,7 @@ def run(package, checks, visual):
         ]
         concept = check_candidate(folder / "Concept", source, dims, nominal)
         roles["assembly"][label] = {
+            "counterexamples": counterexamples.verify(folder, nominal, dims["shaft"]),
             "formed_overlap_mm3": process["measurements"]["formed_mm3"],
             "clearances_mm": process["clearances_mm"],
             "concept": concept,

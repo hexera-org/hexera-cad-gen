@@ -246,6 +246,7 @@ def export(study, package):
             "interfaces": label + "/interfaces.json",
             "stock_simulation": label + "/machining.json",
             "assembly_contact": label + "/assembly-contact.json",
+            "counterexamples": label + "/counterexamples.json",
             "dimensional_step_copies": [
                 label + "/hub-pmi.step",
                 label + "/plate-pmi.step",

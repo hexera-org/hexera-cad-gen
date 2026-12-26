@@ -266,7 +266,7 @@ def execute(root, home):
             save(package / "engineering.json", checks)
             visual = vision.result()
         stage("bounded correction and fresh STEP reinspection")
-        from . import assembly_contact, service_revision, shop_review
+        from . import assembly_contact, counterexamples, service_revision, shop_review
 
         for family, label in assembly_vision.FAMILIES.items():
             name = family + "-nominal"
@@ -277,6 +277,12 @@ def execute(root, home):
             stage("stock simulation and semantic STEP: " + label)
             shop_review.run(
                 package / label, checks["cases"][name]["corners"]["nominal"]
+            )
+            stage("service removal and backlash counterexamples: " + label)
+            counterexamples.run(
+                package / label,
+                checks["cases"][name]["corners"]["nominal"],
+                dims["shaft"],
             )
             stage("whole assembly contact: " + label)
             info = {

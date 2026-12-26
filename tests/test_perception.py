@@ -10,6 +10,27 @@ from ops import vision_reference as ref
 
 
 class PerceptionTests(unittest.TestCase):
+    def test_budget_split_records_both_inputs(self):
+        import json
+        import subprocess
+
+        row = {
+            "choice": "A",
+            "tokens": 170,
+            "image_tokens": 100,
+            "logits": [1.0, 0.0, 0.0],
+        }
+        ok = subprocess.CompletedProcess([], 0, json.dumps([row, row]).encode())
+        oom = subprocess.CompletedProcess([], 137)
+        images = np.zeros((4, 280, 280, 3), np.uint8)
+        questions = ["q1", "q2", "q3", "q4"]
+        with patch.object(perception.lv.subprocess, "run", side_effect=[oom, ok, ok]):
+            batch = perception.lv.infer([], images, questions, "ABC")
+        self.assertEqual(len(batch["predictions"]), 4)
+        batch["sub_batches"].reverse()
+        with self.assertRaisesRegex(ValueError, "changed model input"):
+            perception.lv.validate_batch(batch, images, questions, "ABC")
+
     def test_reference_rotary_and_causality(self):
         rng = np.random.default_rng(101)
         for grid, width in ((None, 128), ((2, 3), 64)):

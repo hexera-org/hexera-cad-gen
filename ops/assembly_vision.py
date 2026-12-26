@@ -467,6 +467,9 @@ def report(package, checks, visual):
     )
     for issue in issues:
         pages.append(f"<p><b>{issue['assembly']} / {issue['action']}</b></p>")
+    pages.append(
+        "<p>Depth views: dark = far, light = near. Each panel uses its own depth range. Face-ID colors on legacy views do not identify components.</p>"
+    )
     if "paired_controls_passed" in visual:
         pages.append(
             f"<p><b>Visual discrimination: {visual['paired_controls_passed']}/6 paired controls.</b> One shared model, no release authority. Changes below are section tests, not design revisions.</p>"
@@ -524,6 +527,9 @@ def report(package, checks, visual):
         pages.append("</div>")
         if inquiry:
             response = read(folder, "assembly-contact.json")
+            pages.append(
+                f'<p><a href="{label}/counterexamples.json">First interference, rigid clip withdrawal and size-only feasibility</a>. A clear rod corridor is not proof that a clip can be removed.</p>'
+            )
             reversal = response["cases"]["centered-3"]["reversal_deg"]
             pages.append(
                 f'<p><a href="{label}/assembly-contact.json">Whole assembly contact · {response["instances"]} solids</a>. Reduced model, centered loaded reversal {reversal:.3f}°. Not a stress rating or a measured backlash.</p>'

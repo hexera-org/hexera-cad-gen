@@ -76,6 +76,22 @@ def infer(files, images, questions, options, *, reference=False):
         timeout=300,
         check=False,
     )
+    if process.returncode == 137 and len(questions) > 2 and not reference:
+        # Bound retry to pairs on hosts where a four-example forward pass
+        # exceeds the worker budget. Preserve both invocations for replay.
+        children = [
+            infer(files, images[j : j + 2], questions[j : j + 2], options)
+            for j in range(0, len(questions), 2)
+        ]
+        batch = {
+            "seconds": round(time.monotonic() - start, 3),
+            "input_sha256": sha256(raw).hexdigest(),
+            "predictions": [p for child in children for p in child["predictions"]],
+            "retry_after_exit": 137,
+            "sub_batches": children,
+        }
+        validate_batch(batch, images, questions, options)
+        return batch
     if process.returncode:
         raise RuntimeError(f"local inference worker exited {process.returncode}")
     reply = loads(process.stdout)
@@ -90,6 +106,19 @@ def infer(files, images, questions, options, *, reference=False):
 
 def validate_batch(batch, images, questions, options):
     reply = batch["predictions"]
+    if "sub_batches" in batch:
+        children = batch["sub_batches"]
+        if not (
+            2 < len(questions) <= 4
+            and batch.get("retry_after_exit") == 137
+            and len(children) == 2
+            and reply == [p for child in children for p in child["predictions"]]
+        ):
+            raise ValueError("invalid retry evidence")
+        for start, child in zip((0, 2), children, strict=True):
+            validate_batch(
+                child, images[start : start + 2], questions[start : start + 2], options
+            )
     if batch["input_sha256"] != sha256(_input(images, questions, options)).hexdigest():
         raise ValueError("changed model input")
     if not isinstance(reply, list) or len(reply) != len(questions):
