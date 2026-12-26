@@ -495,6 +495,14 @@ def report(package, checks, visual):
         from . import port_search
 
         pages.append(port_search.gallery(read(package / "PortSearch", "search.json")))
+        transfer = read(package / "PortSearch", "transfer.json")
+        pages.append(
+            '<p><a href="PortSearch/transfer.json">Single-bore classifiers on three-port coupons</a> · unchanged weights, image-derived mouths, development test only.</p>'
+        )
+        for name, head in transfer["heads"].items():
+            pages.append(
+                f"<p>{escape(name)}: {head['central']['localized']}/{head['central']['defects']} located on the center plane; {head['sweep']['localized']}/{head['sweep']['defects']} using three planes. Sweep: {head['sweep']['false_clears']} false clears, {head['sweep']['false_alarms']} false alarms, {head['sweep']['abstentions']} abstentions.</p>"
+            )
         selection = read(package, "challenges.json")["selection"]
         pages.append(
             f'<p><a href="challenges.json">Controller challenges and selection metrics</a> · {selection["first_model_quantitative"]}/{selection["sessions"]} sessions chose a quantitative check first. {selection["fallbacks"]} menu fallbacks. {selection["abstaining_sessions"]} uncertain sessions.</p>'

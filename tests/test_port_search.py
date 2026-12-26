@@ -6,6 +6,7 @@ from unittest.mock import patch
 
 import numpy as np
 
+from ops import bore_benchmark, port_transfer
 from ops import port_search as ports
 
 
@@ -28,6 +29,26 @@ def fixed_batch(_, images, prompts, options):
 
 
 class PortTests(unittest.TestCase):
+    def test_frozen_transfer_replay_and_no_training(self):
+        with TemporaryDirectory() as tmp:
+            package = Path(tmp)
+            benchmark = bore_benchmark.run(package, {"status": "unavailable"}, None)
+            search = ports.run(package, False)
+            with patch.object(
+                bore_benchmark, "train", side_effect=AssertionError("no refit")
+            ):
+                result = port_transfer.run(package, benchmark, search)
+                for head in result["heads"].values():
+                    self.assertEqual(head["central"]["false_clears"], 3)
+                    self.assertEqual(head["sweep"]["localized"], 9)
+                    self.assertEqual(head["sweep"]["correct"], 12)
+                self.assertEqual(
+                    port_transfer.run(package, benchmark, search, verify=True), result
+                )
+                benchmark["models"]["ridge"]["weights"][0] += 0.5
+                with self.assertRaisesRegex(ValueError, "changed port transfer"):
+                    port_transfer.run(package, benchmark, search, verify=True)
+
     def test_order_bias_is_an_abstention(self):
         rgb = np.zeros((280, 280, 3), np.uint8)
         prompts = list(map(ports.prompt, ports.ORDERS))

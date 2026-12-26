@@ -95,6 +95,14 @@ make the coupon inconclusive. All three windows must agree on absence before
 the combined answer is clear. This uses the same fixture set; it is neither
 an independent test nor permission to discount the original model misses.
 
+`PortSearch/transfer.json` applies the frozen ridge and adapted weights from
+the single-bore benchmark to all three passages in all three strips. Mouth
+centers and half-widths are estimated at the top edge of each strip, not from
+the gauge labels. Each strip is resampled into the original feature frame.
+The maximum logit over the three planes determines each port's prediction;
+multiple positive ports give an abstention. This is a development test on
+known layouts. It does not demonstrate arbitrary bore or diameter inspection.
+
 A separate image-only algorithm finds persistent walls and transverse bridges
 without supplied bore axes. Its proposed pixels are mapped to XYZ and checked
 against both the gauge envelope and the reimported solid, using point containment

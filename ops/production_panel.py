@@ -270,6 +270,7 @@ def run(package, checks, visual):
         counterexamples,
         investigation,
         port_search,
+        port_transfer,
         port_witness,
         shop_review,
         taper_study,
@@ -282,6 +283,7 @@ def run(package, checks, visual):
     benchmark = bore_benchmark.verify(package, visual["status"] == "reviewed")
     misses = port_witness.false_clears(package, benchmark, verify=True)
     search = port_search.verify(package, visual["status"] == "reviewed")
+    transfer = port_transfer.run(package, benchmark, search, verify=True)
     require(
         all(visual[k] == search[k] for k in ("model", "revision", "worker")),
         "port reviewer mismatch",
@@ -514,6 +516,10 @@ def run(package, checks, visual):
                 search["detail"]["decisions"][digest_id] if vote else "unavailable",
             ),
             ("geometry", sample["confirmed_search"]),
+            *(
+                (name, head["predictions"][digest_id]["sweep"])
+                for name, head in transfer["heads"].items()
+            ),
         ]:
             if observed != expected:
                 findings.append(
@@ -526,7 +532,9 @@ def run(package, checks, visual):
                         "expected": expected,
                         "observed": observed,
                         "action": "Inspect all planes and verify each port with a solid gauge. No visual clearance credit.",
-                        "evidence": "PortSearch/search.json",
+                        "evidence": "PortSearch/transfer.json"
+                        if reviewer in transfer["heads"]
+                        else "PortSearch/search.json",
                     }
                 )
     from . import qualification
@@ -541,6 +549,7 @@ def run(package, checks, visual):
         "investigation_id": key(inquiry),
         "holdout_id": key(benchmark),
         "port_search_id": key(search),
+        "port_transfer_id": key(transfer),
         "false_clear_id": key(misses),
         "findings": findings,
         "description": "Six evidence checks. Three visual sessions share one model. No independent approval.",

@@ -83,6 +83,7 @@ def export(study, package):
         "external_worksheet": "qualification.csv",
         "holdout": "Benchmark/benchmark.json",
         "port_search": "PortSearch/search.json",
+        "port_transfer": "PortSearch/transfer.json",
         "false_clears": "Benchmark/misses.json",
         "focused_perception_passed": visual.get("perception", {}).get("passed_pairs"),
         "release_blockers": "findings.csv",
