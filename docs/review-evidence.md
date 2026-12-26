@@ -19,8 +19,17 @@ can leave unpublished diagnostic files. Never read a partial run as approval.
   second implementation independently evaluates patch extraction, projection,
   rotary encoding, attention, activation and text layers in NumPy. It shares
   the checkpoint, normalization constants, prompt template and ASCII tokenization
-  conventions. Common mistakes in those assumptions are possible. This is not an
-  independent vendor-runtime check or verification of free-form reasoning.
+  conventions. A second comparison uses frozen external Transformers 5.24.1
+  `Mistral3ForConditionalGeneration` logits on the Compact keeper crop. The
+  calibration used CPU FP32 eager evaluation of the same BF16 parameters,
+  `tokenizer.json` via the reference tokenizer, the checkpoint processor's
+  normalization and the exact forced answer prefix. It matched all 163 input
+  IDs, 100 projected image vectors (relative L2 error 1.38e-6 or less) and
+  the three option logits (maximum absolute difference below 8e-6 in the
+  calibration run). Production checks that exact model-input digest, token
+  counts and logits within 0.005. A changed input is not a calibration match.
+  This does not verify other prompts, chat formatting, arbitrary resizing or
+  open generation. The external runtime is not required by the project.
 * The controllers share one checkpoint. They select from bounded menus; they
   cannot run arbitrary code or approve geometry. `interfaces.json` records the
   nominal installed graph; the separate graph in `Concept` includes the clip.

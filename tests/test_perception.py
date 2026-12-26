@@ -10,6 +10,22 @@ from ops import vision_reference as ref
 
 
 class PerceptionTests(unittest.TestCase):
+    def test_external_calibration_cannot_be_applied_to_another_image(self):
+        self.assertIn(
+            "unverified", perception.calibration({"input_sha256": "other"})["status"]
+        )
+        record = {
+            "tokens": 163,
+            "choice": "A",
+            "image_tokens": 100,
+            "logits": list(perception.ORACLE_LOGITS),
+        }
+        batch = {"input_sha256": perception.ORACLE_INPUT, "predictions": [record]}
+        self.assertEqual(perception.calibration(batch)["status"], "matched")
+        record["logits"][0] += 0.01
+        with self.assertRaisesRegex(ValueError, "external reference"):
+            perception.calibration(batch)
+
     def test_budget_split_records_both_inputs(self):
         import json
         import subprocess

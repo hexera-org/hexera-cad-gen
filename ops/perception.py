@@ -29,6 +29,35 @@ TASKS = {
     ),
 }
 
+# Frozen external Mistral3ForConditionalGeneration, Transformers 5.24.1,
+# torch 2.15.0 CPU, FP32 eager, pinned BF16 weights, logits_to_keep=1.
+# The digest covers the shape, exact text, ABC options and RGB model tensor.
+ORACLE_INPUT = "ea7557e276606fe9409b750946f6520db197e773163bf093b97c78d362780bae"
+ORACLE_LOGITS = (18.962238311767578, 15.020650863647461, 16.141063690185547)
+
+
+def calibration(batch):
+    if batch["input_sha256"] != ORACLE_INPUT:
+        return {"status": "unverified: different calibration input"}
+    pred = batch["predictions"][0]
+    error = max(abs(a - b) for a, b in zip(pred["logits"], ORACLE_LOGITS, strict=True))
+    require(
+        pred["tokens"] == 163
+        and pred["image_tokens"] == 100
+        and pred["choice"] == "A"
+        and error < 0.005,
+        "external reference mismatch",
+    )
+    return {
+        "status": "matched",
+        "runtime": "Transformers 5.24.1, torch 2.15.0 CPU FP32 eager",
+        "tokens": 163,
+        "option_token_ids": [1349, 1398, 1359],
+        "reference_logits": list(ORACLE_LOGITS),
+        "max_abs_logit_error": error,
+        "limit": 0.005,
+    }
+
 
 def crop(image, box):
     x, y, w = box
@@ -86,6 +115,7 @@ def parity(files, image, question):
     )
     return {
         "primary": live,
+        "external": calibration(live),
         "reference": ref,
         "max_abs_logit_error": error,
         "limit": 0.05,
@@ -168,6 +198,10 @@ def verify(package, audit):
             images.append(im)
         if which == "keeper":
             check = audit["reference_check"]
+            require(
+                check["external"] == calibration(check["primary"]),
+                "changed external reference",
+            )
             primary, reference = [
                 check[k]["predictions"][0] for k in ("primary", "reference")
             ]
