@@ -36,6 +36,31 @@ def section(parts, axis, focus, width, keys):
     return image[::-1], areas
 
 
+def challenge(parts, spec, kind):
+    """Counterfactual section only. Never modify the source STEP."""
+    occ = gmsh.model.occ
+    parts = dict(parts)
+    if kind == "shaft":
+        spec = dict(spec, keys=[k for k in spec["keys"] if k != "pin"])
+    elif kind == "keeper":
+        from .coupling_worker import cylinders
+
+        (wire,) = [
+            row
+            for row in cylinders(parts["keeper"])
+            if row["axis"] == "y" and not row["inner"]
+        ]
+        x, z = wire["center"]
+        parts["keeper"] = (3, occ.addCylinder(x, -6, z, 0, 12, 0, wire["diameter"] / 2))
+    elif kind == "lug":
+        (parts["plate"],) = occ.copy([parts["plate"]])
+        occ.translate([parts["plate"]], 0, 0, 0.4)
+    else:
+        raise ValueError("invalid control")
+    occ.synchronize()
+    return section(parts, **spec)
+
+
 def run(root, request):
     gmsh.initialize(["assembly-scene"], readConfigFiles=False)
     gmsh.option.setNumber("General.Terminal", 0)
@@ -56,7 +81,11 @@ def run(root, request):
     result = {"request_id": key(request)}
     if "section" in request:
         spec = request["section"]
-        pixels, areas = section(reopen(), **spec)
+        parts = reopen()
+        if "challenge" in request:
+            pixels, areas = challenge(parts, spec, request["challenge"])
+        else:
+            pixels, areas = section(parts, **spec)
         pixels.tofile(root / "section.rgb")
         result["areas_mm2"] = areas
         return result

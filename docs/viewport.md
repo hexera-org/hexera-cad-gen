@@ -19,7 +19,18 @@ CAD author. Its answers are advisory, can be wrong or unclear and never
 override an engineering failure. If the model calls the formed keeper path
 open and STEP interference blocks it, the report highlights the false clear
 and records the correction in `conflicts.json` without rewriting the original
-prediction. No automatic design changes or external calls.
+prediction. No external calls.
+
+Production repeats each of the three section questions on an original and a
+controlled change (omit pin, substitute straight blank, close lug gap). The
+classifier sees only pixels and the question. Both labels must be correct for
+credit. A failed control removes any basis for trusting this model on that
+interface; even six correct pairs are not a qualification. Three separately
+prompted sessions (assembly, geometry, machining) then select an isolated part
+view from each interface. The controller sizes the field to the part, uses the
+answer and unresolved triangles to choose a close-up, reverse cut or opposing
+section, then stops after two observations. All share the same checkpoint, not
+independent model votes. Scores, actions and camera inputs are in `visual.json`.
 
 The archive contains a browser report, all twelve assembly variants, one exemplar
 per part type in installed coordinates, inspection sheets, BOMs, images, tool

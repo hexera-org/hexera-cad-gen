@@ -237,7 +237,9 @@ def execute(root, home):
         package.mkdir(mode=0o700)
         save(package / "inputs.json", source)
         with ThreadPoolExecutor(max_workers=1) as pool:
-            vision = pool.submit(assembly_vision.run, study, package)
+            vision = pool.submit(
+                assembly_vision.run, study, package, extended=True, progress=stage
+            )
             checks = design_review.inspect_jobs(
                 study, built["study_id"], targets, None, key(source)
             )

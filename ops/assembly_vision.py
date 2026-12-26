@@ -120,7 +120,7 @@ def camera(folder, stem, part, digest, options):
     }
 
 
-def cut(context, which):
+def cut(context, which, *, control=False, opposite=False):
     folder, req, d, _ = context
     z = d["height"] - d["end"]
     x = d["hub"] / 2 + d["wire"] / 2 + dr.KEEPER_GAP
@@ -131,26 +131,36 @@ def cut(context, which):
         "lug": ("y", [arm, 0, -1.6], 11, ["hub", "plate"]),
     }
     axis, focus, width, keys = specs[which]
+    if opposite:
+        require(which == "lug" and not control, "expected opposing lug")
+        focus[0] = -arm
+    stem = "control-" + which if control else "opposing-lug" if opposite else which
     spec = {"axis": axis, "focus": focus, "width": width, "keys": keys}
+    request = {**req, "section": spec}
+    if control:
+        request["challenge"] = which
     with TemporaryDirectory() as tmp:
         work = Path(tmp)
         (work / "assembly.step").write_bytes(
             critic._artifact(folder, "assembly.step", 32 * 1024**2)
         )
-        data = scene(work, {**req, "section": spec})
+        data = scene(work, request)
         raw = critic._artifact(work, "section.rgb", slices.SIDE**2 * 3)
     rgb = np.frombuffer(raw, np.uint8).reshape(slices.SIDE, slices.SIDE, 3)
     require(
         all(
-            np.any(np.all(rgb == assembly_scene_worker.COLORS[k], axis=2)) for k in keys
+            np.any(np.all(rgb == assembly_scene_worker.COLORS[k], axis=2))
+            for k in keys
+            if not (control and which == "shaft" and k == "pin")
         ),
         "missing section color",
     )
     image = slices.png(rgb)
-    (folder / (which + ".png")).write_bytes(image)
+    (folder / (stem + ".png")).write_bytes(image)
     return {
         "tool": "section",
-        "image": which,
+        "image": stem,
+        "control": control,
         "step_sha256": req["sha256"],
         "sha256": attachment.digest(image),
         "spec": spec,
@@ -179,7 +189,7 @@ def snapshot():
     return Path(os.environ.get("HEXERA_VISION_SNAPSHOT", default))
 
 
-def run(study, package):
+def run(study, package, *, extended=False, progress=None):
     audit = {
         "model": lv.MODEL,
         "revision": lv.REVISION,
@@ -304,6 +314,11 @@ def run(study, package):
                         *ANSWERS[view["image"]],
                         "unclear",
                     )["ABC".index(pred["choice"])]
+            if extended:
+                from . import assembly_specialists
+
+                phase = "challenge and directed inspection"
+                assembly_specialists.run(files, contexts, audit, progress)
             require(
                 attachment.digest(lv.WORKER.read_bytes()) == audit["worker"],
                 "changed reviewer",
@@ -367,6 +382,45 @@ def reconcile(checks, visual):
                     "step_sha256": case["sha256"],
                 }
             )
+        if "measurements" in nominal["process"]:
+            data = nominal["process"]["measurements"]
+            if (
+                answers["shaft"] == ANSWERS["shaft"][1]
+                and data["cross"]["diameter"] > data["stem_mm"]
+                and data["cross"]["center"]
+                in [
+                    r["center"]
+                    for r in data["pin"]
+                    if r["axis"] == "x" and r["diameter"] == data["stem_mm"]
+                ]
+            ):
+                issues.append(
+                    {
+                        "assembly": label,
+                        "feature": "shaft",
+                        "decision": "aligned",
+                        "action": "Visual pin concern conflicts with the matched pin and aligned bore. Inspect seating and free rotation separately.",
+                        "step_sha256": case["sha256"],
+                    }
+                )
+            finish = nominal["evidence"]["measured"]["finish"]
+            tip = min(
+                r["center_mm"][2] for v in finish["hub"] for r in v["Cone"]["rims"]
+            )
+            floor = max(
+                min(r["center_mm"][2] for r in v["Torus"]["rims"])
+                for v in finish["plate"]
+            )
+            if answers["lug"] == ANSWERS["lug"][1] and tip - floor > 1e-5:
+                issues.append(
+                    {
+                        "assembly": label,
+                        "feature": "lug",
+                        "decision": "gap measured",
+                        "action": f"Visual bottom contact conflicts with {tip - floor:.4f} mm axial separation from measured finish rims.",
+                        "step_sha256": case["sha256"],
+                    }
+                )
     return issues
 
 
@@ -390,6 +444,10 @@ def report(package, checks, visual):
     )
     for issue in issues:
         pages.append(f"<p><b>{issue['assembly']} / {issue['action']}</b></p>")
+    if "paired_controls_passed" in visual:
+        pages.append(
+            f"<p><b>Visual discrimination: {visual['paired_controls_passed']}/6 paired controls.</b> One shared model, no release authority. Changes below are section tests, not design revisions.</p>"
+        )
     for family, label in FAMILIES.items():
         row = checks["cases"][family + "-nominal"]
         nominal = row["corners"]["nominal"]
@@ -418,6 +476,35 @@ def report(package, checks, visual):
                 f'<figure><img alt="{caption}" src="{label}/{stem}.png"><figcaption>{caption}</figcaption></figure>'
             )
         pages.append("</div>")
+        for role, record in visual.get("specialists", {}).items():
+            session = record["sessions"][family]
+            i = visual["family_order"].index(family)
+            pages.append(f"<h3>{role.title()} · {escape(session['reason'])}</h3><div>")
+            for view, turn in zip(
+                session["views"], ("observation", "followup"), strict=True
+            ):
+                batch = record[turn]
+                stem = view["image"]
+                require(
+                    attachment.digest((folder / (stem + ".png")).read_bytes())
+                    == view["sha256"]
+                    == batch["images"][i],
+                    "stale specialist image",
+                )
+                text = (
+                    escape(batch["questions"][i])
+                    + " Model: "
+                    + batch["predictions"][i]["choice"]
+                )
+                pages.append(
+                    f'<figure><img src="{label}/{stem}.png" alt="{role}"><figcaption>{text}</figcaption></figure>'
+                )
+            pages.append("</div>")
+        for which, trial in visual.get("trials", {}).items():
+            row = trial["results"][family]
+            pages.append(
+                f'<details><summary>Control: {escape(trial["change"])} · expected {row["expected"]}, observed {row["observed"]}</summary><div><figure><img src="{label}/{which}.png" alt="original"><figcaption>Original</figcaption></figure><figure><img src="{label}/control-{which}.png" alt="control"><figcaption>Test only</figcaption></figure></div></details>'
+            )
         if "finding" in case:
             pages.append(
                 f"<p>Model selected {case['views'][1]['image']}: {case['finding']}.</p>"
