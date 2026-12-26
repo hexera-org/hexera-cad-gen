@@ -106,7 +106,14 @@ def question(state, options):
         tool = call["request"]["tool"]
         data = call["result"]
         if tool == "measure":
-            history.append("; ".join(f"{k}={v:.4g}" for k, v in data.items()))
+            # JSON persistence sorts keys. Use the same semantic order before
+            # and after serialization instead of inheriting dict insertion order.
+            fields = {
+                "shaft": ("pin_diameter_mm", "cross_bore_mm", "radial_mm"),
+                "keeper": ("hub_gap_mm", "straight_blank_clearance_mm"),
+                "lug": ("tip_gap_mm", "straight_land_mm", "seat_mm2"),
+            }[state["feature"]]
+            history.append("; ".join(f"{k}={data[k]:.4g}" for k in fields))
         elif tool == "motion":
             if "free_arc_lower_deg" in data:
                 history.append(f"free arc >= {data['free_arc_lower_deg']} deg")

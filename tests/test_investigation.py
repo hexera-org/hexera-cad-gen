@@ -6,6 +6,34 @@ from ops import investigation
 
 
 class InvestigationTests(unittest.TestCase):
+    def test_prompt_order_survives_persistence(self):
+        import json
+
+        state = {
+            "feature": "lug",
+            "requirements": {"torque_nm": 1, "axial_n": 2},
+            "role": "manufacturing",
+            "family": "00",
+            "objective": "inspect",
+            "previous_views": ["A", "B"],
+            "observation_codes": ["A", "A"],
+            "history": [
+                {
+                    "request": {"tool": "measure"},
+                    "result": {
+                        "tip_gap_mm": 0.4,
+                        "straight_land_mm": 3.1,
+                        "seat_mm2": 45,
+                    },
+                }
+            ],
+        }
+        replay = json.loads(json.dumps(state, sort_keys=True))
+        self.assertEqual(
+            investigation.question(state, ["motion"]),
+            investigation.question(replay, ["motion"]),
+        )
+
     def test_all_paths_have_quantitative_evidence(self):
         for feature, uncertain in product(tools.INTERFACES, (True, False)):
             pending = [[]]

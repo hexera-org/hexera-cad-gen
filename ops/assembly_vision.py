@@ -523,6 +523,11 @@ def report(package, checks, visual):
             )
         pages.append("</div>")
         if inquiry:
+            response = read(folder, "assembly-contact.json")
+            reversal = response["cases"]["centered-3"]["reversal_deg"]
+            pages.append(
+                f'<p><a href="{label}/assembly-contact.json">Whole assembly contact · {response["instances"]} solids</a>. Reduced model, centered loaded reversal {reversal:.3f}°. Not a stress rating or a measured backlash.</p>'
+            )
             pages.append(
                 f'<p><a href="{label}/machining.json">Swept stock and center pass</a> · Separate study STEP: <a href="{label}/hub-pmi.step">Hub dimensions</a> · <a href="{label}/plate-pmi.step">Plate dimensions</a>. No process or PMI qualification.</p>'
             )

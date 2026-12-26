@@ -266,7 +266,7 @@ def execute(root, home):
             save(package / "engineering.json", checks)
             visual = vision.result()
         stage("bounded correction and fresh STEP reinspection")
-        from . import service_revision, shop_review
+        from . import assembly_contact, service_revision, shop_review
 
         for family, label in assembly_vision.FAMILIES.items():
             name = family + "-nominal"
@@ -278,6 +278,22 @@ def execute(root, home):
             shop_review.run(
                 package / label, checks["cases"][name]["corners"]["nominal"]
             )
+            stage("whole assembly contact: " + label)
+            info = {
+                "hardware": read(study / (name + "-installed"), "joint.json")[
+                    "hardware_recipe"
+                ]["dimensions"],
+                "load": source[family]["load"],
+                "dimensions": dims,
+            }
+            response = assembly_contact.screen(
+                package / label,
+                visual["cases"][family],
+                checks["cases"][name]["corners"]["nominal"],
+                info,
+            )
+            checks.setdefault("assembly_contact_ids", {})[family] = key(response)
+        save(package / "engineering.json", checks)
         from . import investigation
 
         stage("reviewer context and interface graph")

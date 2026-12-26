@@ -337,7 +337,18 @@ def run(package, checks, visual):
         volume = checks["local_3d"][family]
         require(volume["source_sha256"] == source, "unbound 3D sensitivity")
         model = checks["models"][cases["model"]]["control"]
+        response = read(folder, "assembly-contact.json")
+        require(
+            response["step_sha256"] == source
+            and response["instances"] == roles["metadata"][label]["placements"]
+            and key(response) == checks["assembly_contact_ids"][family]
+            and len(response["cases"]) == 6,
+            "unbound assembly contact",
+        )
         roles["mechanical"][label] = {
+            "assembly_reversal_deg": {
+                k: v["reversal_deg"] for k, v in response["cases"].items()
+            },
             "local_3d_max_share": max(
                 v["max_share"] for v in volume["meshes"][-1]["cases"].values()
             ),
@@ -391,6 +402,15 @@ def run(package, checks, visual):
             "Redesign the positive drive; do not waive loose-fit or retention limits.",
             "engineering.json",
         )
+        if any(r["exceeds_limit"] for r in response["cases"].values()):
+            flag(
+                "mechanical",
+                "whole assembly",
+                "loaded reversal <= 0.5 deg",
+                "reduced contact sensitivity exceeds limit",
+                "Validate the input joint, contact samples and preload experimentally.",
+                label + "/assembly-contact.json",
+            )
         if model["flange_failures"]:
             flag(
                 "mechanical",

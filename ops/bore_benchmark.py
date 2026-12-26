@@ -172,9 +172,9 @@ def run(package, visual, progress):
             [r for r in rows if r["family"] in TEST], key=lambda r: r["sha256"]
         )
         decisions = []
-        for start in range(0, len(test), 4):
-            progress(f"held-out model benchmark {start // 4 + 1}/6")
-            group = test[start : start + 4]
+        for start in range(0, len(test), 2):
+            progress(f"held-out model benchmark {start // 2 + 1}/12")
+            group = test[start : start + 2]
             prompts = [
                 PROMPT
                 + f" Required width {2 * (r['required_radius_mm'] - 0.1):.1f} mm, view spans 30 mm."
@@ -201,6 +201,7 @@ def run(package, visual, progress):
                     "images": [r["image_sha256"] for r in group],
                 }
             )
+            write(dest / f"pass-{start // 2:02}.json", batches[-1])
         models["ministral"] = {
             "batches": batches,
             "decisions": decisions,
@@ -252,14 +253,21 @@ def verify(package, reviewed):
         )
         require(
             model["test_order"] == [r["sha256"] for r in test]
-            and len(model["batches"]) == 6,
+            and len(model["batches"]) == 12,
             "invalid test order",
         )
         decisions = []
         for i, batch in enumerate(model["batches"]):
-            group = test[i * 4 : i * 4 + 4]
+            group = test[i * 2 : i * 2 + 2]
             require(
-                batch["images"] == [r["image_sha256"] for r in group],
+                batch["images"] == [r["image_sha256"] for r in group]
+                and batch == read(dest, f"pass-{i:02}.json")
+                and batch["prompts"]
+                == [
+                    PROMPT
+                    + f" Required width {2 * (r['required_radius_mm'] - 0.1):.1f} mm, view spans 30 mm."
+                    for r in group
+                ],
                 "swapped benchmark row",
             )
             pixels = np.stack(

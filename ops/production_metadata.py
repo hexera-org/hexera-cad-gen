@@ -245,6 +245,7 @@ def export(study, package):
             "drawing": label + "/Plate.svg",
             "interfaces": label + "/interfaces.json",
             "stock_simulation": label + "/machining.json",
+            "assembly_contact": label + "/assembly-contact.json",
             "dimensional_step_copies": [
                 label + "/hub-pmi.step",
                 label + "/plate-pmi.step",
