@@ -15,6 +15,23 @@ from ops import cli, plate_check
 
 
 class PlateCheckTests(unittest.TestCase):
+    def test_multiple_pixel_proposals_and_gauge_boundary(self):
+        a = np.full((280, 280, 3), 248, np.uint8)
+        a[20:260, 20:260] = 26
+        for x in (90, 140, 190):
+            a[125:155, x - 15 : x + 15] = 248
+        b = a.copy()
+        b[140, [90, 149, 190]] = 26
+        gauges = [(-5, 0, 1), (0, 0, 1), (5, 0, 1)]
+        hits = plate_check.projected_intrusions(a, b, 28, gauges)
+        self.assertEqual([h["hole"] for h in hits], [1, 2, 3])
+        self.assertEqual([h["interior_pixels"] for h in hits], [1, 0, 1])
+        self.assertEqual([h["boundary_pixels"] for h in hits], [0, 1, 0])
+        self.assertEqual(plate_check.projected_intrusions(a, a, 28, gauges), [])
+        self.assertIsNone(
+            plate_check.projected_intrusions(a, np.roll(b, 1, axis=0), 28, gauges)
+        )
+
     def test_shallow_stock_loss_hidden_from_both_overviews(self):
         with TemporaryDirectory() as tmp:
             root = Path(tmp)

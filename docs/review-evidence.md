@@ -48,6 +48,40 @@ as misregistration. No automatic realignment is performed. Circular outlines
 cannot establish clocking: the installed frame and nominal pattern are still
 required. These comparisons do not support photographs.
 
+`projected_intrusions` is a separate deterministic screen of **all** nominal
+gauge discs in the incoming revision's top projection. A darkened pixel is
+an interior lead only if its center is more than half a pixel diagonal inside
+the gauge. Borderline changes are listed separately. `blocked_without_interior_pixels`
+identifies gauge interferences that lack this visual corroboration. Null means
+localization was withheld. The proposed XY point is a pixel center, not a 3D
+witness. Neither a lead nor its absence substitutes for a STEP gauge.
+
+### Separate randomized plate pilot (not part of the production score)
+
+At `1745b5e`, the first run was invalid: a test-only fixed cutter left a
+0.1554 mm floor under all seven ports in one reference. Its predictions
+were frozen but the planned labels failed the gauge check. No score was
+assigned. A fresh seed (1729427) used through cuts extending 1 mm beyond
+both faces and checked reference gauges before inference. Six layouts with
+3–8 holes varied pitch, angle, spacing, diameter and thickness. Each had a
+clean copy, two single intrusions, a double intrusion and two changes away
+from the ports. Predictions were saved before scoring 198 STEP gauges
+(port radius minus 0.20 mm). Six shallow changes projected like unchanged
+controls, leaving 30 distinct image pairs across 36 revisions.
+
+| Screen | Locations / 24 | Wrong locations | Complete doubles / 6 |
+| --- | ---: | ---: | ---: |
+| Frozen encoder, one ranked hole | 18 | 6 | 0 |
+| Pixel difference, one ranked hole | 18 | 0 | 0 |
+| All-hole interior pixel leads | 18 | 0 | 6 |
+
+All six incorrect encoder locations were on off-pattern changes. The
+all-hole screen also nominated six boundary-only leads on the narrow
+intrusions. They are not interior hits. Zero wrong leads in this small
+experiment does not establish specificity. This study used synthetic
+registered inputs, not photographs, and tested the ranking functions, not
+the incoming checker's acceptance of arbitrary reference STEP files.
+
 The kernel reopens each STEP, collects Z levels of horizontal planar faces
 and samples one midpoint per interval (at most 15). The sweep is a union of
 material masks. This exposes webs as thin as 0.035 mm in these trials. The

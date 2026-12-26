@@ -3,6 +3,8 @@
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
+import numpy as np
+
 from data_gen.cad import attachment, critic, edits, fit, thread
 
 from . import assembly_vision as av
@@ -80,6 +82,48 @@ def coverage(views, changed):
         }
         for mode, batch in views.items()
     }
+
+
+def projected_intrusions(reference, candidate, field, gauges):
+    """Probe all aligned openings, not just the maximum-change patch.
+
+    Pixels near the cylindrical boundary get a separate uncertainty band.
+    These are inspection leads, never proof of material or clearance.
+    """
+    require(
+        reference.shape == candidate.shape == (280, 280, 3)
+        and 0 < field <= 200
+        and 1 <= len(gauges) <= 32,
+        "unsupported plate raster",
+    )
+    if not patch_review.same_outline(reference, candidate):
+        return None
+    pitch = field / 280
+    half_diagonal = pitch / np.sqrt(2)
+    rows, cols = np.nonzero(candidate[:, :, 0] < reference[:, :, 0])
+    x = (cols - 139.5) * pitch
+    y = (139.5 - rows) * pitch
+    result = []
+    for i, (cx, cy, radius) in enumerate(gauges, 1):
+        require(
+            half_diagonal < radius and max(abs(cx), abs(cy)) + radius < field / 2,
+            "invalid gauge window",
+        )
+        depth = radius - np.hypot(x - cx, y - cy)
+        core = int((depth > half_diagonal).sum())
+        edge = int((np.abs(depth) <= half_diagonal).sum())
+        if core or edge:
+            j = int(depth.argmax())
+            result.append(
+                {
+                    "hole": i,
+                    "interior_pixels": core,
+                    "boundary_pixels": edge,
+                    "xy_mm": [float(x[j]), float(y[j])],
+                    "center_penetration_mm": float(depth[j]),
+                }
+            )
+    return result
 
 
 def signed_coverage(data, projected):
@@ -188,6 +232,9 @@ def run(reference, candidate, directory, *, encoder=False):
             )
             if mode == "sweep":
                 signs = signed_coverage(data, [img[:, :, 0] for img in images])
+                leads = projected_intrusions(
+                    *images, width, [[*p, 2.0] for p in data["stations_mm"]]
+                )
     if decision["status"] == "no_measured_material_change" and any(
         s["unexpected_section_signal"] for s in signs.values()
     ):
@@ -198,6 +245,7 @@ def run(reference, candidate, directory, *, encoder=False):
     report = {
         **common,
         "signed_coverage": signs,
+        "projected_intrusions": leads,
         "coverage": coverage(views, decision["material_changed"]),
         "comparisons": views,
         "post_measurement_sections": detail,
@@ -207,6 +255,12 @@ def run(reference, candidate, directory, *, encoder=False):
     write(directory / "comparison.json", report)
     return {
         **summary,
+        "blocked_without_interior_pixels": None
+        if leads is None
+        else sorted(
+            set(decision["blocked_holes"])
+            - {r["hole"] for r in leads if r["interior_pixels"]}
+        ),
         "localization_withheld": [
             mode
             for mode, row in report["coverage"].items()
