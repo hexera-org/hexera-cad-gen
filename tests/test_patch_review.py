@@ -43,3 +43,26 @@ class PatchReviewTests(unittest.TestCase):
                 pr.unpack(np.full(800, value, "<f4").tobytes(), 1)
         with self.assertRaisesRegex(ValueError, "size"):
             pr.unpack(bytes(3199), 1)
+
+    def test_frozen_layers_and_spatial_layout(self):
+        from unittest.mock import Mock
+
+        from ops import patch_cpu
+
+        cpu = Mock()
+        cpu.norm.side_effect = lambda x, _: x
+        cpu.block.side_effect = lambda x, *args: x
+
+        def weights(name):
+            if name == "vision_tower.ln_pre":
+                return np.ones(1024)
+            return np.eye(1024, 588, dtype=np.float32)
+
+        images = np.zeros((3, 280, 280, 3), np.uint8)
+        images[2, 14:28, 42:56] = 255
+        values = patch_cpu.distances(cpu, weights, images)
+        self.assertEqual(cpu.block.call_count, 16)
+        self.assertEqual(values.shape, (2, 2, 20, 20))
+        self.assertEqual(values[0].max(), 0)
+        for level in values[1]:
+            self.assertEqual(pr.peak(level)["center_px"], [49, 21])

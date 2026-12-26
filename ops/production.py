@@ -320,7 +320,13 @@ def execute(root, home):
         inquiry = investigation.run(package, checks, visual, stage)
         stage("section sweeps and revision regression checks")
         review_evidence.run(package, checks, visual, inquiry)
-        from . import bore_benchmark, port_search, port_transfer, port_witness
+        from . import (
+            bore_benchmark,
+            plate_pilot,
+            port_search,
+            port_transfer,
+            port_witness,
+        )
 
         stage("family-disjoint STEP defect challenge")
         benchmark = bore_benchmark.run(package, visual, stage)
@@ -329,6 +335,8 @@ def execute(root, home):
         stage("three-port localization and STEP witnesses")
         search = port_search.run(package, visual["status"] == "reviewed", stage)
         port_transfer.run(package, benchmark, search)
+        stage("quarantined production-plate inspection and recovery trials")
+        plate_pilot.run(package, visual, stage)
         stage("package")
         result.update(
             **finish(

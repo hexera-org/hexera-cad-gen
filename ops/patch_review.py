@@ -90,7 +90,22 @@ def overlay(image, scores):
     )
 
 
-def compare(folder, stem, reference, candidates, files, *, verify=False):
+def neighborhoods(scores, centers):
+    # The spatial prior is the same for all candidates. Pool patches in a
+    # fixed 1.5-patch radius around EVERY design station, not a labeled ROI.
+    y, x = (np.indices(scores.shape) + 0.5) * PATCH
+    support = []
+    for u, v in centers:
+        region = (x - u) ** 2 + (y - v) ** 2 <= (1.5 * PATCH) ** 2
+        require(region.any(), "station outside field")
+        support.append(float(scores[region].mean()))
+    return {
+        "distances": support,
+        "station": None if max(support) <= FLOOR else int(np.argmax(support)),
+    }
+
+
+def compare(folder, stem, reference, candidates, files, *, verify=False, centers=None):
     images = np.stack([reference, *candidates])
     require(
         2 <= len(images) <= 4
@@ -100,7 +115,11 @@ def compare(folder, stem, reference, candidates, files, *, verify=False):
     )
     result = {"input_sha256": attachment.digest(images.tobytes()), "pixel": []}
     for image in candidates:
-        result["pixel"].append(peak(pixel_distance(reference, image)))
+        distance = pixel_distance(reference, image)
+        item = peak(distance)
+        if centers:
+            item["neighborhood"] = neighborhoods(distance, centers)
+        result["pixel"].append(item)
     if files is None:
         return result
     name = stem + ".f32"
@@ -124,6 +143,8 @@ def compare(folder, stem, reference, candidates, files, *, verify=False):
         results.append(
             {**peak(distance), "overlay": path, "sha256": attachment.digest(heat)}
         )
+        if centers:
+            results[-1]["neighborhood"] = neighborhoods(distance, centers)
     result.update(encoder=results, maps=name, maps_sha256=attachment.digest(raw))
     return result
 

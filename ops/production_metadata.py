@@ -84,6 +84,7 @@ def export(study, package):
         "holdout": "Benchmark/benchmark.json",
         "port_search": "PortSearch/search.json",
         "port_transfer": "PortSearch/transfer.json",
+        "plate_pilot": "PlatePilot/pilot.json",
         "false_clears": "Benchmark/misses.json",
         "focused_perception_passed": visual.get("perception", {}).get("passed_pairs"),
         "release_blockers": "findings.csv",
