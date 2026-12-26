@@ -30,8 +30,10 @@ prompted sessions (assembly, geometry, machining) then select an isolated part
 view from each interface. The controller sizes the field to the part, uses the
 answer and nearby unresolved triangles to choose a close-up, axial depth
 check, reverse cut or opposing
-section, then stops after two observations. All share the same checkpoint, not
-independent model votes. Scores, actions and camera inputs are in `visual.json`.
+section. These two initial observations seed a second, stateful investigation
+with at most five additional actions. All share the same checkpoint, not
+independent model votes. Scores and inputs are in `visual.json`; subsequent
+evidence requests are in `investigations.json`. See [review evidence](review-evidence.md).
 
 The archive contains a browser report, all twelve assembly variants, one exemplar
 per part type in installed coordinates, inspection sheets, BOMs, images, tool

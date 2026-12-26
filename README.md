@@ -26,6 +26,10 @@ elsewhere they live in the invoking directory. No extraction required.
 | `Verification/` in each design | Five additional size/height cases per design |
 | `engineering.json`, `visual.json`, `conflicts.json` | Checks, predictions and disagreements |
 | `reviews.json`, `findings.csv` | Six review records, evidence and actions |
+| `investigations.json`, `interfaces.json` per design | Reviewer prompts and actions, assembly relationships and requirements |
+| `assembly-contact.json`, `counterexamples.json` per design | Reduced-order 3D assembly response and before/after first-interference probes |
+| `machining.json`, `hub-pmi.step`, `plate-pmi.step` per design | Geometric pocket simulation and separate dimensional study copies, not manufacturing release |
+| `Benchmark/benchmark.json` | Isolated 48-fixture bore challenge; these STEP files are not parts of either design |
 | `Concept/candidate.step` in each design | Unapproved alternative with a separate sidecar and section; never use the baseline BOM for it |
 | `Hexera.zip`, `SHA256SUMS` | Portable package and file checksums |
 
@@ -46,6 +50,10 @@ unavailable views produce a nonzero result, never an implicit visual pass.
 The separate section challenge is a defect-recognition benchmark. Misses are
 reported, not hidden by aborting delivery: exit zero means a package was created,
 not that the model or the CAD passed. Three visual sessions use the same model.
+The legacy paired score and the focused, order-checked score refer to different
+questions about familiar images. The held-out bore experiment reports separate
+scores for the same local model and two lightweight classifiers. See the
+[evidence guide](docs/review-evidence.md) for limits, file layout and replay.
 The ZIP includes the visual trace and measurements. A completed review is
 **not manufacturing approval**. See [review scope](docs/viewport.md#production-assembly-review).
 
@@ -53,7 +61,7 @@ Hexera generates editable parametric parts from design goals, checks the
 exported STEP geometry, and repairs manufacturing issues within limits you
 set. The `data-gen` CLI preserves the editable source alongside measured
 results. These checks do not certify manufacturability or physical performance;
-the flange workflow includes local 2D and 3D sensitivity studies, not a
+the flange workflow includes local and whole-assembly sensitivity studies, not a
 validated whole-assembly structural solution.
 
 Use [`cad-product`](docs/products.md) to regenerate several parts from shared

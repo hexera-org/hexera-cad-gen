@@ -1,0 +1,87 @@
+# Reading the production review
+
+Run `./data-gen production` on the pinned Linux runtime. Use the live `Hexera-Run`
+page for drafts. `Hexera-Output` changes only after a complete reviewed package.
+This can take tens of minutes on CPU. The conventional and focused controls,
+reference check, evidence sessions and benchmark all use local weights. No new
+model download, API credentials or paid inference are needed. A failed worker
+can leave unpublished diagnostic files. Never read a partial run as approval.
+
+## Observation versus decision
+
+* `visual.json` preserves the full-frame paired trials, then scores a second set
+  of literal shape/color questions on saved feature crops. A focused pair counts
+  only when both images are right in both A/B orders. Identical crop pairs are
+  counted separately in the distinct-pair denominator. This is a development
+  benchmark, not a holdout. A white stripe cannot prove clearance under motion.
+* `reference_check` compares one fixed image and prompt, choice, token count
+  and three next-token logits (maximum absolute difference below 0.05). The
+  second implementation independently evaluates patch extraction, projection,
+  rotary encoding, attention, activation and text layers in NumPy. It shares
+  the checkpoint, normalization constants, prompt template and ASCII tokenization
+  conventions. Common mistakes in those assumptions are possible. This is not an
+  independent vendor-runtime check or verification of free-form reasoning.
+* The controllers share one checkpoint. They select from bounded menus; they
+  cannot run arbitrary code or approve geometry. `interfaces.json` records the
+  nominal installed graph; the separate graph in `Concept` includes the clip.
+  `investigations.json` stores role-local observations, unknowns, load and fit
+  constraints, decision prompts, logits, requests, evidence hashes and stops.
+  Prior answers are scoped to a role, not a consensus. The controller may force
+  a required measurement or motion check. It records a fallback if the model
+  picks C when only two tool options are available. Quantitative calls read
+  evidence from the independently measured STEP, not pixel estimates. C or
+  inconsistent observations cannot become a positive conclusion.
+* `components.png` uses assembly identity rather than face coloring. White is
+  empty on sections. Red is a raster overlap, not an interference volume. The
+  raised-plate challenge preserves the old image separately. Depth is relative:
+  light is nearer, dark farther. Unseen faces and limited fields remain unknown.
+  The floor section uses a field four times the design tip clearance. A fresh
+  concept section tests visibility without exposing the original classification.
+
+## Model transfer
+
+`Benchmark` contains synthetic single-solid fixtures, **never BOM entries**.
+Each family includes correct, missing, blind, displaced, undersized and bridged
+bores. A cylinder gauge on reimported STEP provides the label. The bore
+centerline and required opening are given, so the test is not free localization.
+The first four families train a ridge classifier on six fixed section features;
+logistic optimization adapts that classifier, not the Ministral checkpoint.
+The other four families test both heads and the existing local visual scorer.
+The latter sees a section and width specification, not a filename or label.
+Exact STEP duplicates and train/test raster duplicates are rejected. Frozen
+fixtures are reusable regression cases, not a continuing source of unseen data.
+Do not tune on their scores. An abstention earns no recall credit. A false
+clear means a defective opening was classified as unobstructed.
+
+## Engineering scope
+
+* `counterexamples.json`: separate signed STEP rotation probes for shaft/pin
+  and pin/hub, plus physical removal samples. A bracket spans a change across
+  1e-6 mm³ common volume, not exact zero contact. Do not add the spans as an
+  assembly backlash rating. The fit calculation compares a necessary loose-fit
+  limit with the original clearance and uncertainty minimum. Clip opening is a
+  kinematic demand. The cantilever analogy does not model curved-clip yield,
+  tool access, fatigue life or field installation. The revision stays separate.
+* `assembly-contact.json`: reimport and tetrahedralize each unique solid;
+  translate verified station exemplars. Assemble independent polynomial
+  displacement fields on each body using the T4 strain energy. Solve both
+  torque directions plus axial load with discrete unilateral stops, a tied
+  thread approximation, prescribed initial closure and a restrained plate rim.
+  Compare two basis orders and three offset/closure cases. The closure scale
+  is **not** a calibrated bolt tension. Residual checks do not establish mesh
+  convergence, contact coverage, stress accuracy, fatigue safety or the actual
+  boundary conditions. No reduction of conservative single-lug requirements.
+* `machining.json`: integrate idealized center clearing, circular tool envelopes
+  and mouth chamfer over two axial step sizes; compare with orbit only. The
+  simulation does not include cutting loads, fixture motion, ramps or a machine
+  controller. No machine-ready code is emitted.
+* `*-pmi.step` are separate experimental AP214 copies of the nominal hub and
+  plate with cylinder size entities and study tolerances. The worker compares
+  both Boolean differences after reimport. That checks geometry, not PMI
+  interoperability or GD&T correctness. The original part files remain the BOM
+  references. No datum approval, semantic certification or production drawing.
+
+`reviews.json`, `findings.csv`, `metadata.json` and the archive manifest link
+the evidence. The review package, measurements and model scores have **no
+manufacturing release authority**. Human review, process validation, materials,
+tooling and physical tests remain necessary.
