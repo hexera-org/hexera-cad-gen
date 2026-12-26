@@ -10,6 +10,7 @@ from data_gen.strict import key
 
 from . import assembly_vision as av
 from . import local_vision as lv
+from . import port_witness
 from .production_metadata import HOLD, write
 from .strength_study import read
 from .vehicle_checks import require
@@ -134,6 +135,7 @@ def evaluate(folder, rows, images, reviewed):
                 "batch_id": key(batch),
                 "vote": f"vote-{i:02}.json",
             }
+    observed = port_witness.survey(folder, rows, images)
     labels = list(map(truth, rows))
     require(
         [(r["profile"], label) for r, label in zip(rows, labels, strict=True)]
@@ -144,12 +146,31 @@ def evaluate(folder, rows, images, reviewed):
         ],
         "port mutation not confirmed",
     )
+    witnesses = [observed[r["sha256"]] for r in rows]
+    sweep = []
+    for label, case in zip(labels, witnesses, strict=True):
+        case["gauge"] = label
+        answer = case["sweep"]["decision"]
+        if answer not in ("clear", "unclear") and not all(
+            hit["confirmed"] for hit in case["sweep"]["hits"]
+        ):
+            answer = "unclear"
+        case["confirmed_search"] = answer
+        sweep.append(answer)
     result = {
         "schema": "hexera/port-search/1",
         "scope": SCOPE,
         **HOLD,
         "planes_y_mm": list(port_worker.PLANES),
         "rows": rows,
+        "witnesses": observed,
+        "deterministic": {
+            "central": score(labels, [c["central"] for c in witnesses]),
+            "sweep": score(labels, sweep),
+            "confirmed_points": sum(
+                hit["confirmed"] for c in witnesses for hit in c["sweep"]["hits"]
+            ),
+        },
         "votes": votes,
         "model": lv.MODEL,
         "revision": lv.REVISION,
@@ -164,6 +185,40 @@ def evaluate(folder, rows, images, reviewed):
         ]
         result["disagreements"] = sum(v["orders"][0] != v["orders"][1] for v in ordered)
     return result
+
+
+def gallery(report):
+    pages = [
+        '<h2>Blind three-port search</h2><p><a href="PortSearch/search.json">Measurements and answers</a> · Each coupon has three passages. Rows show sections at Y = −1, 0, +1 mm. Only a clear gauge on all three passages means clear in this test.</p>'
+    ]
+    if report["status"] == "reviewed":
+        score = report["robust"]
+        pages.append(
+            f"<p>Ministral located {score['localized']}/{score['defects']} obstructions in both answer orders. Across {score['cases']} coupons: {score['wrong_port']} wrong locations, {score['false_clears']} false clears, {score['false_alarms']} false alarms and {score['abstentions']} abstentions ({report['disagreements']} order disagreements).</p>"
+        )
+    else:
+        pages.append("<p>Model unavailable. No model score.</p>")
+    checks = report["deterministic"]
+    pages.append(
+        f"<p>Separate deterministic check: center section located {checks['central']['localized']}/{checks['central']['defects']}; three sections located {checks['sweep']['localized']}/{checks['sweep']['defects']}, with {checks['confirmed_points']} material points confirmed in STEP. No model credit. Empty sampled planes cannot establish clearance.</p>"
+    )
+    pages.append(
+        "<details><summary>Inspect all twelve coupons and model votes</summary><div>"
+    )
+    for i, row in enumerate(report["rows"]):
+        stem = f"PortSearch/part-{i:02}"
+        sample = report["witnesses"][row["sha256"]]
+        vote = report["votes"].get(row["sha256"])
+        text = (
+            f'<a href="PortSearch/{vote["vote"]}">{vote["decision"]}</a>'
+            if vote
+            else "unavailable"
+        )
+        pages.append(
+            f'<figure><a href="{stem}.png"><img src="{stem}.png" alt="Three physical sections of coupon {i + 1}"></a><figcaption><a href="{stem}.step">{row["profile"]} STEP</a> · <a href="{stem}.step.json">gauge: {sample["gauge"]}</a> · model: {text} · sweep: {sample["confirmed_search"]}</figcaption></figure>'
+        )
+    pages.append("</div></details>")
+    return "".join(pages)
 
 
 def run(package, reviewed, progress=None):

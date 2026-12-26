@@ -22,6 +22,8 @@ PLANES = (-1.0, 0.0, 1.0)
 FIELD = 28
 SIDE = 560
 REQUEST = {"suite": "port-search/1"}
+STRIP = 184
+MARGIN = 4
 
 
 def build(profile, target):
@@ -63,9 +65,36 @@ def measure(path, profile):
     for i, y in enumerate(PLANES):
         rgb, _ = scene.section({"hub": body}, "y", [0, y, h / 2], FIELD, ["hub"], SIDE)
         # Identical physical field for every location and every target.
-        start = 4 + 184 * i
-        panel[start : start + 184] = rgb[188:372]
+        start = MARGIN + STRIP * i
+        panel[start : start + STRIP] = rgb[(SIDE - STRIP) // 2 : (SIDE + STRIP) // 2]
     return occ.getMass(*body), gauges, slices.png(panel)
+
+
+def confirm(root, request):
+    """Reopen submitted solids and check a finite neighborhood around each point."""
+    samples = request["samples"]
+    if request["suite"] != "port-witness/1" or not 1 <= len(samples) <= 48:
+        raise ValueError("invalid point batch")
+    gmsh.initialize(["port-witness"], readConfigFiles=False)
+    gmsh.option.setNumber("General.Terminal", 0)
+    gmsh.option.setString("Geometry.OCCTargetUnit", "MM")
+    results = []
+    for i, sample in enumerate(samples):
+        path = root / f"probe-{i:02}.step"
+        if attachment.digest(path.read_bytes()) != sample["sha256"]:
+            raise ValueError("wrong point source")
+        gmsh.clear()
+        occ = gmsh.model.occ
+        (body,) = occ.importShapes(str(path), format="step")
+        occ.synchronize()
+        xyz = sample["point_mm"]
+        if len(xyz) != 3 or not all(math.isfinite(v) and abs(v) < 50 for v in xyz):
+            raise ValueError("unsupported point")
+        inside = bool(gmsh.model.isInside(*body, xyz))
+        cube = (3, occ.addBox(*(v - 0.01 for v in xyz), 0.02, 0.02, 0.02))
+        volume = coupling_worker.overlap(cube, body)
+        results.append({"inside": inside, "cube_overlap_mm3": volume})
+    return {"request_id": key(request), "results": results}
 
 
 def run(root, request):
@@ -102,4 +131,6 @@ def run(root, request):
 
 if __name__ == "__main__":
     root = Path("/work")
-    (root / "ports.json").write_bytes(attachment.encode(run(root, loads(sys.argv[1]))))
+    request = loads(sys.argv[1])
+    fn = confirm if "samples" in request else run
+    (root / "ports.json").write_bytes(attachment.encode(fn(root, request)))

@@ -269,6 +269,8 @@ def run(package, checks, visual):
         bore_benchmark,
         counterexamples,
         investigation,
+        port_search,
+        port_witness,
         shop_review,
         taper_study,
     )
@@ -278,6 +280,12 @@ def run(package, checks, visual):
 
     challenge = review_evidence.run(package, checks, visual, inquiry, verify=True)
     benchmark = bore_benchmark.verify(package, visual["status"] == "reviewed")
+    misses = port_witness.false_clears(package, benchmark, verify=True)
+    search = port_search.verify(package, visual["status"] == "reviewed")
+    require(
+        all(visual[k] == search[k] for k in ("model", "revision", "worker")),
+        "port reviewer mismatch",
+    )
     index = read(package, "metadata.json")
     require(
         checks == read(package, "engineering.json")
@@ -491,9 +499,32 @@ def run(package, checks, visual):
                     "expected": "zero false clears",
                     "observed": str(tally["false_clears"]) + " false clears",
                     "action": "Require independent physical gauges; no model-only clearance.",
-                    "evidence": "Benchmark/benchmark.json",
+                    "evidence": "Benchmark/misses.json",
                 }
             )
+    for i, row in enumerate(search["rows"]):
+        digest_id = row["sha256"]
+        sample = search["witnesses"][digest_id]
+        expected = sample["gauge"]
+        vote = search["votes"].get(digest_id)
+        for reviewer, observed in [
+            ("visual", vote["decision"] if vote else "unavailable"),
+            ("geometry", sample["confirmed_search"]),
+        ]:
+            if observed != expected:
+                findings.append(
+                    {
+                        "assembly": "PortSearch",
+                        "step_sha256": digest_id,
+                        "reviewer": reviewer,
+                        "component": f"three-port coupon {i:02}",
+                        "severity": "HOLD",
+                        "expected": expected,
+                        "observed": observed,
+                        "action": "Inspect all planes and verify each port with a solid gauge. No visual clearance credit.",
+                        "evidence": "PortSearch/search.json",
+                    }
+                )
     from . import qualification
 
     report = {
@@ -505,6 +536,8 @@ def run(package, checks, visual):
         "roles": roles,
         "investigation_id": key(inquiry),
         "holdout_id": key(benchmark),
+        "port_search_id": key(search),
+        "false_clear_id": key(misses),
         "findings": findings,
         "description": "Six evidence checks. Three visual sessions share one model. No independent approval.",
     }

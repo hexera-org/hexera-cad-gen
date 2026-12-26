@@ -68,6 +68,31 @@ Do not tune on their scores. An abstention earns no recall credit. A false
 clear means a defective opening was classified as unobstructed. The localization
 score tests whether a deterministic material-mask witness lies inside the known
 injected obstruction. Neither visual model is given credit for that witness.
+`Benchmark/misses.json` separately binds each Ministral false clear to the
+single-bore STEP and the original benchmark digest. Candidate points are
+rechecked in the solid with the same point and cube checks as the port search.
+Missing or unconfirmed points do not erase the original false clear.
+
+### Blind three-port search
+
+`PortSearch/search.json` is a separate localization challenge, not a replacement
+for the frozen bore scores. Each of three geometries includes one unobstructed
+coupon and one obstruction at each of three positions. Every image stacks the
+same three section planes (Y = −1, 0, +1 mm from top to bottom). An off-axis
+intrusion is absent from the center section by design. The question supplies
+neither the obstruction location nor gauge values. The model chooses left,
+middle, right, all open, or unclear. It must agree under reversed substantive
+options or abstain. A wrong location counts as detection but not localization.
+Both per-order scores and the combined result are recorded. This is a fixed
+synthetic three-way search, not general 3D localization.
+
+A separate image-only algorithm finds persistent walls and transverse bridges
+without supplied bore axes. Its proposed pixels are mapped to XYZ and checked
+against both the gauge envelope and the reimported solid, using point containment
+and the common volume of a 0.02 mm cube. The independent cylindrical STEP gauges
+determine the reference answers. Absence of a raster hit never proves clearance.
+Verification regenerates the fixtures, rechecks the samples, and reconstructs
+each classification batch. These coupons are not assembly parts.
 
 ## Engineering scope
 

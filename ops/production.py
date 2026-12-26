@@ -320,10 +320,14 @@ def execute(root, home):
         inquiry = investigation.run(package, checks, visual, stage)
         stage("section sweeps and revision regression checks")
         review_evidence.run(package, checks, visual, inquiry)
-        from . import bore_benchmark
+        from . import bore_benchmark, port_search, port_witness
 
         stage("family-disjoint STEP defect challenge")
-        bore_benchmark.run(package, visual, stage)
+        benchmark = bore_benchmark.run(package, visual, stage)
+        stage("solid confirmation of visual false clears")
+        port_witness.false_clears(package, benchmark)
+        stage("three-port localization and STEP witnesses")
+        port_search.run(package, visual["status"] == "reviewed", stage)
         stage("package")
         result.update(
             **finish(

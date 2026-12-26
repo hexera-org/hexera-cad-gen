@@ -68,6 +68,11 @@ class PortTests(unittest.TestCase):
             self.assertEqual(inference.call_count, 12)
             self.assertEqual(result["robust"]["abstentions"], 12)
             self.assertEqual(result["individual"][1]["false_clears"], 9)
+            geometry = result["deterministic"]
+            self.assertEqual(geometry["central"]["localized"], 6)
+            self.assertEqual(geometry["sweep"]["localized"], 9)
+            self.assertEqual(geometry["confirmed_points"], 21)
+            self.assertIn("Ministral located 0/9", ports.gallery(result))
             self.assertEqual(ports.verify(package, True), result)
             panels = [
                 ports.av.pixels((folder / f"part-{i:02}.png").read_bytes())
@@ -89,7 +94,29 @@ class PortTests(unittest.TestCase):
             self.assertEqual(report["status"], "unavailable")
             self.assertNotIn("robust", report)
             self.assertEqual(report["votes"], {})
+            self.assertNotIn("Ministral located", ports.gallery(report))
             self.assertEqual(ports.verify(package, False), report)
             (package / "PortSearch/part-00.step").write_bytes(b"wrong")
             with self.assertRaisesRegex(ValueError, "changed port fixture"):
                 ports.verify(package, False)
+
+    def test_unknown_or_ambiguous_image_never_clears(self):
+        panel = np.full((280, 280, 3), 248, np.uint8)
+        locate = ports.port_witness.locate
+        self.assertEqual(locate(panel)["decision"], "unclear")
+        for y in (48, 140, 232):
+            for x in (40, 100, 160, 220):
+                panel[y - 28 : y + 28, x : x + 20] = [51, 109, 162]
+        self.assertEqual(locate(panel)["decision"], "clear")
+        panel[42:50, 50:105] = [51, 109, 162]
+        self.assertEqual(locate(panel)["decision"], "left")
+        panel[135:142, 170:227] = [51, 109, 162]
+        self.assertEqual(locate(panel)["decision"], "unclear")
+
+    def test_point_and_volume_both_required(self):
+        for inside, volume in [(True, 0), (False, 0.02**3), (True, 0.01**3)]:
+            self.assertFalse(
+                ports.port_witness.validated(
+                    {"inside": inside, "cube_overlap_mm3": volume}
+                )
+            )

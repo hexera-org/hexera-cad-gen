@@ -30,6 +30,7 @@ elsewhere they live in the invoking directory. No extraction required.
 | `assembly-contact.json`, `counterexamples.json` per design | Reduced-order 3D assembly response and before/after first-interference probes |
 | `machining.json`, `hub-pmi.step`, `plate-pmi.step` per design | Geometric pocket simulation and separate dimensional study copies, not manufacturing release |
 | `Benchmark/benchmark.json` | Isolated 48-fixture bore challenge; these STEP files are not parts of either design |
+| `PortSearch/search.json` | Blind three-port localization, reversed choices, three section planes and independent STEP witnesses; test coupons only |
 | `Concept/candidate.step` in each design | Unapproved alternative with a separate sidecar and section; never use the baseline BOM for it |
 | `Hexera.zip`, `SHA256SUMS` | Portable package and file checksums |
 

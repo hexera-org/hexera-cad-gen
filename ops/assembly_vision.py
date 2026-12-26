@@ -492,6 +492,9 @@ def report(package, checks, visual):
             '<p>Independent review and physical qualification outstanding. <a href="qualification.json">Required evidence by STEP revision</a> · <a href="qualification.csv">Blank external worksheet</a>. No authorization to build or test.</p>'
         )
         benchmark = read(package / "Benchmark", "benchmark.json")
+        from . import port_search
+
+        pages.append(port_search.gallery(read(package / "PortSearch", "search.json")))
         selection = read(package, "challenges.json")["selection"]
         pages.append(
             f'<p><a href="challenges.json">Controller challenges and selection metrics</a> · {selection["first_model_quantitative"]}/{selection["sessions"]} sessions chose a quantitative check first. {selection["fallbacks"]} menu fallbacks. {selection["abstaining_sessions"]} uncertain sessions.</p>'
@@ -509,6 +512,22 @@ def report(package, checks, visual):
                 f"<p>{escape(model)}: {tally['correct']}/{tally['examples']} correct, {tally['false_clears']} false clears, {tally['false_alarms']} false alarms, {tally['abstentions']} abstentions.</p>"
             )
         locations = benchmark["location_witnesses"]
+        misses = read(package / "Benchmark", "misses.json")
+        if misses["misses"]:
+            pages.append(
+                f'<details><summary>Inspect {len(misses["misses"])} false clears · {misses["confirmed"]} STEP-confirmed points</summary><p><a href="Benchmark/misses.json">Point and cube checks</a> · XYZ in mm; volume is the full gauge interference.</p><div>'
+            )
+            for miss in misses["misses"]:
+                stem = escape(miss["stem"])
+                point = (
+                    ", ".join(f"{n:.3f}" for n in miss["point_mm"])
+                    if miss["confirmed"]
+                    else "unverified"
+                )
+                pages.append(
+                    f'<figure><a href="Benchmark/{stem}.png"><img src="Benchmark/{stem}.png" alt="{stem}"></a><figcaption><a href="Benchmark/{stem}.step">{stem}</a> · {miss["volume_mm3"]:.3f} mm³ · point: {point}</figcaption></figure>'
+                )
+            pages.append("</div></details>")
         pages.append(
             f"<p>Deterministic known-axis localization: {locations['located']}/{locations['defects']} obstruction witnesses inside the injected defect. Not model credit.</p>"
         )
