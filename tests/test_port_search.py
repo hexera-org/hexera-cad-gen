@@ -1,0 +1,95 @@
+import unittest
+from hashlib import sha256
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest.mock import patch
+
+import numpy as np
+
+from ops import port_search as ports
+
+
+def fixed_batch(_, images, prompts, options):
+    raw = ports.lv._input(images, prompts, options)
+    predictions = [
+        {
+            "choice": "A",
+            "tokens": 185,
+            "image_tokens": 100,
+            "logits": [1.0, 0.0, 0.0, 0.0, 0.0],
+        }
+        for _ in prompts
+    ]
+    return {
+        "input_sha256": sha256(raw).hexdigest(),
+        "predictions": predictions,
+        "seconds": 0.0,
+    }
+
+
+class PortTests(unittest.TestCase):
+    def test_order_bias_is_an_abstention(self):
+        rgb = np.zeros((280, 280, 3), np.uint8)
+        prompts = list(map(ports.prompt, ports.ORDERS))
+        batch = fixed_batch([], np.stack([rgb] * 2), prompts, ports.OPTIONS)
+        batch.update(step_sha256="s", prompts=prompts)
+        self.assertEqual(ports.decode(batch, rgb, "s")["decision"], "unclear")
+        batch["predictions"][1].update(choice="D", logits=[0.0, 0.0, 0.0, 1.0, 0.0])
+        self.assertEqual(ports.decode(batch, rgb, "s")["decision"], "left")
+        with self.assertRaisesRegex(ValueError, "changed port"):
+            ports.decode(batch, rgb, "other")
+
+    def test_separate_wrong_location_missed_and_abstained(self):
+        score = ports.score(
+            ["clear", "left", "middle", "right", "left"],
+            ["middle", "right", "unclear", "clear", "left"],
+        )
+        for name in (
+            "wrong_port",
+            "false_clears",
+            "false_alarms",
+            "abstentions",
+            "localized",
+            "correct",
+        ):
+            self.assertEqual(score[name], 1)
+        self.assertEqual(score["localization_recall"], 0.25)
+        self.assertEqual(score["defect_recall"], 0.5)
+
+    def test_geometry_sweep_and_tampering(self):
+        with TemporaryDirectory() as tmp:
+            package = Path(tmp)
+            folder = package / "PortSearch"
+            with (
+                patch.object(ports.lv, "weights", return_value=[]),
+                patch.object(ports.lv, "infer", side_effect=fixed_batch) as inference,
+            ):
+                result = ports.run(package, True)
+            self.assertEqual(inference.call_count, 12)
+            self.assertEqual(result["robust"]["abstentions"], 12)
+            self.assertEqual(result["individual"][1]["false_clears"], 9)
+            self.assertEqual(ports.verify(package, True), result)
+            panels = [
+                ports.av.pixels((folder / f"part-{i:02}.png").read_bytes())
+                for i in range(8, 12)
+            ]
+            for changed in panels[1:]:
+                np.testing.assert_array_equal(panels[0][:186], changed[:186])
+                self.assertFalse(np.array_equal(panels[0][186:], changed[186:]))
+            batch = ports.read(folder, "vote-00.json")
+            batch["prompts"].reverse()
+            ports.write(folder / "vote-00.json", batch)
+            with self.assertRaisesRegex(ValueError, "changed port question"):
+                ports.verify(package, True)
+
+    def test_no_model_no_credit(self):
+        with TemporaryDirectory() as tmp:
+            package = Path(tmp)
+            report = ports.run(package, False)
+            self.assertEqual(report["status"], "unavailable")
+            self.assertNotIn("robust", report)
+            self.assertEqual(report["votes"], {})
+            self.assertEqual(ports.verify(package, False), report)
+            (package / "PortSearch/part-00.step").write_bytes(b"wrong")
+            with self.assertRaisesRegex(ValueError, "changed port fixture"):
+                ports.verify(package, False)

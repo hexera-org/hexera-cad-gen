@@ -1,0 +1,204 @@
+"""Blind visual port localization, scored only after all model decisions close."""
+
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+import numpy as np
+
+from data_gen.cad import attachment, critic, fit, port_worker, thread
+from data_gen.strict import key
+
+from . import assembly_vision as av
+from . import local_vision as lv
+from .production_metadata import HOLD, write
+from .strength_study import read
+from .vehicle_checks import require
+
+OPTIONS = "ABCDE"
+ORDERS = (
+    ("left", "middle", "right", "clear", "unclear"),
+    ("clear", "right", "middle", "left", "unclear"),
+)
+SCOPE = "Three-port synthetic coupons only. No gauge result or defect position in model inputs. Not a release check."
+
+
+def prompt(order):
+    names = {"clear": "all gaps open", "unclear": "unclear"}
+    return (
+        "Each row has four blue blocks with three white gaps. In ANY row, which gap has a blue bar joining its two neighboring blocks? "
+        + " ".join(
+            f"{letter}: {names.get(name, name)}."
+            for letter, name in zip(OPTIONS, order, strict=True)
+        )
+    )
+
+
+def generate(work):
+    return thread._worker(work, "cad.port_worker", port_worker.REQUEST, "ports.json")[
+        "rows"
+    ]
+
+
+def corpus(work, rows):
+    images = {}
+    for i, row in enumerate(rows):
+        raw = critic._artifact(work, f"part-{i:02}.png")
+        require(
+            attachment.digest(raw) == row["image_sha256"]
+            and attachment.digest(critic._artifact(work, f"part-{i:02}.step"))
+            == row["sha256"],
+            "changed port fixture",
+        )
+        images[row["sha256"]] = av.pixels(raw)
+    require(
+        len(rows) == len(images) == len({r["image_sha256"] for r in rows}) == 12,
+        "duplicate port fixture",
+    )
+    return images
+
+
+def truth(row):
+    verdicts = [fit.verdict(g, 0) for g in row["gauges"]]
+    require(
+        len(verdicts) == 3
+        and set(verdicts) <= {"clear", "interference"}
+        and verdicts.count("interference") <= 1,
+        "ambiguous port gauge",
+    )
+    if "interference" not in verdicts:
+        return "clear"
+    return port_worker.POSITIONS[1 + verdicts.index("interference")]
+
+
+def classify(files, images, progress, folder):
+    prompts = list(map(prompt, ORDERS))
+    for i, digest in enumerate(sorted(images)):
+        if progress:
+            progress(f"blind port search {i + 1}/{len(images)}")
+        batch = lv.infer(files, np.stack([images[digest]] * 2), prompts, OPTIONS)
+        write(
+            folder / f"vote-{i:02}.json",
+            {"step_sha256": digest, "prompts": prompts, **batch},
+        )
+
+
+def decode(batch, image, digest):
+    prompts = list(map(prompt, ORDERS))
+    require(
+        batch["step_sha256"] == digest and batch["prompts"] == prompts,
+        "changed port question or part",
+    )
+    lv.validate_batch(batch, np.stack([image] * 2), prompts, OPTIONS)
+    answers = [
+        order[OPTIONS.index(p["choice"])]
+        for p, order in zip(batch["predictions"], ORDERS, strict=True)
+    ]
+    return {
+        "orders": answers,
+        "decision": answers[0] if answers[0] == answers[1] else "unclear",
+    }
+
+
+def score(labels, answers):
+    require(
+        set(labels) == set(port_worker.POSITIONS) and set(answers) <= set(ORDERS[0]),
+        "invalid port labels",
+    )
+    pairs = list(zip(labels, answers, strict=True))
+    defects = sum(t != "clear" for t in labels)
+    hits = sum(t != "clear" and t == p for t, p in pairs)
+    wrong = sum(t != "clear" and p not in ("clear", "unclear", t) for t, p in pairs)
+    return {
+        "cases": len(pairs),
+        "defects": defects,
+        "localized": hits,
+        "wrong_port": wrong,
+        "correct": sum(t == p for t, p in pairs),
+        "false_clears": sum(t != "clear" and p == "clear" for t, p in pairs),
+        "false_alarms": sum(
+            t == "clear" and p not in ("clear", "unclear") for t, p in pairs
+        ),
+        "abstentions": answers.count("unclear"),
+        "defect_recall": (hits + wrong) / defects,
+        "localization_recall": hits / defects,
+    }
+
+
+def evaluate(folder, rows, images, reviewed):
+    votes = {}
+    if reviewed:
+        for i, digest in enumerate(sorted(images)):
+            batch = read(folder, f"vote-{i:02}.json")
+            votes[digest] = {
+                **decode(batch, images[digest], digest),
+                "batch_id": key(batch),
+                "vote": f"vote-{i:02}.json",
+            }
+    labels = list(map(truth, rows))
+    require(
+        [(r["profile"], label) for r, label in zip(rows, labels, strict=True)]
+        == [
+            (profile, target)
+            for profile in port_worker.PROFILES
+            for target in port_worker.POSITIONS
+        ],
+        "port mutation not confirmed",
+    )
+    result = {
+        "schema": "hexera/port-search/1",
+        "scope": SCOPE,
+        **HOLD,
+        "planes_y_mm": list(port_worker.PLANES),
+        "rows": rows,
+        "votes": votes,
+        "model": lv.MODEL,
+        "revision": lv.REVISION,
+        "worker": attachment.digest(lv.WORKER.read_bytes()),
+        "status": "reviewed" if reviewed else "unavailable",
+    }
+    if reviewed:
+        ordered = [votes[r["sha256"]] for r in rows]
+        result["robust"] = score(labels, [v["decision"] for v in ordered])
+        result["individual"] = [
+            score(labels, [v["orders"][j] for v in ordered]) for j in (0, 1)
+        ]
+        result["disagreements"] = sum(v["orders"][0] != v["orders"][1] for v in ordered)
+    return result
+
+
+def run(package, reviewed, progress=None):
+    folder = package / "PortSearch"
+    folder.mkdir(mode=0o700)
+    with TemporaryDirectory() as tmp:
+        work = Path(tmp)
+        rows = generate(work)
+        images = corpus(work, rows)
+        for i, row in enumerate(rows):
+            for ext in ("png", "step"):
+                name = f"part-{i:02}.{ext}"
+                (folder / name).write_bytes(critic._artifact(work, name))
+            write(
+                folder / f"part-{i:02}.step.json",
+                {**row, "units": "mm", "scope": SCOPE, **HOLD},
+            )
+    if reviewed:
+        classify(lv.weights(av.snapshot()), images, progress, folder)
+    result = evaluate(folder, rows, images, reviewed)
+    write(folder / "search.json", result)
+    return result
+
+
+def verify(package, reviewed):
+    folder = package / "PortSearch"
+    with TemporaryDirectory() as tmp:
+        rows = generate(Path(tmp))
+    images = corpus(folder, rows)
+    for i, row in enumerate(rows):
+        require(
+            read(folder, f"part-{i:02}.step.json")
+            == {**row, "units": "mm", "scope": SCOPE, **HOLD},
+            "changed port sidecar",
+        )
+    report = evaluate(folder, rows, images, reviewed)
+    require(report == read(folder, "search.json"), "altered port evidence")
+    return report
