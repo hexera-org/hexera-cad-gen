@@ -477,6 +477,15 @@ def report(package, checks, visual):
         else None
     )
     if inquiry:
+        benchmark = read(package / "Benchmark", "benchmark.json")
+        pages.append(
+            '<h2>Held-out STEP bore challenge</h2><p><a href="Benchmark/benchmark.json">48 separate fixtures · four training families and four test families</a>. The adapted head is a small local classifier, not a change to the language model.</p>'
+        )
+        for model, entry in benchmark["models"].items():
+            tally = entry["score"]
+            pages.append(
+                f"<p>{escape(model)}: {tally['correct']}/{tally['examples']} correct, {tally['false_clears']} false clears, {tally['false_alarms']} false alarms, {tally['abstentions']} abstentions.</p>"
+            )
         pages.append(
             '<p><a href="investigations.json">Reviewer context, measurements and motion history</a> · Red marks overlapping section masks, not a measured interference volume.</p>'
         )

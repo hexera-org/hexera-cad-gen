@@ -278,6 +278,10 @@ def execute(root, home):
 
         stage("reviewer context and interface graph")
         investigation.run(package, checks, visual, stage)
+        from . import bore_benchmark
+
+        stage("family-disjoint STEP defect challenge")
+        bore_benchmark.run(package, visual, stage)
         stage("package")
         result.update(
             **finish(

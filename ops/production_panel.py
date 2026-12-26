@@ -265,9 +265,10 @@ def check_candidate(folder, source, dims, nominal):
 
 
 def run(package, checks, visual):
-    from . import investigation
+    from . import bore_benchmark, investigation
 
     inquiry = investigation.verify(package, checks, visual)
+    benchmark = bore_benchmark.verify(package, visual["status"] == "reviewed")
     index = read(package, "metadata.json")
     require(
         checks == read(package, "engineering.json")
@@ -423,6 +424,7 @@ def run(package, checks, visual):
         "manufacturing_qualified": False,
         "roles": roles,
         "investigation_id": key(inquiry),
+        "holdout_id": key(benchmark),
         "findings": findings,
         "description": "Six evidence checks. Three visual sessions share one model. No independent approval.",
     }
