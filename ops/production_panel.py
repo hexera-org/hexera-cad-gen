@@ -275,6 +275,7 @@ def run(package, checks, visual):
         port_transfer,
         port_witness,
         shop_review,
+        taper_probe,
         taper_study,
     )
 
@@ -369,6 +370,8 @@ def run(package, checks, visual):
             ),
         )
         roles["assembly"][label]["taper_study"] = taper
+        probe = taper_probe.run(folder, verify=True)
+        roles["assembly"][label]["taper_probe_id"] = key(probe)
         require(volume["source_sha256"] == source, "unbound 3D sensitivity")
         model = checks["models"][cases["model"]]["control"]
         response = read(folder, "assembly-contact.json")
@@ -452,6 +455,17 @@ def run(package, checks, visual):
                 str(taper["boolean_disagreements"]),
                 "Resolve conflicting Boolean and point evidence before crediting overlap volumes.",
                 label + "/Concept/taper.step.json",
+            )
+        flagged = [row["angle_deg"] for row in probe["poses"] if row["boolean_flag"]]
+        if flagged:
+            flag(
+                "geometry",
+                "taper shaft",
+                "consistent solid and analytic rotation checks",
+                f"Unreliable overlap measurements at {flagged} degrees",
+                "Do not credit these intersection volumes. Seek independent geometry review.",
+                label + "/Concept/probe.json",
+                source=probe["step_sha256"],
             )
         if any(r["exceeds_limit"] for r in response["cases"].values()):
             flag(

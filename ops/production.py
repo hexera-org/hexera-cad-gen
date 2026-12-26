@@ -271,6 +271,7 @@ def execute(root, home):
             counterexamples,
             service_revision,
             shop_review,
+            taper_probe,
             taper_study,
         )
 
@@ -298,6 +299,8 @@ def execute(root, home):
                 visual["cases"][family]["members"],
                 challenge,
             )
+            stage("taper shaft surface and volume countercheck: " + label)
+            taper_probe.run(package / label)
             stage("whole assembly contact: " + label)
             info = {
                 "hardware": read(study / (name + "-installed"), "joint.json")[

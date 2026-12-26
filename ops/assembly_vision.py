@@ -584,9 +584,18 @@ def report(package, checks, visual):
         if inquiry:
             response = read(folder, "assembly-contact.json")
             taper = read(folder / "Concept", "taper.step.json")["assessment"]
+            probe = read(folder / "Concept", "probe.json")
             pages.append(
                 f'<details><summary>Three-body taper seating study · HOLD</summary><a href="{label}/Concept/taper.step">Separate STEP</a> · <a href="{label}/Concept/taper.step.json">Reinspection</a><p>Zero clearance at seat violates running fit. No retainer. Boolean / point conflicts: {len(taper["boolean_disagreements"])}.</p><img style="max-width:280px" src="{label}/Concept/taper.png" alt="Seating study"></details>'
             )
+            pages.append(
+                f'<details><summary>Independent taper shaft check · {sum(r["boolean_flag"] for r in probe["poses"])} flagged volumes</summary><p><a href="{label}/Concept/probe.json">Reopened surfaces and refinement</a> · Ideal profiles only. Flagged volumes cannot establish clearance. All volumes in mm³.</p><table><tr><th>Twist</th><th>Boolean</th><th>Chord</th><th>Arc</th><th>Interior</th><th>Flag</th></tr>'
+            )
+            for r in probe["poses"]:
+                pages.append(
+                    f"<tr><td>{r['angle_deg']:+.2f}°</td><td>{r['boolean_mm3']:.5f}</td><td>{r['integral_mm3'][-1]:.5f}</td><td>{r['angular_integral_mm3'][-1]:.5f}</td><td>{'both' if r['common_interior'] else 'unverified'}</td><td>{'HOLD' if r['boolean_flag'] else '—'}</td></tr>"
+                )
+            pages.append("</table></details>")
             pages.append(
                 "<details><summary>Physical floor sweep · three parallel planes</summary><div>"
                 + "".join(

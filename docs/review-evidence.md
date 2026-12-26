@@ -175,6 +175,23 @@ each classification batch. These coupons are not assembly parts.
   seat violates the running-fit rule. No retainer, service mechanism or loaded
   qualification is supplied. The experiment cannot be promoted.
 
+* `Concept/probe.json` independently checks the **shaft** of the seating
+  experiment, not the hub. It matches the STEP cylinder, cone and end planes,
+  transforms the stored witness back into the pin frame, and checks both
+  point classifications and distances to all boundary faces. Half the smaller
+  of measured and analytic margins gives a conservative interior radius in
+  the ideal model. Two integrations avoid the global pin/shaft Boolean:
+  subtract the bore from rotated pin chords over an XZ grid, and separately
+  integrate the change in occupied angular intervals over cylindrical radius
+  and height. Both use 128, 512 and 1536 samples per axis. Changes between
+  the last two grids and the final cross-method difference must each be
+  below 0.5% of the fine chord estimate. Flag a Boolean discrepancy over 1%,
+  unstable refinement or missing interior confirmation. These are diagnostic
+  screens, not certified error bounds. All original results are retained.
+  The High-load +0.25° zero intersection contradicts a finite interior region;
+  both idealized methods estimate roughly 2.648 mm³ for either sign. The
+  kernel discrepancy itself is not repaired. Do not infer loaded response.
+
 * `counterexamples.json`: separate signed STEP rotation probes for shaft/pin
   and pin/hub, plus physical removal samples. A bracket spans a change across
   1e-6 mm³ common volume, not exact zero contact. Do not add the spans as an
