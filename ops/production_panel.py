@@ -180,6 +180,13 @@ def trace(package, visual):
         for i, f in enumerate(av.FAMILIES):
             original = specialists.section(visual["cases"][f], which)
             control = trial["controls"][i]
+            if which == "lug":
+                require(
+                    control["overlay_sha256"]
+                    == digest(package / av.FAMILIES[f], "control-overlap.png")
+                    and control["overlap_pixels"] > 0,
+                    "unverified overlap rendering",
+                )
             hashes = [original["sha256"], control["sha256"]]
             require(
                 control["control"]
@@ -198,9 +205,12 @@ def trace(package, visual):
             )
             witnesses[f + "-" + which] = pair
     require(passed == visual["paired_controls_passed"], "inconsistent trial tally")
+    from . import perception
+
     return {
         "camera_coverage": coverage,
         "paired_model_controls": passed,
+        "literal_controls": perception.verify(package, visual),
         "section_witnesses": witnesses,
         "status": "advisory only",
         "model": visual["model"],
@@ -255,6 +265,9 @@ def check_candidate(folder, source, dims, nominal):
 
 
 def run(package, checks, visual):
+    from . import investigation
+
+    inquiry = investigation.verify(package, checks, visual)
     index = read(package, "metadata.json")
     require(
         checks == read(package, "engineering.json")
@@ -409,6 +422,7 @@ def run(package, checks, visual):
         "release": "HOLD",
         "manufacturing_qualified": False,
         "roles": roles,
+        "investigation_id": key(inquiry),
         "findings": findings,
         "description": "Six evidence checks. Three visual sessions share one model. No independent approval.",
     }

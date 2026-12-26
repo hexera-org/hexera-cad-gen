@@ -255,6 +255,9 @@ def run(files, contexts, audit, progress=None):
         for trial in audit["trials"].values()
         for r in trial["results"].values()
     )
+    from . import perception
+
+    perception.run(files, contexts, audit, progress)
     for role in ROLES:
         if progress:
             progress("visual specialist: " + role)

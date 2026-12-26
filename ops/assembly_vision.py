@@ -53,7 +53,7 @@ def pixels(raw):
     """Only consume the internal unfiltered, single-IDAT RGB format."""
     n = int.from_bytes(raw[16:20], "big")
     require(
-        n in (192, 321, 641) and n == int.from_bytes(raw[20:24], "big"),
+        n in (192, 280, 321, 641) and n == int.from_bytes(raw[20:24], "big"),
         "invalid visual panel",
     )
     rows = np.frombuffer(zlib.decompress(raw[41:-16]), np.uint8).reshape(n, 1 + n * 3)
@@ -120,7 +120,9 @@ def camera(folder, stem, part, digest, options):
     }
 
 
-def cut(context, which, *, control=False, opposite=False):
+def cut(
+    context, which, *, control=False, opposite=False, local=False, inspection=False
+):
     folder, req, d, _ = context
     z = d["height"] - d["end"]
     x = d["hub"] / 2 + d["wire"] / 2 + dr.KEEPER_GAP
@@ -135,6 +137,13 @@ def cut(context, which, *, control=False, opposite=False):
         require(which == "lug" and not control, "expected opposing lug")
         focus[0] = -arm
     stem = "control-" + which if control else "opposing-lug" if opposite else which
+    if local:
+        require(which == "lug" and not (opposite or control), "invalid section detail")
+        focus[2] = -d["lug_height"] - d["lug_bottom"] / 2
+        width = 4 * d["lug_bottom"]
+        stem = "floor-detail"
+    if inspection:
+        stem = "investigate-" + stem
     spec = {"axis": axis, "focus": focus, "width": width, "keys": keys}
     request = {**req, "section": spec}
     if control:
@@ -145,6 +154,14 @@ def cut(context, which, *, control=False, opposite=False):
             critic._artifact(folder, "assembly.step", 32 * 1024**2)
         )
         data = scene(work, request)
+        if control and which == "lug":
+            overlay = slices.png(
+                np.fromfile(work / "overlap.rgb", dtype=np.uint8).reshape(
+                    slices.SIDE, slices.SIDE, 3
+                )
+            )
+            (folder / "control-overlap.png").write_bytes(overlay)
+            data["overlay_sha256"] = attachment.digest(overlay)
         raw = critic._artifact(work, "section.rgb", slices.SIDE**2 * 3)
     rgb = np.frombuffer(raw, np.uint8).reshape(slices.SIDE, slices.SIDE, 3)
     require(
@@ -454,6 +471,20 @@ def report(package, checks, visual):
         pages.append(
             f"<p><b>Visual discrimination: {visual['paired_controls_passed']}/6 paired controls.</b> One shared model, no release authority. Changes below are section tests, not design revisions.</p>"
         )
+    inquiry = (
+        read(package, "investigations.json")
+        if (package / "investigations.json").exists()
+        else None
+    )
+    if inquiry:
+        pages.append(
+            '<p><a href="investigations.json">Reviewer context, measurements and motion history</a> · Red marks overlapping section masks, not a measured interference volume.</p>'
+        )
+    if "perception" in visual:
+        scores = visual["perception"]
+        pages.append(
+            f"<p>Focused visual questions: {scores['passed_pairs']}/6 pairs correct in both orders ({scores['distinct_pairs']} distinct pairs). Not an engineering pass. Reference maximum logit difference: {visual['reference_check']['max_abs_logit_error']:.5g}.</p>"
+        )
     for family, label in FAMILIES.items():
         engineering_case = checks["cases"][family + "-nominal"]
         nominal = engineering_case["corners"]["nominal"]
@@ -482,6 +513,36 @@ def report(package, checks, visual):
                 f'<figure><img alt="{caption}" src="{label}/{stem}.png"><figcaption>{caption}</figcaption></figure>'
             )
         pages.append("</div>")
+        if inquiry:
+            pages.append(
+                f'<p><a href="{label}/interfaces.json">Interface graph</a> · <a href="{label}/Concept/interfaces.json">Changed graph</a></p><div><figure><img src="{label}/components.png" alt="Component identities"><figcaption>Component colors</figcaption></figure>'
+            )
+            if "post_revision" in inquiry:
+                i = list(FAMILIES).index(family)
+                answer = inquiry["post_revision"]["batch"]["predictions"][i]["choice"]
+                pages.append(
+                    f'<figure><img src="{label}/Concept/independent.png" alt="Fresh concept section"><figcaption>Fresh concept section · purple clip visible? {("yes", "no", "unclear")["ABC".index(answer)]}. Not a retention test.</figcaption></figure>'
+                )
+                pages.append(
+                    f'<figure><img src="{label}/control-overlap.png" alt="Overlap control"><figcaption>Injected overlap, test only</figcaption></figure><figure><img src="{label}/floor-detail.png" alt="Floor section"><figcaption>Actual floor, 1.6 mm field</figcaption></figure>'
+                )
+            pages.append("</div>")
+            for role, states in inquiry["roles"].items():
+                state = states[list(FAMILIES).index(family)]
+                path = " → ".join(row["request"]["tool"] for row in state["history"])
+                pages.append(
+                    f"<p>{role.title()}: {escape(path)}. {escape(state['conclusion'])}</p>"
+                )
+        if "perception" in visual:
+            pages.append(
+                "<details><summary>Focused observation pairs · reference and changed sections</summary><div>"
+            )
+            for task in visual["perception"]["trials"]:
+                for prefix in ("", "control-"):
+                    pages.append(
+                        f'<figure><img src="{label}/focus-{prefix}{task}.png" alt="{task}"><figcaption>{task} · {"control" if prefix else "original"}</figcaption></figure>'
+                    )
+            pages.append("</div></details>")
         for role, record in visual.get("specialists", {}).items():
             session = record["sessions"][family]
             i = visual["family_order"].index(family)

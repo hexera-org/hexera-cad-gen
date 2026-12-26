@@ -55,13 +55,14 @@ def _input(images, questions, options):
     return json.dumps(job, allow_nan=False).encode() + b"\n" + images.tobytes()
 
 
-def infer(files, images, questions, options):
+def infer(files, images, questions, options, *, reference=False):
+    worker = WORKER.with_name("vision_reference.py") if reference else WORKER
     raw = _input(images, questions, options)
     start = time.monotonic()
     process = subprocess.run(
         [
             *sandbox(
-                None, files=[*files, (WORKER, "/inference.py")], output_limit=8192
+                None, files=[*files, (worker, "/inference.py")], output_limit=8192
             ),
             "--",
             sys.executable,

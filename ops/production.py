@@ -150,6 +150,7 @@ def finish(root, checks, visual, latest=None):
         "open": str(location / "index.html"),
         "visual_conflicts": len(conflicts),
         "visual_controls_passed": visual.get("paired_controls_passed"),
+        "perception_controls_passed": visual.get("perception", {}).get("passed_pairs"),
         "review_roles": list(panel["roles"]),
         "findings": str(location / "reviews.json"),
     }
@@ -273,6 +274,10 @@ def execute(root, home):
             service_revision.regenerate(
                 package / label, dims, checks["cases"][name]["corners"]["nominal"]
             )
+        from . import investigation
+
+        stage("reviewer context and interface graph")
+        investigation.run(package, checks, visual, stage)
         stage("package")
         result.update(
             **finish(
