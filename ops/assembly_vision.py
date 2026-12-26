@@ -53,11 +53,19 @@ def pixels(raw):
     """Only consume the internal unfiltered, single-IDAT RGB format."""
     n = int.from_bytes(raw[16:20], "big")
     require(
-        n in (192, 280, 321, 641) and n == int.from_bytes(raw[20:24], "big"),
+        n in (192, 280, 321, 384, 560, 641) and n == int.from_bytes(raw[20:24], "big"),
         "invalid visual panel",
     )
     rows = np.frombuffer(zlib.decompress(raw[41:-16]), np.uint8).reshape(n, 1 + n * 3)
     require(not rows[:, 0].any(), "unsupported PNG filter")
+    if n == 560:
+        return (
+            rows[:, 1:]
+            .reshape(280, 2, 280, 2, 3)
+            .mean(axis=(1, 3))
+            .round()
+            .astype(np.uint8)
+        )
     ix = ((np.arange(280) + 0.5) * n / 280).astype(int)
     return rows[:, 1:].reshape(n, n, 3)[ix[:, None], ix]
 
@@ -481,14 +489,26 @@ def report(package, checks, visual):
     )
     if inquiry:
         benchmark = read(package / "Benchmark", "benchmark.json")
+        selection = read(package, "challenges.json")["selection"]
+        pages.append(
+            f'<p><a href="challenges.json">Controller challenges and selection metrics</a> · {selection["first_model_quantitative"]}/{selection["sessions"]} sessions chose a quantitative check first. {selection["fallbacks"]} menu fallbacks. {selection["abstaining_sessions"]} uncertain sessions.</p>'
+        )
         pages.append(
             '<h2>Held-out STEP bore challenge</h2><p><a href="Benchmark/benchmark.json">48 separate fixtures · four training families and four test families</a>. The adapted head is a small local classifier, not a change to the language model.</p>'
         )
         for model, entry in benchmark["models"].items():
             tally = entry["score"]
+            if tally["false_clears"]:
+                pages.append(
+                    f"<p><b>{escape(model)} missed {tally['false_clears']} obstructed passages. Do not rely on this classifier for clearance.</b></p>"
+                )
             pages.append(
                 f"<p>{escape(model)}: {tally['correct']}/{tally['examples']} correct, {tally['false_clears']} false clears, {tally['false_alarms']} false alarms, {tally['abstentions']} abstentions.</p>"
             )
+        locations = benchmark["location_witnesses"]
+        pages.append(
+            f"<p>Deterministic known-axis localization: {locations['located']}/{locations['defects']} obstruction witnesses inside the injected defect. Not model credit.</p>"
+        )
         pages.append(
             '<p><a href="investigations.json">Reviewer context, measurements and motion history</a> · Red marks overlapping section masks, not a measured interference volume.</p>'
         )
@@ -527,6 +547,14 @@ def report(package, checks, visual):
         pages.append("</div>")
         if inquiry:
             response = read(folder, "assembly-contact.json")
+            pages.append(
+                "<details><summary>Physical floor sweep · three parallel planes</summary><div>"
+                + "".join(
+                    f'<figure><img src="{label}/sweep-{j}.png" alt="Section {j + 1}"><figcaption>{caption}</figcaption></figure>'
+                    for j, caption in enumerate(("−½ radius", "Center", "+½ radius"))
+                )
+                + "</div></details>"
+            )
             pages.append(
                 f'<p><a href="{label}/counterexamples.json">First interference, rigid clip withdrawal and size-only feasibility</a>. A clear rod corridor is not proof that a clip can be removed.</p>'
             )

@@ -78,6 +78,51 @@ def score(actual, predictions):
     }
 
 
+def localize(rgb, radius):
+    # A model-independent pixel witness. Ground truth comes from the injected
+    # mutation, not the head's answer. No credit for a correct image label alone.
+    y, x = np.indices(rgb.shape[:2])
+    xx = (x - 95.5) * 30 / 192
+    zz = 4 - (y - 95.5) * 30 / 192
+    hits = (abs(xx) < radius - 0.1) & (zz > 0) & (zz < 6) & np.any(rgb < 230, axis=2)
+    if not hits.any():
+        return None
+    # Return an occupied point nearest the mask centroid, not a centroid in air.
+    points = np.column_stack([xx[hits], zz[hits]])
+    return points[
+        np.argmin(np.linalg.norm(points - points.mean(axis=0), axis=1))
+    ].tolist()
+
+
+def localization(rows, arrays):
+    samples = []
+    for r, rgb in zip(rows, arrays, strict=True):
+        if r["family"] not in TEST:
+            continue
+        radius = r["required_radius_mm"]
+        point = localize(rgb, radius)
+        valid = False
+        if point is not None:
+            x, z = point
+            valid = {
+                "nominal": False,
+                "blind": z < 1.3,
+                "web": 2 < z < 2.7,
+                "undersized": abs(x) > 0.7 * radius,
+                "displaced": x < 0.5,
+                "missing": True,
+            }[r["mutation"]]
+        samples.append(
+            {"step_sha256": r["sha256"], "point_xz_mm": point, "inside_mutation": valid}
+        )
+    return {
+        "scope": "Independent known-axis material-mask witness; not AI localization",
+        "samples": samples,
+        "located": sum(r["inside_mutation"] for r in samples),
+        "defects": sum(r["defect"] for r in rows if r["family"] in TEST),
+    }
+
+
 def evaluate(rows, arrays):
     require(
         not set(TRAIN) & set(TEST)
@@ -160,6 +205,7 @@ def run(package, visual, progress):
         "test": list(TEST),
         "rows": rows,
         "models": models,
+        "location_witnesses": localization(rows, arrays),
         "training": "Ridge followed by logistic head optimization. No change to Ministral weights.",
         "scope": "Synthetic through-bore gauge, not qualification. Label 1 means obstruction.",
         "release": "HOLD",
@@ -243,6 +289,10 @@ def verify(package, reviewed):
         )
         images.append(rgb)
     models = evaluate(rows, images)
+    require(
+        result["location_witnesses"] == localization(rows, images),
+        "changed localization",
+    )
     for name, row in models.items():
         require(row == result["models"][name], "changed benchmark model")
     require(("ministral" in result["models"]) == reviewed, "missing blind benchmark")

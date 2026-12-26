@@ -268,6 +268,9 @@ def run(package, checks, visual):
     from . import bore_benchmark, counterexamples, investigation, shop_review
 
     inquiry = investigation.verify(package, checks, visual)
+    from . import review_evidence
+
+    challenge = review_evidence.run(package, checks, visual, inquiry, verify=True)
     benchmark = bore_benchmark.verify(package, visual["status"] == "reviewed")
     index = read(package, "metadata.json")
     require(
@@ -442,8 +445,25 @@ def run(package, checks, visual):
                     "Use geometry evidence and independent review, not this classifier.",
                     "visual.json",
                 )
+    if "ministral" in benchmark["models"]:
+        tally = benchmark["models"]["ministral"]["score"]
+        if tally["false_clears"]:
+            findings.append(
+                {
+                    "assembly": "Benchmark",
+                    "step_sha256": "",
+                    "reviewer": "visual",
+                    "component": "held-out bore fixtures",
+                    "severity": "HOLD",
+                    "expected": "zero false clears",
+                    "observed": str(tally["false_clears"]) + " false clears",
+                    "action": "Require independent physical gauges; no model-only clearance.",
+                    "evidence": "Benchmark/benchmark.json",
+                }
+            )
     report = {
         "schema": "hexera/panel/1",
+        "challenges_id": key(challenge),
         "release": "HOLD",
         "manufacturing_qualified": False,
         "roles": roles,

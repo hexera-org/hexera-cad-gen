@@ -300,10 +300,12 @@ def execute(root, home):
             )
             checks.setdefault("assembly_contact_ids", {})[family] = key(response)
         save(package / "engineering.json", checks)
-        from . import investigation
+        from . import investigation, review_evidence
 
         stage("reviewer context and interface graph")
-        investigation.run(package, checks, visual, stage)
+        inquiry = investigation.run(package, checks, visual, stage)
+        stage("section sweeps and revision regression checks")
+        review_evidence.run(package, checks, visual, inquiry)
         from . import bore_benchmark
 
         stage("family-disjoint STEP defect challenge")

@@ -78,6 +78,7 @@ def export(study, package):
         "run_id": package.parent.name,
         "reviews": "reviews.json",
         "investigations": "investigations.json",
+        "challenges": "challenges.json",
         "holdout": "Benchmark/benchmark.json",
         "focused_perception_passed": visual.get("perception", {}).get("passed_pairs"),
         "release_blockers": "findings.csv",

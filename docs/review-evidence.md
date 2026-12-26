@@ -37,6 +37,11 @@ can leave unpublished diagnostic files. Never read a partial run as approval.
   light is nearer, dark farther. Unseen faces and limited fields remain unknown.
   The floor section uses a field four times the design tip clearance. A fresh
   concept section tests visibility without exposing the original classification.
+* `challenges.json` records the separate mandatory controller checks, including
+  three parallel floor sections sized from the measured clearance, tool access,
+  first interference, protected-member comparisons and interrupted removal.
+  The first model action is counted as quantitative only for an explicit motion
+  or measurement choice, never for a fallback or a controller action.
 
 ## Model transfer
 
@@ -51,7 +56,9 @@ The latter sees a section and width specification, not a filename or label.
 Exact STEP duplicates and train/test raster duplicates are rejected. Frozen
 fixtures are reusable regression cases, not a continuing source of unseen data.
 Do not tune on their scores. An abstention earns no recall credit. A false
-clear means a defective opening was classified as unobstructed.
+clear means a defective opening was classified as unobstructed. The localization
+score tests whether a deterministic material-mask witness lies inside the known
+injected obstruction. Neither visual model is given credit for that witness.
 
 ## Engineering scope
 

@@ -6,6 +6,30 @@ from ops import investigation
 
 
 class InvestigationTests(unittest.TestCase):
+    def test_followup_selection_keeps_controller_separate(self):
+        from ops import review_evidence
+
+        state = {
+            "decisions": [{"fallback": True, "selected": "motion"}],
+            "history": [{"request": {"tool": "motion"}, "origin": "directed"}],
+            "uncertain": True,
+        }
+        inquiry = {"roles": {"geometry": [state]}}
+        self.assertEqual(
+            review_evidence.metrics(inquiry)["first_model_quantitative"], 0
+        )
+        self.assertEqual(
+            review_evidence.actions(inquiry, 0)["geometry"][0],
+            ("shaft", "first_contact"),
+        )
+        with self.assertRaisesRegex(ValueError, "unsupported"):
+            review_evidence.dispatch(
+                (None, {"sha256": "d"}, None, None),
+                {"process": {"request": {"sha256": "d"}}},
+                "lug",
+                "remove",
+            )
+
     def test_prompt_order_survives_persistence(self):
         import json
 

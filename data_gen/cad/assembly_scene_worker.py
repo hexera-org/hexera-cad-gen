@@ -28,7 +28,7 @@ OVERLAP = [216, 31, 52]
 
 
 def composite(masks):
-    coverage = np.zeros((slices.SIDE, slices.SIDE), np.uint8)
+    coverage = np.zeros(next(iter(masks.values())).shape, np.uint8)
     image = np.full((*coverage.shape, 3), 248, np.uint8)
     for name, mask in masks.items():
         image[mask] = COLORS[name.split("_")[0]]
@@ -37,14 +37,14 @@ def composite(masks):
     return image[::-1]
 
 
-def section(parts, axis, focus, width, keys):
+def section(parts, axis, focus, width, keys, side=slices.SIDE):
     axes = slices.PLANES[axis]
     origin = np.array(focus)[list(axes)] - width / 2
     masks = {}
     areas = {}
     for name in keys:
         faces = slices._cut(parts[name], axis, focus["xyz".index(axis)], origin, width)
-        mask = slices._raster(faces, axes, origin, width / slices.SIDE)
+        mask = slices._raster(faces, axes, origin, width / side, side)
         if not mask.any():
             raise ValueError("empty section member")
         masks[name] = mask
@@ -138,6 +138,23 @@ def run(root, request):
         return thread_install_worker.match(sig)
 
     result = {"request_id": key(request)}
+    if "sweep" in request:
+        parts = reopen()
+        specs = request["sweep"]
+        if len(specs) != 3:
+            raise ValueError("expected three physical section planes")
+        samples = []
+        for i, spec in enumerate(specs):
+            pixels, areas = section(parts, **spec)
+            pixels.tofile(root / f"slice-{i}.rgb")
+            samples.append(
+                {
+                    "spec": spec,
+                    "areas_mm2": areas,
+                    "overlap_pixels": int(np.all(pixels == OVERLAP, axis=2).sum()),
+                }
+            )
+        return {**result, "samples": samples}
     if "semantic" in request:
         image, data = semantic(reopen(), request["semantic"])
         image.tofile(root / "scene.rgb")

@@ -39,15 +39,17 @@ def _cut(body, axis, at, origin, width):
     return faces
 
 
-def _raster(faces, axes, origin, pitch):
+def _raster(faces, axes, origin, pitch, side=SIDE):
     # Even-odd scan conversion: orientation does not matter, including inner wires.
     model = gmsh.model
-    pixels = np.zeros((SIDE, SIDE), dtype=bool)
+    if side not in (SIDE, 384, 560):
+        raise ValueError("unsupported section resolution")
+    pixels = np.zeros((side, side), dtype=bool)
     budget = 32768
     for face in faces:
-        flips = np.zeros((SIDE, SIDE + 1), dtype=bool)
+        flips = np.zeros((side, side + 1), dtype=bool)
         for edge in model.getBoundary([face], oriented=False):
-            n = 2 if model.getType(*edge) == "Line" else 193
+            n = 2 if model.getType(*edge) == "Line" else side + 1
             budget -= n
             if budget < 0:
                 raise ValueError("section complexity limit")
@@ -60,12 +62,12 @@ def _raster(faces, axes, origin, pitch):
                 a, b = math.ceil(min(y0, y1)), math.ceil(max(y0, y1))
                 if a == b:
                     continue
-                rows = np.arange(max(0, a), min(SIDE, b))
+                rows = np.arange(max(0, a), min(side, b))
                 cols = np.ceil(x0 + (rows - y0) * (x1 - x0) / (y1 - y0))
-                flips[rows, cols.clip(0, SIDE).astype(int)] ^= True
+                flips[rows, cols.clip(0, side).astype(int)] ^= True
         if np.any(flips.sum(axis=1) % 2):
             raise ValueError("open raster contour")
-        pixels |= (np.cumsum(flips[:, :SIDE], axis=1) % 2).astype(bool)
+        pixels |= (np.cumsum(flips[:, :side], axis=1) % 2).astype(bool)
     return pixels
 
 

@@ -11,6 +11,8 @@ class TransferTests(unittest.TestCase):
             package = Path(tmp)
             result = bench.run(package, {"status": "unavailable"}, None)
             self.assertEqual(len(result["rows"]), 48)
+            self.assertEqual(result["location_witnesses"]["located"], 20)
+            self.assertEqual(result["location_witnesses"]["defects"], 20)
             self.assertFalse(set(result["test"]) & set(result["train"]))
             self.assertEqual(result["models"]["adapted"]["score"]["examples"], 24)
             self.assertNotEqual(
