@@ -1,10 +1,11 @@
 """One offline production run: self-contained DR02 builds, checks and visual handoff."""
 
+import os
 import subprocess
 import sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
-from tempfile import mkdtemp
+from tempfile import TemporaryDirectory, mkdtemp
 from zipfile import ZIP_DEFLATED, ZipFile
 
 from data_gen.cad import (
@@ -79,12 +80,15 @@ def archive(root):
         p.relative_to(package).as_posix(): attachment.digest(p.read_bytes())
         for p in files
     }
+    (package / "SHA256SUMS").write_text(
+        "".join(f"{h}  {k}\n" for k, h in hashes.items())
+    )
     with ZipFile(
         root / "pending.zip", "x", compression=ZIP_DEFLATED, compresslevel=4
     ) as z:
         for path in files:
             z.write(path, path.relative_to(package))
-        z.writestr("SHA256SUMS", "".join(f"{h}  {k}\n" for k, h in hashes.items()))
+        z.write(package / "SHA256SUMS", "SHA256SUMS")
     with ZipFile(root / "pending.zip") as z:
         require(
             all(attachment.digest(z.read(k)) == h for k, h in hashes.items()),
@@ -93,6 +97,48 @@ def archive(root):
     out = root / "Hexera.zip"
     (root / "pending.zip").rename(out)
     return str(out.resolve())
+
+
+def publish(root, latest):
+    """Atomically point to a verified run, never replace ordinary user files."""
+    target = root / "review"
+    if latest.is_symlink():
+        previous = latest.resolve()
+        require(
+            previous.parent.parent == root.parent.resolve()
+            and previous.name == "review"
+            and previous.parent.name.startswith("production-"),
+            "unmanaged output link",
+        )
+    elif latest.exists():
+        raise ValueError("output shortcut already exists")
+    with TemporaryDirectory(dir=latest.parent) as tmp:
+        link = Path(tmp) / "latest"
+        link.symlink_to(
+            os.path.relpath(target, latest.parent), target_is_directory=True
+        )
+        link.replace(latest)
+
+
+def finish(root, checks, visual, latest=None):
+    from . import assembly_vision, production_metadata
+
+    package = root / "review"
+    save(package / "visual.json", visual)
+    conflicts = assembly_vision.report(package, checks, visual)
+    production_metadata.export(root / "build", package)
+    out = Path(archive(root))
+    (package / "Hexera.zip").hardlink_to(out)
+    location = package
+    if latest is not None and visual["status"] == "reviewed":
+        publish(root, latest)
+        location = latest
+    return {
+        "package": str(out.resolve()),
+        "metadata": str(location / "metadata.json"),
+        "open": str(location / "index.html"),
+        "visual_conflicts": len(conflicts),
+    }
 
 
 def run(caller, output=None):
@@ -137,11 +183,15 @@ def run(caller, output=None):
             save(package / "engineering.json", checks)
             visual = vision.result()
         stage("package")
-        save(package / "visual.json", visual)
-        conflicts = assembly_vision.report(package, checks, visual)
-        result["visual_conflicts"] = len(conflicts)
         result.update(
-            package=archive(root), visual=visual["status"], study_id=built["study_id"]
+            **finish(
+                root,
+                checks,
+                visual,
+                caller / "Hexera-Output" if output is None else None,
+            ),
+            visual=visual["status"],
+            study_id=built["study_id"],
         )
         if visual["status"] == "reviewed":
             result["status"] = "review_package_created"

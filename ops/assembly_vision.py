@@ -377,6 +377,12 @@ def report(package, checks, visual):
         """<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Hexera | Assembly review</title><style>body{max-width:1000px;margin:auto;padding:3%;font:16px/1.5 system-ui;color:#15364b;background:#f3f7fa}section{padding:18px;background:white;margin:20px auto;border:1px solid #cedce4}b{color:#a63811}figure{margin:0}div{display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:10px}img{width:100%}figcaption,small{font-size:13px}a{color:#00655d}</style><b>HOLD · NOT FOR MANUFACTURE</b><h1>Hexera / Assembly review</h1>"""
     ]
     pages.append(
+        '<p><a href="metadata.json">Metadata and CAD file index</a> · <a href="inputs.json">Design inputs</a> · <a href="engineering.json">Engineering checks</a> · <a href="visual.json">Visual review</a> · <a href="conflicts.json">Conflicts</a></p>'
+    )
+    pages.append(
+        "<p>All STEP dimensions in mm. Open the assembly for the nominal design. Verification files are separate size and height challenges, not parts to add. JSON sidecars describe installed solids; construction histories describe earlier stock, not native parametric STEP features.</p>"
+    )
+    pages.append(
         f"<p>Offline visual run: {escape(visual['status'])}. {escape(visual.get('reason', ''))} Model selections are advisory. Partial camera coverage cannot certify the assembly. Only nominal assemblies receive visual review.</p>"
     )
     pages.append(
@@ -398,7 +404,7 @@ def report(package, checks, visual):
             "visual and engineering artifacts differ",
         )
         pages.append(
-            f'<section><h2>{label}</h2><p><a href="{label}/assembly.step">Assembly STEP</a> · <a href="{label}/Plate.svg">Inspection drawing</a> · <a href="{label}/BOM.csv">BOM</a></p><div>'
+            f'<section><h2>{label}</h2><p><a href="{label}/assembly.step">Assembly STEP</a> · <a href="{label}/assembly.step.json">Assembly metadata</a> · <a href="{label}/construction.json">Source recipes</a> · <a href="{label}/Plate.svg">Inspection drawing</a> · <a href="{label}/BOM.csv">BOM</a> · <a href="{label}/Placement-mm.csv">Placements</a></p><div>'
         )
         for view in case["views"]:
             stem = view["image"]
@@ -430,8 +436,21 @@ def report(package, checks, visual):
             )
         pages.append(
             "<p>Standalone STEP: "
-            + " · ".join(f'<a href="{label}/{k}.step">{k}</a>' for k in case["members"])
+            + " · ".join(
+                f'<a href="{label}/{k}.step">{k}</a> (<a href="{label}/{k}.step.json">metadata</a>)'
+                for k in case["members"]
+            )
             + "</p>"
+        )
+        pages.append(
+            "<details><summary>Verification assemblies</summary>"
+            + "".join(
+                f'<p><a href="{label}/Verification/{height}-{size}.step">{height} / {size}</a> · <a href="{label}/Verification/{height}-{size}.step.json">metadata</a></p>'
+                for height in ("nominal", "short")
+                for size in dr.CORNERS
+                if (height, size) != ("nominal", "nominal")
+            )
+            + "</details>"
         )
         for name, model in checks["models"][row["model"]].items():
             worst = max(

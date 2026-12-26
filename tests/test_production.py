@@ -11,10 +11,35 @@ import numpy as np
 
 from data_gen.cad import attachment, slices
 from ops import assembly_vision as vision
-from ops import cli, production
+from ops import cli, production, production_metadata
 
 
 class ProductionTests(unittest.TestCase):
+    def test_output_tracks_reviewed_runs_without_replacing_user_files(self):
+        with TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            latest = base / "Hexera-Output"
+            for name in ("production-one", "production-two"):
+                root = base / "artifacts" / name
+                (root / "review").mkdir(parents=True)
+                production.publish(root, latest)
+                self.assertEqual(latest.resolve(), root / "review")
+            latest.unlink()
+            latest.write_text("unrelated")
+            with self.assertRaises(ValueError):
+                production.publish(root, latest)
+            self.assertEqual(latest.read_text(), "unrelated")
+
+    def test_installed_offsets_reference_supplied_exemplar(self):
+        signatures = {"upper_0": [1, 5, 5, 7, 9], "lower_2": [1, -5, -5, -6, 9]}
+        rows = production_metadata.placements(signatures)
+        self.assertEqual(
+            rows["lower_2"], {"file": "upper_0.step", "translation_mm": [-10, -10, -13]}
+        )
+        signatures["lower_2"][4] += 1
+        with self.assertRaisesRegex(ValueError, "non-translational"):
+            production_metadata.placements(signatures)
+
     def test_false_clear_on_formed_keeper_never_overrides_step(self):
         cases = {}
         checks = {}

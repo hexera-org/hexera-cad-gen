@@ -8,8 +8,23 @@
 
 This is the single entry point for the two current coupling designs. It builds
 from checked-in dimensions, exports finished STEP, runs the engineering screens
-and an offline visual reviewer, and prints the path to **Hexera.zip**. Extract
-it and open **index.html**. No prior benchmark directories, individual stage
+and an offline visual reviewer. Open **Hexera-Output/index.html** in the
+directory where you ran the command. No extraction required.
+
+| Inside `Hexera-Output` | Contents |
+| --- | --- |
+| `Compact/assembly.step`, `High-load/assembly.step` | Nominal CAD in mm |
+| `metadata.json` | File index, loads, units, hashes and verification cases |
+| `*.step.json` beside each STEP | Assembly, part or verification metadata |
+| `construction.json`, `BOM.csv`, `Placement-mm.csv`, `Plate.svg` in each design | Recipes, quantities, instance offsets and inspection drawing |
+| `Verification/` in each design | Five additional size/height cases per design |
+| `engineering.json`, `visual.json`, `conflicts.json` | Checks, predictions and disagreements |
+| `Hexera.zip`, `SHA256SUMS` | Portable package and file checksums |
+
+The shortcut tracks the last fully reviewed default run, **not approval**.
+Incomplete runs and `--output` runs don't update it. The printed `directory`
+retains the build, status, ZIP and `review/` for that specific run.
+No prior benchmark directories, individual stage
 commands, API credentials or paid inference are needed. Each invocation creates
 a fresh private run under `artifacts`. Existing commands below remain available
 for individual experiments and diagnostics.

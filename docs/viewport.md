@@ -21,12 +21,16 @@ open and STEP interference blocks it, the report highlights the false clear
 and records the correction in `conflicts.json` without rewriting the original
 prediction. No automatic design changes or external calls.
 
-The archive contains a browser report, both nominal assemblies, one exemplar
+The archive contains a browser report, all twelve assembly variants, one exemplar
 per part type in installed coordinates, inspection sheets, BOMs, images, tool
 choices, raw model scores and engineering evidence. `review_package_created`
 means the workflow finished, not that every part passed. `incomplete` means a
 stage failed. All outcomes retain HOLD. Worker intermediates stay in the private
-run directory; share only the archive if appropriate.
+run directory; share only the archive if appropriate. The archive includes
+construction recipes and stock histories. These are **not** histories of the
+finished solids. Threaded hardware includes synthetic thread dimensions rather
+than the displaced smooth stock. Apply `Placement-mm.csv` translations directly
+to the installed exemplars, without first centering them or rotating them.
 
 Use the existing pinned interpreter and Linux sandbox. No graphics driver or API
 credentials are required. Choose new output paths in a private directory.
